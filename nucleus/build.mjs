@@ -63,6 +63,18 @@ const functions=join(original,'base44/functions');
 const entries=Object.fromEntries(readdirSync(functions).map(n=>[n,join(functions,n,'entry.ts')]));
 await esbuild.build({entryPoints:entries,outdir:out,outExtension:{'.js':'.mjs'},bundle:true,platform:'node',target:'node24',format:'esm',
   plugins:[{name:'independent-runtime',setup(b){
+    b.onLoad({filter:/\/functions\/manageCallGroup\/entry\.ts$/},args=>{
+      let source=readFileSync(args.path,'utf8');
+      const block=/const existingParts = await (base44\.asServiceRole\.entities\.RecordedCall)\.filter\(\s*\{ lead_id \},\s*"part_order",\s*500\s*\);\s*const nextOrder = existingParts.length;/;
+      if(!block.test(source))throw Error('The recording order calculation changed.');
+      source=source.replace(block,'const latest = await $1.filter({ lead_id }, "-part_order", 1);\nconst nextOrder = latest.length ? Number(latest[0].part_order ?? -1) + 1 : 0;');
+      return {contents:source,loader:'ts',resolveDir:dirname(args.path)};
+    });
+    b.onLoad({filter:/\/functions\/importLibrary\/entry\.ts$/},args=>{
+      const source=readFileSync(args.path,'utf8');
+      if(!source.includes('const DEPARTMENT_BY_CATEGORY'))throw Error('The source import department map changed.');
+      return {contents:source+'\nexport {DEPARTMENT_BY_CATEGORY};',loader:'ts',resolveDir:dirname(args.path)};
+    });
     b.onLoad({filter:/\/functions\/syncToDrive\/entry\.ts$/},args=>{
       const source=readFileSync(args.path,'utf8');
       if(!source.includes('function docToMarkdown(')||!source.includes('function slugify('))throw Error('The source procedure formatter changed.');

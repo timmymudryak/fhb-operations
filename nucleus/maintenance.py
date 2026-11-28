@@ -76,7 +76,17 @@ def revision(system):
 
 def check_run(pending, pending_file, stage, current_revision):
     run_id = str(pending["verification"])
-    run = json.loads(command("run", "view", run_id, "--repo", REPO, "--json", "status,conclusion,url,attempt"))
+    try:
+        run = json.loads(command("run", "view", run_id, "--repo", REPO, "--json", "status,conclusion,url,attempt"))
+    except subprocess.CalledProcessError as error:
+        if "HTTP 404" not in (error.stderr or ""):raise
+        now=datetime.now(timezone.utc)
+        start=pending.get("run_lookup_started")
+        if start and (now-datetime.fromisoformat(start)).total_seconds()>600:raise
+        if not start:
+            pending["run_lookup_started"]=now.isoformat()
+            write(pending_file,pending)
+        return "waiting"
     if run["status"] != "completed":
         return "waiting"
     if run["conclusion"] == "success":

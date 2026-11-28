@@ -6,6 +6,8 @@ Open **Open FHB Nucleus.command** in Operations Studio on the operations Mac. It
 
 ## What the replacement contains
 
+The [function and workflow coverage register](base44-parity.md) lists the operating test and production dependencies for each original function and workflow.
+
 The signed-in Base44 app directory for Timothy’s Workspace showed one app, **THE NUCLEUS**, on November 28. Its exported project contains 37 backend functions, five workflow definitions and 26 business tables plus the joined user roster.
 
 | Area | Working copy and evidence |

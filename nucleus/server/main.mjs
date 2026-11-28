@@ -16,6 +16,7 @@ import { slackSearch } from './slack.mjs';
 import { googleLogin } from './google.mjs';
 import { driveJob } from './drive-job.mjs';
 import { originalLibrary,preserveOriginalExport } from './source-export.mjs';
+import { importLibrary } from './library-import.mjs';
 
 const system=resolve(process.env.FHB_NUCLEUS_SYSTEM);
 const archive=originalLibrary(system);
@@ -65,6 +66,19 @@ async function original(name,input,user){
   if(!/^[A-Za-z0-9-]+$/.test(name))throw new HttpError(404,'Unknown function.');
   if(administrative.has(name)&&user.role!=='admin')throw new HttpError(403,'Administrator required.');
   if(name==='saveDailyEntry')return saveDailyEntry(store,user,input);
+  if(name==='deleteDocument'){
+    if(!input.id)throw new HttpError(400,'Choose a procedure.');
+    const docs=store.entity('Document',user,true);
+    const doc=docs.get(input.id);
+    for(const kind of ['Snippet','ScriptSection'])store.entity(kind,user,true).deleteMany({document_id:doc.id});
+    store.entity('ChangeLog',user,true).create({action:'delete',document_id:doc.id,document_title:doc.title,
+      user_name:user.full_name||user.email||'',details:''});
+    docs.delete(doc.id);return {ok:true};
+  }
+  if(name==='importLibrary'){
+    const {DEPARTMENT_BY_CATEGORY}=await import(pathToFileURL(join(system,'handlers/importLibrary.mjs')));
+    return importLibrary(store,user,input,DEPARTMENT_BY_CATEGORY);
+  }
   checkEdit(name,input,user,store);
   if(name==='postKpiToSlack' && !process.env.FHB_NUCLEUS_SLACK_BOT_TOKEN)throw new HttpError(503,'Connect the original Slack bot to post this entry.');
   if(name==='slackSearch')throw new HttpError(403,'Slack searches must come from the signed Slack request endpoint.');

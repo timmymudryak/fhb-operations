@@ -1,0 +1,72 @@
+# Base44 operating coverage
+
+The signed-in workspace contained one app, **THE NUCLEUS**. Its retained source contains 37 named backend functions and five configured workflows. The independent application uses the original screens and business logic with a local database, protected media and n8n reports. The recovery drill uses a disposable installation. It checks the actual routes that each screen calls. The simulated services in the table receive their requests inside the test process.
+
+## Procedure library
+
+| Original function | Replacement and verification |
+| --- | --- |
+| `buildExport` | Exports all six original library collections. An unchanged recovery matched all source fields by ID and every original Markdown file. |
+| `saveDocument` | Creates and edits the procedure and its snippets in one transaction. The drill checked a valid save, changelog and rollback of an incomplete save. |
+| `markReviewed` | Records the review date and reviewing person. Saving a draft preserves its review date. |
+| `logCopyEvent` | Records a copy against the visible procedure and its own snippet. The drill read back the copy event. |
+| `deleteDocument` | Removes the selected procedure and its own sections and snippets and records the deletion in its history. Tested on a newly imported test procedure. |
+| `importLibrary` | Accepts original flat exports and nested procedure imports. A replay of the full existing library retained its counts, child IDs and order. A later nested title edit retained the same script section and snippet. |
+| `upsertSopShells` | Creates draft shells and missing sections. Running it twice on the restored installation added no duplicate procedures. |
+| `importAcquisitionsCurriculum` | Installs the source curriculum. A second run on the disposable copy added no duplicate procedures. |
+| `syncToDrive` | Compares each Markdown file and the full export to its saved copy. A test Drive service exercised updates, moves, retirement, conflicts and interrupted operations. Production publication still requires its own connection and writer cutover. |
+
+## People, training and daily work
+
+| Original function | Replacement and verification |
+| --- | --- |
+| `ensureUserDepartments` | Applies required Shared access for a joined member. |
+| `updateUserDepartments` | An administrator can assign departments. The response and resulting Shared access were verified. |
+| `syncManagerFlag` | Reconciles management access from actual rep assignments and the administrator role. |
+| `initOnboardingAssignments` | An enrolled rep initializes the original program. Repeating the operation preserves existing tasks and creates no duplicate assignments. |
+| `generateRecurringTasks` | Checks the Week 2 readiness condition and current period. Repeating the operator action in the drill created no duplicate occurrences. |
+| `selectScriptVersion` | Saves a manager’s approved script format, verified by reading back the selection. |
+| `submitQuiz` | Scores an actual assigned quiz using the restored scoring program. The drill checked an eligible rep’s result and ownership restrictions. |
+| `updateAssignmentStatus` | Routes work through the rep and designated manager. The drill checked manager feedback and restrictions on approval by another rep. |
+| `saveSelfReview` | The rep saved an owned Week 1 draft on the restored installation. Production Slack delivery on submission requires the original bot connection. |
+| `saveCallReview` | The manager saved a draft, completed the scored review and the rep attached a self-assessment. |
+| `saveDailyEntry` | A rep submitted a KPI and updated it for the same day. An authorized manager correction retained the rep's identity. |
+| `postKpiToSlack` | Exercised a rep's post from the saved KPI and its acknowledgment using a local Slack substitute. No production message was sent. |
+
+## Recordings and reference resources
+
+| Original function | Replacement and verification |
+| --- | --- |
+| `listRecordedCalls` | Checks every visible group and part against the restored database, including publication status. |
+| `getRecordingMediaUrl` | Each of 32 original references played through an authenticated stream. The drill verifies original bytes, permissions and partial playback. |
+| `manageCallGroup` | Creates a recording group, adds, reorders and edits parts while preserving the related audio. |
+| `manageRecordedCall` | An older standalone upload receives a group and part title. The file keeps its media reference. |
+| `migrateRecordedCallLeads` | Recovered a historical ungrouped recording on the disposable database and ran the conversion twice to check duplicate handling. |
+| `getLoomEmbeds` | The original video resource lookup read its duration from a local Loom substitute. Linked third-party videos still depend on their publisher and permissions. |
+| `slackSearch` | A signed practice Slack request resolved a joined account and returned a private response. Production needs its bot, signing secret and workspace binding. |
+
+## Marketing, geography and legacy reports
+
+| Original function | Replacement and verification |
+| --- | --- |
+| `ingestAdsReport` | Queued a synthetic report and applied it once. Repeated delivery returned the same receipt and produced one conversion row. The production Ads sender still needs its replacement endpoint. |
+| `rotateAdsSecret` | An administrator created a replacement sender credential inside the disposable installation and used it for the synthetic report. |
+| `geocodeCities` | Resolved Monroe, North Carolina from the restored city dataset. |
+| `getGeoTopologyUrl` | Returned the independent topology route and downloaded the saved map. |
+| `getCountiesHrUrl` | Returned the independent county map and downloaded its contents. |
+| `vendorCities` | Read the retained upstream city table through a local substitute and verified the replacement map route. |
+| `vendorTopology` | Read the retained upstream topology through a local substitute and verified its saved resource. |
+| `vendorCountiesHR` | Read the retained upstream county dataset through a local substitute and verified its saved resource. |
+| `monday-performance` | Read the historical performance snapshot. The active transaction and task desks use Leo. |
+
+## Original workflows
+
+| Original trigger | Replacement behavior |
+| --- | --- |
+| Ensure User Departments on signup | The local identity service applies Shared access when an authorized joined profile is written. The recovered roster distinguishes three joined people from four pending invitations. |
+| Sync Manager Flag on rep assignment change | Creating, updating or removing an assignment to a manager in RepOnboarding reconciles the manager's access in the same database transaction. |
+| Sync on Document Change | The independent Drive service observes committed source revisions and verifies each published file. Production writing is currently off. |
+| Sync on Snippet Change | The same service observes snippet changes and also handles script section edits. |
+| Nightly Drive Sync | The replacement checks for the first available run after 2 a.m. New York time, including after downtime. An enabled writer requires renewable authorization. |
+
+All 26 business tables and the joined user roster have a source inventory. The production hostname, external bindings, current-data reconciliation and owner-reviewed switch are still part of cutover. [Replacement system](nucleus.md) · [Drive procedures](drive-publication.md) · [Recovery](recovery.md)

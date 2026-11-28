@@ -24,6 +24,8 @@ The renewed work block began at 11:30 a.m. Pacific. Times below identify complet
 | 1:35 p.m. | Tested a signed-file review with an unnamed person withholding access. The initial local model wrongly supplied names. The installed n8n workflow now permits only exact source quotes from the model. The same case retained the instruction and left the accountable person unconfirmed. |
 | 1:39 p.m. | Identified two newly delivered Leo messages on separate signed files, verified their recipients and meaning, and returned all 15 files to the reviewed queue. |
 | 1:47 p.m. | Compared the current independent app with 91 retained Drive files and the full export. Restoring the original order of tied sections eliminated two false changes. All 92 items reconciled. Verified all 150 original script sections in order through the operator interface. |
+| 2:00 p.m. | The scheduled Leo check found a new contact attempt on the safety hold and acknowledged receipt of an agent's email on another property. Reviewed both against the correct contacts and refreshed all 15 decisions. |
+| 2:05 p.m. | A disposable operator drill exercised the expanded library, training, call and marketing handlers. Verified the original full library could be re-imported without changing any document or child identity. The complete register names all 37 original functions and five workflows. |
 
 ## Where Tim and Cris can work
 

@@ -55,6 +55,13 @@ function mediaFields(store, data) {
 }
 
 export function checkEdit(name, input, actor, store) {
+  if(name==='logCopyEvent'){
+    store.entity('Document',actor).get(input.document_id);
+    if(input.snippet_id){
+      const item=store.entity('Snippet',actor).get(input.snippet_id);
+      if(item.document_id!==input.document_id)throw new HttpError(400,'Choose a snippet on this procedure.');
+    }
+  }
   if (name==='saveDocument' && ['admin','editor'].includes(actor.role)){
     if (!Array.isArray(input.snippets??[]) || !Array.isArray(input.removedSnippetIds??[])) throw new HttpError(400,'Invalid snippet list.');
     const kept=new Set((input.snippets??[]).filter(row=>row?.id).map(row=>row.id));
@@ -73,6 +80,19 @@ export function checkEdit(name, input, actor, store) {
   if (name==='manageRecordedCall') {
     if (input.data && ['create','update'].includes(input.action)) {
       mediaFields(store,input.data);
+      if(input.action==='create'&&input.data.title&&input.data.file_uri){
+        if(!input.data.lead_id){
+          const group=store.entity('RecordedCallLead',actor,true).create({title:input.data.title,
+            status:input.data.status||'Draft',department:input.data.department||'Acquisitions',rep_name:input.data.rep_name||''});
+          input.data.lead_id=group.id;
+        }
+        const group=store.raw('RecordedCallLead',input.data.lead_id);
+        if(!group||group.status==='Archived')throw new HttpError(409,'Choose an active recording group.');
+        const latest=store.entity('RecordedCall',actor,true).filter({lead_id:group.id},'-part_order',1);
+        input.data.part_order=latest.length?Number(latest[0].part_order??-1)+1:0;
+        input.data.part_title=input.data.part_title||input.data.call_type||input.data.title;
+        input.data.department=group.department||'Acquisitions';
+      }
       if (input.data.lead_id && !store.raw('RecordedCallLead',input.data.lead_id)) throw new HttpError(404,'The recording group is unavailable.');
       if (input.action==='update' && 'lead_id' in input.data && store.raw('RecordedCall',input.recordingId)?.lead_id!==input.data.lead_id) throw new HttpError(400,'Use the original recording group.');
     }

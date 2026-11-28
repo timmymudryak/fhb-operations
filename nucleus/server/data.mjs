@@ -121,8 +121,10 @@ export function openStore(filename,archive=null) {
       if (!input || typeof input!=='object' || Array.isArray(input)) throw new HttpError(400,'Expected record fields.');
       return Object.fromEntries(Object.entries(input).filter(([name])=>!['id','created_date','updated_date','created_by','created_by_id','__proto__','constructor','prototype'].includes(name)));
     }
-    function validate(row) {
-      for(const key of schema.required||[]) if(row[key]==null)throw new HttpError(422,'Missing '+key+'.');
+    function validate(row,previous=null) {
+      for(const key of schema.required||[]){
+        if(row[key]==null && (!previous || previous[key]!=null))throw new HttpError(422,'Missing '+key+'.');
+      }
       for(const [key,spec] of Object.entries(schema.properties||{})) {
         const v=row[key];if(v==null)continue;
         if(spec.type==='string' && typeof v!=='string')throw new HttpError(422,'Expected text for '+key+'.');
@@ -151,7 +153,7 @@ export function openStore(filename,archive=null) {
       update:(id,input)=>{
         const before=raw(kind,id);required('update',before);
         const row={...before,...clean(input),updated_date:new Date().toISOString()};
-        required('update',row);validate(row);preserveAdministrator(before,row);update.run(JSON.stringify(row),kind,id);log.run(row.updated_date,actor,kind,id,'update');accessAfterWrite(kind,actor);return kind==='User'?raw(kind,id):row;
+        required('update',row);validate(row,before);preserveAdministrator(before,row);update.run(JSON.stringify(row),kind,id);log.run(row.updated_date,actor,kind,id,'update');accessAfterWrite(kind,actor);return kind==='User'?raw(kind,id):row;
       },
       delete:(id)=>{const row=raw(kind,id);required('delete',row);preserveAdministrator(row,null);remove.run(kind,id);log.run(new Date().toISOString(),actor,kind,id,'delete');accessAfterWrite(kind,actor);return {id};},
       bulkCreate:(rows)=>{if(!Array.isArray(rows))throw new HttpError(400,'Expected a list.');return rows.map(row=>entity(kind,user,privileged).create(row));},
@@ -159,7 +161,15 @@ export function openStore(filename,archive=null) {
         if (!Array.isArray(rows)) throw new HttpError(400,'Expected a list.');
         return rows.map(({id,...fields})=>entity(kind,user,privileged).update(id,fields));
       },
-      deleteMany:(filter)=>{const ids=list(filter,'id',250000,0).map(r=>r.id);for(const id of ids)entity(kind,user,privileged).delete(id);return {deleted:ids.length};},
+      deleteMany:(filter)=>{
+        const target=entity(kind,user,privileged);let deleted=0;
+        for(;;){
+          const rows=list(filter,'id',1000,0);
+          for(const row of rows)target.delete(row.id);
+          deleted+=rows.length;
+          if(rows.length<1000)return {deleted};
+        }
+      },
     };
   }
   return {db,schemas,raw,entity};

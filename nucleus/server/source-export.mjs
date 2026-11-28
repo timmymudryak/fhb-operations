@@ -10,7 +10,7 @@ const normalized=value=>{
   if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,normalized(value[k])]));
   return value;
 };
-function sameOriginal(old,row){
+export function sameOriginal(old,row){
   for(const key of new Set([...Object.keys(old),...Object.keys(row)])){
     const a=row[key],b=old[key];
     // The source CSV uses the same empty cell for an absent field, null and an empty string.

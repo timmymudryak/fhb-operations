@@ -224,15 +224,14 @@ def exercise(system, origin, media_hashes=None):
     check(retry["receipt"]==initial["receipt"] and retry["status"]=="completed","Ads delivery was not idempotent")
     check(len(admin.entity("ConversionAction","filter",{"externalId":"recovery-fixture"}))==1,"Duplicate conversion row")
     passed.append("Offline maps, authenticated Ads intake, persisted receipt and repeat delivery")
+    if (system/"server/library-import.mjs").is_file() and (system/".offline-operator-drill").is_file():
+        from verify_functions import verify_functions
+        names=verify_functions(system,origin,admin,viewer,owner,staff[assignment["rep_id"]],assignment["rep_onboarding_id"],doc_id,e1["entry"]["id"],upload)
+        passed.append(str(len(names))+" additional operator functions exercised, including private Slack, vendor maps and Loom through local substitutes")
     return passed
 
 
 def run(package, identity, media=None):
-    node=Path.home()/"Library/Application Support/FHB Tools/node/bin/node"
-    if not node.is_file():
-        binary=shutil.which("node")
-        if not binary:raise ValueError("Node 24 is required")
-        node=Path(binary)
     with tempfile.TemporaryDirectory() as tmp:
         system=Path(tmp)/"restored"
         restore(package,identity,system)
@@ -242,26 +241,44 @@ def run(package, identity, media=None):
             restore(media,identity,source)
             attach_media(system,source)
             media_hashes=json.loads((source/"recovery-manifest.json").read_text())["files"]
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1",0))
-            port=sock.getsockname()[1]
-        origin=f"http://127.0.0.1:{port}"
-        (system/"instance.id").write_text(uuid.uuid4().hex)
-        environment={k:os.environ[k] for k in ("PATH","HOME","TMPDIR","LANG") if k in os.environ}
-        environment.update(FHB_NUCLEUS_SYSTEM=str(system),FHB_NUCLEUS_PORT=str(port),FHB_NUCLEUS_ORIGIN=origin)
-        with (system/"drill.log").open("w") as log:
-            p=subprocess.Popen([node,system/"server/main.mjs"],env=environment,cwd=system,stdout=log,stderr=log)
-            try:
-                for _ in range(100):
-                    try:
-                        if Session(origin).call("/healthz")["ready"]:break
-                    except OSError:
-                        if p.poll() is not None:raise ValueError("Restored server failed to start")
-                        time.sleep(.1)
-                return exercise(system,origin,media_hashes)
-            finally:
-                p.terminate()
-                p.wait(timeout=10)
+        (system/".disposable-operator-copy").touch(mode=0o600)
+        return isolated_operator_drill(system,media_hashes)
+
+
+def isolated_operator_drill(system,media_hashes=None):
+    if not (system/".disposable-operator-copy").is_file():
+        raise ValueError("Use a disposable system copy for the operator drill")
+    node=Path.home()/"Library/Application Support/FHB Tools/node/bin/node"
+    if not node.is_file():
+        binary=shutil.which("node")
+        if not binary:raise ValueError("Node 24 is required")
+        node=Path(binary)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        port=sock.getsockname()[1]
+    origin=f"http://127.0.0.1:{port}"
+    (system/"instance.id").write_text(uuid.uuid4().hex)
+    environment={k:os.environ[k] for k in ("PATH","HOME","TMPDIR","LANG") if k in os.environ}
+    environment.update(FHB_NUCLEUS_SYSTEM=str(system),FHB_NUCLEUS_PORT=str(port),FHB_NUCLEUS_ORIGIN=origin)
+    guard=Path(__file__).resolve().parent/"drill-network.mjs"
+    (system/".offline-operator-drill").touch(mode=0o600)
+    with sqlite3.connect(system/"nucleus.sqlite") as db:
+        member=json.loads(db.execute("SELECT body FROM records WHERE entity='User' AND json_extract(body,'$.role')!='admin' LIMIT 1").fetchone()[0])
+    environment.update(FHB_NUCLEUS_SLACK_BOT_TOKEN="offline-fixture",FHB_NUCLEUS_SLACK_SIGNING_SECRET="offline-signature",
+                       FHB_NUCLEUS_SLACK_TEAM_ID="TOFFLINE",FHB_DRILL_MEMBER_EMAIL=member["email"])
+    with (system/"drill.log").open("w") as log:
+        p=subprocess.Popen([node,"--import",guard,system/"server/main.mjs"],env=environment,cwd=system,stdout=log,stderr=log)
+        try:
+            for _ in range(100):
+                try:
+                    if Session(origin).call("/healthz")["ready"]:break
+                except OSError:
+                    if p.poll() is not None:raise ValueError("Restored server failed to start")
+                    time.sleep(.1)
+            return exercise(system,origin,media_hashes)
+        finally:
+            p.terminate()
+            p.wait(timeout=10)
 
 
 if __name__=="__main__":

@@ -17,7 +17,7 @@ TAG = re.compile(r"^nucleus-system-[0-9]{8}T[0-9]{6}Z$")
 
 def command(*args):
     gh = shutil.which("gh") or str(Path.home()/".local/bin/gh")
-    return subprocess.check_output([gh,*args],text=True).strip()
+    return subprocess.check_output([gh,*args],text=True,stderr=subprocess.PIPE).strip()
 
 
 def encrypted(path):
