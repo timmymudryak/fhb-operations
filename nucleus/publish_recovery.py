@@ -1,0 +1,80 @@
+"""Publish a verified encrypted Nucleus system and its matching recordings to private FHB GitHub."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+from migrate_assets import sha
+
+REPO = "timmymudryak/fhb-operations"
+TAG = re.compile(r"^nucleus-system-[0-9]{8}T[0-9]{6}Z$")
+
+
+def command(*args):
+    gh = shutil.which("gh") or str(Path.home()/".local/bin/gh")
+    return subprocess.check_output([gh,*args],text=True).strip()
+
+
+def encrypted(path):
+    with path.open("rb") as source:
+        if source.readline().strip()!=b"age-encryption.org/v1":
+            raise ValueError("Publication requires an age-encrypted package")
+
+
+def publish(system, audio, previous=None, tag=None):
+    if json.loads(command("repo","view",REPO,"--json","nameWithOwner,visibility")) != {"nameWithOwner":REPO,"visibility":"PRIVATE"}:
+        raise ValueError("The intended private repository is unavailable")
+    encrypted(system)
+    tag = tag or "nucleus-system-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    if not TAG.fullmatch(tag):raise ValueError("Invalid checkpoint identifier")
+    with tempfile.TemporaryDirectory(dir=system.parent) as tmp:
+        directory=Path(tmp)
+        sources={"nucleus-system.tar.gz.age":system}
+        if audio:
+            encrypted(audio)
+            sources["nucleus-recordings.tar.gz.age"]=audio
+            media_tag=tag
+            media_hash=sha(audio)
+        else:
+            if not previous or not TAG.fullmatch(previous):raise ValueError("A previous verified media checkpoint is required")
+            command("release","download",previous,"--repo",REPO,"--pattern","recovery-receipt.json","--dir",str(directory))
+            old=json.loads((directory/"recovery-receipt.json").read_text())
+            media_tag=old["media_release"]
+            media_hash=old["assets"]["nucleus-recordings.tar.gz.age"]
+            if not TAG.fullmatch(media_tag) or not re.fullmatch(r"[0-9a-f]{64}",media_hash):
+                raise ValueError("Unrecognized media receipt")
+        for leaf,source in sources.items():
+            try:os.link(source,directory/leaf)
+            except OSError:shutil.copyfile(source,directory/leaf)
+        receipt={"version":1,"media_release":media_tag,"assets":{"nucleus-system.tar.gz.age":sha(system),
+                  "nucleus-recordings.tar.gz.age":media_hash}}
+        (directory/"recovery-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
+        assets=[str(directory/name) for name in [*sources,"recovery-receipt.json"]]
+        command("release","create",tag,*assets,"--repo",REPO,"--target","main","--latest=false",
+                "--title","Encrypted Nucleus system recovery",
+                "--notes","Independent system checkpoint with an encrypted recording library. The recovery receipt links both assets to their verification run.")
+        info=json.loads(command("release","view",tag,"--repo",REPO,"--json","assets,url"))
+        remote={a["name"]:a for a in info["assets"]}
+        for f in assets:
+            path=Path(f); record=remote.get(path.name)
+            if not record or record["size"]!=path.stat().st_size or (record.get("digest") and record["digest"]!="sha256:"+sha(path)):
+                raise ValueError("Uploaded encrypted asset could not be confirmed")
+        command("workflow","run","nucleus-recovery.yml","--repo",REPO,"--ref","main","-f","checkpoint="+tag)
+    return {"tag":tag,"url":info["url"],"media_release":media_tag}
+
+
+if __name__=="__main__":
+    os.umask(0o077)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("system",type=Path)
+    audio=parser.add_mutually_exclusive_group(required=True)
+    audio.add_argument("--media",type=Path)
+    audio.add_argument("--previous")
+    parser.add_argument("--tag")
+    args=parser.parse_args()
+    print(json.dumps(publish(args.system,args.media,args.previous,args.tag),indent=2))

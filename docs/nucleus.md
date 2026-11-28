@@ -1,0 +1,40 @@
+# FHB Nucleus
+
+Open **Open FHB Nucleus.command** in Operations Studio on the operations Mac. It opens the independent application under Tim’s local account. The signed-deal desk links each action back to Leo. Use the Nucleus knowledge library in Obsidian for the underlying procedures and their source histories.
+
+## What the replacement contains
+
+| Area | Working copy and evidence |
+| --- | --- |
+| Knowledge | 91 procedures, including 50 live, 12 draft and 29 archived. The library has 150 script sections, 130 snippets and 363 source change records. Obsidian keeps 35 fragments with missing parents in a separate note. The evidence links point to the formatted originals, current operating rules and prior Leo project conversations. |
+| Acquisitions and training | The original acquisition script, training interface, quiz scoring, prerequisite checks, recurring tasks, self-reviews and manager approval use the independent database. The migration included 80 assignments, 30 quiz attempts and 10 progress records. |
+| Call library | 20 call groups and 32 audio records, totaling 478,567,174 bytes and about 25.1 hours. Two records share identical audio. Each still has its own record, parent, order and access checks. All 32 decoded locally. Eight independent Drive originals matched by exact file hash. |
+| People and permissions | The export contained three joined accounts and four outstanding invitations. Only joined accounts can sign in. Department, publication status, rep ownership and manager approval govern access. An administrator can issue a short-lived individual link. Google sign-in is available after a workspace OAuth client is bound to the replacement host. |
+| Daily work and revenue | The operations desk reads the n8n signed-file, task, finance, handoff, marketing and freshness reports. Source times are visible in each report. The historical Monday channel report remains available from Marketing. Current operations run in Leo. |
+| Geography and ads | All 26 source tables were inventoried, including four empty tables and 444,082 business records. The full geography snapshots, targeting changes, local county and city maps and historical metrics transferred. The independent Ads intake authenticates the sender, queues each payload, records its receipt and applies it once. |
+| Recovery | The system and recording library are sealed separately. The system package contains the source project, runnable interface, server functions, database, roster, maps and report snapshot. Live sign-ins and the legacy Ads secret are cleared from recovery copies. |
+
+## Run and recover
+
+The [private releases](https://github.com/timmymudryak/fhb-operations/releases) hold the encrypted recovery packages. The [Nucleus recovery workflow](https://github.com/timmymudryak/fhb-operations/actions/workflows/nucleus-recovery.yml) downloads a matched system and recording library, verifies both digests, starts the restored application and exercises the real operator screens’ underlying requests.
+
+1. On the destination use Node 24, Python 3 and age. Clone the private repository. Download the system asset and receipt from the selected Nucleus release. The receipt identifies the release containing its matching recording asset.
+2. Restore both packages into new directories using the authorized recovery identity. Attach the verified recordings to the system. The following example assumes the encrypted assets are in the current folder and `FHB_RECOVERY_IDENTITY_FILE` points to the authorized identity file.
+
+```sh
+python3 nucleus/recovery.py restore nucleus-system.tar.gz.age "$FHB_RECOVERY_IDENTITY_FILE" "$HOME/FHB-restored/Nucleus"
+python3 nucleus/recovery.py restore nucleus-recordings.tar.gz.age "$FHB_RECOVERY_IDENTITY_FILE" "$HOME/FHB-restored/Recordings"
+python3 nucleus/recovery.py attach-media "$HOME/FHB-restored/Nucleus" "$HOME/FHB-restored/Recordings"
+python3 nucleus/manage.py open --system "$HOME/FHB-restored/Nucleus"
+```
+
+3. Open the signed-deal report, a known procedure and a recording. The included report is a saved snapshot. Restore the [operations studio](recovery.md) and its authorized Leo connection to run a new check.
+4. To rebuild the owner’s Obsidian library, run `python3 nucleus/knowledge.py "$HOME/FHB-restored/Nucleus" "$FHB_VAULT/Nucleus library"` from the checkout. Local edits produce a separate source version for review.
+
+## Production handoff
+
+The current custom domain still serves the Base44 production app. The independent system listens on the operations Mac. Shared team access requires a continuously running HTTPS host and approved sign-in configuration. Pending invitations need their own enrollment decisions. Slack delivery and search, Google Drive publication and the Google Ads sender each need their production connection rebound and tested before the original can be retired.
+
+Retain the source system during the comparison. Check the newest updates since the export by original ID, including changes and deletions. Confirm the roster, owner desk, SOP edits, rep training, authorized recording playback, Ads delivery and reporting against the intended host. Verify a complete new recovery checkpoint before changing the production domain.
+
+[Signed-deal desk](signed-deal-desk.md) · [Source register](../sources/README.md) · [Original procedure inventory](../sources/nucleus.md)

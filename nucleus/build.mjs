@@ -1,0 +1,75 @@
+import { cpSync, readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, renameSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+
+const home=resolve(process.argv[2]);
+const base=dirname(fileURLToPath(import.meta.url)),original=join(home,'source'), app=join(home,'build-source');
+mkdirSync(app,{recursive:true});
+for(const f of ['src','index.html','jsconfig.json','tailwind.config.js','postcss.config.js','package.json','package-lock.json'])cpSync(join(original,f),join(app,f),{recursive:true});
+const modules=join(original,'node_modules');
+const require=createRequire(join(original,'package.json'));
+const fs=await import('node:fs');
+if(!existsSync(join(app,'node_modules')))fs.symlinkSync(modules,join(app,'node_modules'),'dir');
+const front=join(base,'front');
+for(const [name,path] of Object.entries({'AuthContext.jsx':'lib/AuthContext.jsx','base44Client.js':'api/base44Client.js','Login.jsx':'pages/Login.jsx','Operations.jsx':'pages/Operations.jsx'}))cpSync(join(front,name),join(app,'src',path));
+for(const name of ['Register','ResetPassword','ForgotPassword','Mfa','OAuthConsent'])writeFileSync(join(app,'src/pages',name+'.jsx'),"export {default} from './Login';\n");
+const appFile=join(app,'src/App.jsx');
+let routing=readFileSync(appFile,'utf8').replace("import { useEffect }", "import Operations from '@/pages/Operations';\nimport { useEffect }");
+const workRoute='<Route path="/work"';
+if(!routing.includes(workRoute))throw Error('Expected My Work route was missing.');
+writeFileSync(appFile,routing.replace(workRoute,'<Route path="/operations" element={<Operations />} />\n          '+workRoute));
+const homeFile=join(app,'src/pages/Home.jsx');
+let h=readFileSync(homeFile,'utf8');const search='<HomeSearch docs={allDocs} />';
+if(!h.includes(search))throw Error('Expected Nucleus home search was missing.');
+writeFileSync(homeFile,h.replace(search,search+'\n      {(access.isAdmin || access.departments.some(d=>["Dispositions","Transaction Management"].includes(d))) && <Link to="/operations" className="mt-4 block rounded-xl border border-border bg-card p-4 font-semibold">Signed deal desk</Link>}'));
+const performance=join(app,'src/pages/ChannelPerformance.jsx');
+const legacy=join(app,'src/pages/HistoricalChannelPerformance.jsx');
+cpSync(performance,legacy);
+writeFileSync(performance,`import React from 'react';
+import {Link,useSearchParams} from 'react-router-dom';
+import Historical from './HistoricalChannelPerformance';
+import {Navigate} from 'react-router-dom';
+export default function ChannelPerformance(){
+  const [q]=useSearchParams();
+  if(q.get('view')!=='archive')return <Navigate replace to="/operations?desk=marketing" />;
+  return <div><div className="p-3"><Link className="underline" to="/operations?desk=marketing">Current FHB marketing report</Link></div><Historical/></div>;
+}`);
+const ads=join(app,'src/components/geo/AdsWebhookSection.jsx');
+writeFileSync(ads,readFileSync(ads,'utf8').replace('"https://fhb-knowledge-core.base44.app/functions/ingestAdsReport"','window.location.origin+"/local/ads-ingest"'));
+writeFileSync(join(app,'vite.config.js'),"import {defineConfig} from 'vite';import react from '@vitejs/plugin-react';import {fileURLToPath} from 'node:url';export default defineConfig({plugins:[react()],resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}});");
+const tmp=join(home,'dist-next');mkdirSync(tmp,{recursive:true});
+const proc=spawnSync(process.execPath,[join(modules,'vite/bin/vite.js'),'build','--outDir',tmp,'--emptyOutDir'],{cwd:app,stdio:'inherit'});
+if(proc.status!==0)throw Error('The UI build failed.');
+const esbuild=require('esbuild'),out=join(home,'handlers-next');mkdirSync(out,{recursive:true});
+const functions=join(original,'base44/functions');
+const entries=Object.fromEntries(readdirSync(functions).map(n=>[n,join(functions,n,'entry.ts')]));
+await esbuild.build({entryPoints:entries,outdir:out,outExtension:{'.js':'.mjs'},bundle:true,platform:'node',target:'node24',format:'esm',
+  plugins:[{name:'independent-runtime',setup(b){
+    b.onLoad({filter:/\/functions\/(?:ingestAdsReport|geocodeCities)\/entry\.ts$/},args=>{
+      let source=readFileSync(args.path,'utf8');
+      if(!source.includes('await fetch(url)'))throw Error('Expected geography lookup changed.');
+      source="import {readMap} from '../server/geography.mjs';\n"+source.replace('await fetch(url)','await readMap(url)');
+      if(args.path.includes('/ingestAdsReport/')){
+        if(!source.includes('waitUntil(processIngest(base44, body));'))throw Error('Expected ads receipt changed.');
+        source=source.replace('waitUntil(processIngest(base44, body));','await processIngest(base44, body);');
+        source=source.replace('try { await setSetting(base44, "ads_last_error", new Date().toISOString() + " " + error.message); } catch {}','throw error;');
+      }
+      return {contents:source,loader:'ts',resolveDir:dirname(args.path)};
+    });
+    b.onResolve({filter:/^\.\.\/server\/geography\.mjs$/},args=>({path:args.path,external:true}));
+    b.onResolve({filter:/^npm:@base44\/sdk(?:@.*)?$/},()=>({path:'../server/sdk.mjs',external:true}));
+    b.onResolve({filter:/^base44:runtime$/},()=>({path:'../server/sdk.mjs',external:true}));
+  }}]});
+cpSync(join(base,'server'),join(home,'server'),{recursive:true});
+await esbuild.build({entryPoints:[join(base,'server/google.mjs')],outfile:join(home,'server/google.mjs'),
+  bundle:true,platform:'node',target:'node24',format:'esm',external:['./sdk.mjs','./data.mjs']});
+cpSync(join(base,'manage.py'),join(home,'manage.py'));
+for(const [from,to] of [[tmp,'dist'],[out,'handlers']]){
+  const current=join(home,to),old=join(home,to+'-previous');
+  if(existsSync(old))rmSync(old,{recursive:true});
+  if(existsSync(current))renameSync(current,old);
+  renameSync(from,current);
+}
+console.log('Built the original Nucleus screens and '+Object.keys(entries).length+' independent server functions.');

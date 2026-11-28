@@ -1,0 +1,29 @@
+import {readFileSync, statSync, existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {HttpError} from './data.mjs';
+
+const reports = [
+  {code:'signed',label:'Signed deals',file:'Signed deal handoff report.md',departments:['Dispositions','Transaction Management']},
+  {code:'tasks',label:'Task ownership',file:'Task ownership and deadlines.md'},
+  {code:'handoffs',label:'Internal handoffs',file:'Internal handoff register.md'},
+  {code:'finance',label:'Finance and closings',file:'Finance and closing controls.md'},
+  {code:'marketing',label:'Marketing performance',file:'Marketing source and spend.md'},
+  {code:'health',label:'Source coverage',file:'Source coverage and freshness.md'},
+];
+
+export function allowedReports(user) {
+  return reports.filter(r=>user.role==='admin'||r.departments?.some(d=>(user.departments||[]).includes(d)));
+}
+
+export function readReport(folder,user,code='signed'){
+  const available=allowedReports(user);
+  const report=available.find(r=>r.code===code);
+  if(!report)throw new HttpError(403,'This desk requires an assigned operating role.');
+  const file=join(folder,report.file);
+  if(!existsSync(file))throw new HttpError(409,'Refresh the FHB operations reports or restore their encrypted checkpoint.');
+  const markdown=readFileSync(file,'utf8');
+  const run=markdown.match(/^<!-- fhb-generated ([\w-]+) -->/);
+  if(!run)throw new HttpError(409,'The source does not contain a verified n8n result.');
+  return {markdown,code,label:report.label,run:run[1],saved:statSync(file).mtime.toISOString(),
+    reports:available.map(({code,label})=>({code,label}))};
+}

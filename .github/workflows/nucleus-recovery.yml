@@ -1,0 +1,64 @@
+name: Verify independent Nucleus recovery
+on:
+  workflow_dispatch:
+    inputs:
+      checkpoint:
+        description: Private Nucleus system release tag
+        required: false
+        type: string
+  schedule:
+    - cron: "39 10 * * *"
+permissions:
+  contents: read
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
+      - name: Find the private recovery package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.checkpoint }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh repo view --json visibility --jq .visibility)" == PRIVATE ]]
+          tag="$REQUESTED"
+          if [[ -z "$tag" ]]; then
+            tag="$(gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' --jq '.[] | select(.draft==false and (.tag_name|test("^nucleus-system-[0-9]{8}T[0-9]{6}Z$"))) | .tag_name' | sort -r | sed -n '1p')"
+          fi
+          [[ "$tag" =~ ^nucleus-system-[0-9]{8}T[0-9]{6}Z$ ]]
+          gh release download "$tag" -p nucleus-system.tar.gz.age -D "$RUNNER_TEMP"
+          gh release download "$tag" -p recovery-receipt.json -D "$RUNNER_TEMP"
+          media_tag="$(jq -er .media_release "$RUNNER_TEMP/recovery-receipt.json")"
+          [[ "$media_tag" =~ ^nucleus-system-[0-9]{8}T[0-9]{6}Z$ ]]
+          gh release download "$media_tag" -p nucleus-recordings.tar.gz.age -D "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP" && python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          receipt=json.loads(Path("recovery-receipt.json").read_text())
+          for file in ("nucleus-system.tar.gz.age","nucleus-recordings.tar.gz.age"):
+              with open(file,"rb") as source:
+                  if hashlib.file_digest(source,"sha256").hexdigest()!=receipt["assets"][file]:
+                      raise ValueError("Encrypted recovery asset differed from its receipt")
+          PY
+          )
+          python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
+          echo "Verified release selected: $tag" >> "$GITHUB_STEP_SUMMARY"
+      - name: Restore the system and run the operator checks
+        env:
+          FHB_IDENTITY: ${{ secrets.FHB_RECOVERY_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$FHB_IDENTITY" > "$RUNNER_TEMP/identity"
+          unset FHB_IDENTITY
+          trap 'rm -f "$RUNNER_TEMP/identity" "$RUNNER_TEMP/nucleus-system.tar.gz.age" "$RUNNER_TEMP/nucleus-recordings.tar.gz.age"' EXIT
+          export PATH="$RUNNER_TEMP/age-tools:$PATH"
+          python3 -B nucleus/verify_install.py "$RUNNER_TEMP/nucleus-system.tar.gz.age" "$RUNNER_TEMP/identity" --media "$RUNNER_TEMP/nucleus-recordings.tar.gz.age" >> "$GITHUB_STEP_SUMMARY"

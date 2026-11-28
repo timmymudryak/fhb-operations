@@ -9,3 +9,5 @@ Open [FHB Home](vault/FHB%20Home.md) for the playbook. Use the [operations desk]
 The source register records which evidence supports each workflow, where sources disagree and when a snapshot was last verified. Local file actions on the operations desk work after restoring the vault. Instructions for recording, reviewing and restoring a change are in [Change history](docs/changes.md).
 
 [Build and verification log](docs/work-log.md)
+
+[Independent FHB Nucleus and recording recovery](docs/nucleus.md)
