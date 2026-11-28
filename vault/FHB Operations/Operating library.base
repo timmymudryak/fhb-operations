@@ -1,0 +1,36 @@
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'file.inFolder("FHB Operations")'
+properties:
+  file.name:
+    displayName: Page
+  owner_role:
+    displayName: Responsible role
+  outcome:
+    displayName: Outcome
+views:
+  - type: table
+    name: Playbooks
+    filters:
+      and:
+        - 'file.inFolder("FHB Operations/Playbooks")'
+    order:
+      - file.name
+      - owner_role
+      - outcome
+  - type: table
+    name: References
+    filters:
+      and:
+        - 'file.inFolder("FHB Operations/Reference")'
+    order:
+      - file.name
+      - outcome
+  - type: table
+    name: Templates
+    filters:
+      and:
+        - 'file.inFolder("FHB Operations/Templates")'
+    order:
+      - file.name

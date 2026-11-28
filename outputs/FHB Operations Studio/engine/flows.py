@@ -1,0 +1,39 @@
+import json
+import uuid
+from paths import ROOT, EXCHANGE, atomic
+
+# Name, native workflow ID, report name, data passed to this workflow.
+FLOWS = {
+    'tasks': ('Task ownership and deadlines','FHBTaskDesk00001','Task ownership and deadlines',['captured','tasks']),
+    'deals': ('Signed deal handoffs','FHBDealDesk00001','Signed deal handoff report',['captured','reviewAt','tasks','deals']),
+    'finance': ('Closing and finance controls','FHBFinance000001','Finance and closing controls',['finance','foundation']),
+    'marketing': ('Marketing source and spend','FHBMarketing0001','Marketing source and spend',['marketing','foundation']),
+    'handoffs': ('Internal handoff intake','FHBHandoff000001','Internal handoff register',['intake']),
+    'health': ('Source coverage and freshness','FHBHealth0000001','Source coverage and freshness',['captured','tasks','deals','reviewAt','finance','marketing','gaps','intake']),
+    'ai': ('Local AI drafting desk','FHBLocalAI000001','Local AI draft',[]),
+}
+ENGINE=ROOT/'engine'
+def workflow(key):
+    name,wid,title,_=FLOWS[key];nodes=[]
+    def add(label,kind,version,params):
+        nodes.append(dict(id=str(uuid.uuid5(uuid.NAMESPACE_URL,'fhb:'+wid+':'+label)),name=label,
+                          type='n8n-nodes-base.'+kind,typeVersion=version,position=[len(nodes)*240,60],parameters=params))
+    add('Run on demand','manualTrigger',1,{})
+    add('Load the source file','readWriteFile',1,{'operation':'read','fileSelector':str(EXCHANGE/'input'/(key+'.json')),'options':{}})
+    add('Read the input packet','extractFromFile',1,{'operation':'fromJson','binaryPropertyName':'data','destinationKey':'packet','options':{'encoding':'utf8'}})
+    def code(label,text):add(label,'code',2,{'mode':'runOnceForAllItems','language':'javaScript','jsCode':text})
+    if key=='ai':
+        code('Build the question and source excerpts',(ENGINE/'ai-request.js').read_text())
+        add('Ask the model on this Mac','httpRequest',4.2,{'method':'POST','url':'http://127.0.0.1:5796/v1/chat/completions',
+            'sendBody':True,'specifyBody':'json','jsonBody':'={{ $json.request }}','options':{'timeout':120000}})
+        code('Check the quoted evidence',(ENGINE/'ai-render.js').read_text())
+    else:
+        code('Build the report',(ENGINE/'common.js').read_text()+'\n'+(ENGINE/(key+'.js')).read_text())
+    add('Format the Obsidian note','convertToFile',1.1,{'operation':'toText','sourceProperty':'markdown','options':{'fileName':key+'.md'}})
+    add('Save the rendered note','readWriteFile',1,{'operation':'write','fileName':str(EXCHANGE/'out'/(key+'.md')),'dataPropertyName':'data','options':{}})
+    connections={a['name']:{'main':[[{'node':b['name'],'type':'main','index':0}]]} for a,b in zip(nodes,nodes[1:])}
+    return dict(id=wid,name='FHB · '+name,nodes=nodes,connections=connections,active=False,
+                settings={'executionOrder':'v1','saveManualExecutions':False,'saveDataSuccessExecution':'none'},pinData={})
+if __name__=='__main__':
+    for k in FLOWS:
+        atomic(ROOT/'Workflows'/(k+'.json'),json.dumps(workflow(k),indent=2)+'\n')

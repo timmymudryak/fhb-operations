@@ -1,0 +1,22 @@
+---
+owner_role: "Tim or Cris when a decision is needed"
+outcome: "A decision with a source and next action"
+---
+
+# Owner decisions
+
+| Situation | Next move |
+| --- | --- |
+| The file already contains Tim’s or Cris’s answer | Follow the recorded direction. Capture any new fact that changes the choice. |
+| A document, appointment, callback or payoff is outstanding | The file owner gets the missing item and records the next checkpoint. |
+| A new proposal changes price, FHB’s contribution, seller proceeds, access strategy, or a material deadline | Give the deciding owner the actual terms, the financial or timing effect and the date a decision is needed. |
+| A file is on hold, in dispute or subject to a contact restriction | Keep the restriction visible. Check existing documents and permitted contacts before creating outreach. |
+
+**What to put in front of an owner**
+
+- Deal link and property, including unit where relevant.
+- Decision in one sentence, with the answer already on file if there is one.
+- Current options, their dollar or timing difference and the source.
+- Deadline, who acts after the decision and what they will record.
+
+Use [[Decision template]] for a reusable policy or system decision. Save a deal-specific answer against its property in Leo.

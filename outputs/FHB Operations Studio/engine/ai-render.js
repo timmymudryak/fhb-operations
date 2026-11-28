@@ -1,0 +1,16 @@
+const packet=$('Read the input packet').first().json.packet;
+const reply=$input.first().json;
+if(reply.choices?.[0]?.finish_reason!=='stop')throw new Error('The local model did not finish its draft.');
+const draft=JSON.parse(reply.choices[0].message.content);
+if(typeof draft.answer!=='string'||!Array.isArray(draft.actions)||!Array.isArray(draft.questions)||!Array.isArray(draft.evidence))throw new Error('Incomplete structured draft.');
+const safe=s=>String(s).replace(/[\r\n]+/g,' ').replace(/[\\|\[\]*_`<>#]/g,'\\$&').trim();
+const quotes=draft.evidence.flatMap(ref=>{const src=packet.sources.find(s=>s.label===ref.label);
+ return src&&typeof ref.quote==='string'&&ref.quote.trim().length>=8&&src.text.includes(ref.quote.trim())?[{src,quote:ref.quote.trim()}]:[];});
+const lines=['# Local AI draft','','**For review** · Generated on this Mac from the selected playbook excerpts.','','## Request','',safe(packet.question),'','## Draft','',safe(draft.answer)];
+if(draft.actions.length)lines.push('','## Suggested steps','',...draft.actions.map(s=>'- '+safe(s)));
+if(draft.questions.length)lines.push('','## Open questions','',...draft.questions.map(s=>'- '+safe(s)));
+lines.push('','## Source check','');
+if(quotes.length)for(const q of quotes)lines.push('- “'+safe(q.quote)+'” · [['+q.src.name+']]');
+else lines.push('The model returned no quotation that matched the source text. Verify the draft against the selected notes.');
+lines.push('','Selected notes · '+packet.sources.map(s=>'[['+s.name+']]'+(s.excerpt?' (first 3,200 characters)':'')).join(' · '),'','[[Operations desk]]');
+return [{json:{batch:packet.batch,title:'Local AI draft',markdown:'<!-- fhb-generated '+packet.batch+' -->\n'+lines.join('\n')+'\n'}}];

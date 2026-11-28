@@ -1,0 +1,163 @@
+{
+  "id": "FHBDealDesk00001",
+  "name": "FHB · Signed deal handoffs",
+  "active": false,
+  "nodes": [
+    {
+      "id": "3db3aee2-c316-502d-bef8-fcbea2a66b6f",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "09010ae0-9dc5-5a1f-b862-8a682e133cea",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/deals.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "4e7ff12d-ee40-5ed2-a5fd-38bc43a6beeb",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "805edfd0-ec1b-5e7a-a64c-fb8a9050fc2c",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst byLead = new Map();\nfor(const t of data.tasks){const q=byLead.get(t.lead_id)||[];q.push(t);byLead.set(t.lead_id,q);}\nconst active=data.deals.filter(d=>!d.parked), parked=data.deals.filter(d=>d.parked);\nconst ops=(d)=>[d.dispo,d.tc].every(Boolean);\nconst generic=t=>t.title.trim().toLowerCase()==='follow up with seller/agent';\nconst current=d=>byLead.get(d.id)||[];\nfunction taskType(d){const q=current(d);return q.length===0?'No open task':q.every(generic)?'Generic reminder only':q.filter(t=>!generic(t)).map(t=>value(t.title)).join(' · ');}\nline('**'+active.length+' active transactions · '+parked.length+' parked files · '+data.deals.filter(d=>!ops(d)).length+' missing a dispositions or TC assignment.**');\nline(active.filter(d=>current(d).length>0&&current(d).every(generic)).length+' active deals have only the generic reminder. '+parked.filter(d=>!current(d).length).length+' parked files have no task. A held file can have a valid reason to stay quiet.');\nline('The owner and task columns come from the current capture. Recommendations below come from the separate review dated '+pt(data.reviewAt)+'. Later work can fulfill them.');\ntitle('Previously flagged for Tim or Cris');\nconst cases=data.deals.filter(d=>['Tim','Cris'].includes(d.review?.bucket)).sort((a,b)=>Number(b.review.bucket==='Tim')-Number(a.review.bucket==='Tim'));\ntable(['File','Review owner','Closing target in Leo','Last reviewed next step'], cases.map(d=>[leo(d.id,d.address),value(d.review.bucket),value(d.target||'Unspecified'),value(d.review.action)]));\ntitle('Active deal desk');\ntable(['File','Stage','Dispositions / TC','Recorded target','Open task coverage'],[...active].sort((a,b)=>(a.target||'9999').localeCompare(b.target||'9999')).map(d=>[leo(d.id,d.address),value(d.stage),value((d.dispo||'Unassigned')+' / '+(d.tc||'Unassigned')),value(d.target||'Unspecified'),taskType(d)]));\ntitle('Parked files');\ntable(['File','Stage','Tasks','Prior review'],parked.map(d=>[leo(d.id,d.address),value(d.stage),current(d).length,value(d.review?.bucket||'Unreviewed')]));\nline('A stage or historical contract date alone cannot establish fully executed terms. Use [[Signed deal to closing]] for the documents to check.');\nreturn finish('Signed deal handoff report','Leo transaction desk captured '+pt(data.captured)+'. The desk includes stuck and memorandum files.');\n"
+      }
+    },
+    {
+      "id": "b61bb421-8aec-585d-bca0-8898392db188",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "deals.md"
+        }
+      }
+    },
+    {
+      "id": "df1a8baa-4b86-5a5f-9b64-80abbd56cf8f",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/deals.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

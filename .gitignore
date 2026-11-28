@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+.env
+.env.*
+*.sqlite*
+*.age
+*.key
+*.pem
+private/
+.local/
+vault/.obsidian/workspace*.json
+vault/.trash/
+vault/FHB Operations/Reports/
+vault/FHB Operations/Inbox/
+outputs/FHB Data Foundation/*
+!outputs/FHB Data Foundation/README.md

@@ -1,0 +1,19 @@
+---
+owner_role: "Dispositions owner"
+outcome: "A property that can be marketed with documented authority and access"
+---
+
+# Disposition readiness
+
+Start with the right property and the seller agreement, including any amendment that changes price, access or the exit. Confirm the file’s disposition owner and TC.
+
+| Work | Record three distinct milestones |
+| --- | --- |
+| Photos | Needed → appointment confirmed by the access contact → usable files received |
+| CMA | Requested from a named agent → delivery due or appointment confirmed → exact-property CMA received and reviewed |
+| Listing | Draft paperwork → signed listing documents → listing visible with the correct price and property |
+| Showing | Request from buyer → access confirmed with the correct person → attendance or feedback documented |
+
+Buyer-facing disposition marketing omits ARV, repair costs and asking price. Ask for best and highest offers. Keep the seller agreement, proposed retail list price, buyer offer and expected FHB fee in their proper fields. If someone objects to interior access, record precisely who objected and which visits were permitted.
+
+[[Buyer marketing terms]] · [[Signed deal to closing]]

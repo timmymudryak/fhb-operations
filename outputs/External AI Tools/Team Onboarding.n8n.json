@@ -1,0 +1,91 @@
+{
+  "name": "FHB trial · Team onboarding",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c4ba87bb-96fa-4571-8a09-4bc0a5208987",
+      "name": "Run the example"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"hires\": [\n    {\n      \"name\": \"Sample hire A\",\n      \"startDate\": \"2026-12-07\",\n      \"operationsOwner\": \"Alex\",\n      \"trainer\": \"Morgan\",\n      \"manager\": \"Taylor\",\n      \"completedSteps\": [\n        \"access\"\n      ]\n    },\n    {\n      \"name\": \"Sample hire B\",\n      \"startDate\": \"2026-12-07\",\n      \"operationsOwner\": \"Alex\",\n      \"trainer\": \"\",\n      \"manager\": \"Taylor\",\n      \"completedSteps\": []\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        230,
+        0
+      ],
+      "id": "b7ad1877-19cc-4750-9f18-8531c11ec902",
+      "name": "Example hires"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const settings = $input.first().json;\nconst steps = [\n  { key: 'access', task: 'Review required system access', owner: 'operationsOwner', offset: -1 },\n  { key: 'playbook', task: 'Walk through the operations playbook', owner: 'trainer', offset: 0 },\n  { key: 'practice', task: 'Review the first practice handoff', owner: 'manager', offset: 2 }\n];\n\nfunction workdayFrom(date, offset) {\n  const value = new Date(date + 'T12:00:00Z');\n  let remaining = Math.abs(offset);\n  while (remaining > 0) {\n    value.setUTCDate(value.getUTCDate() + Math.sign(offset));\n    if (![0, 6].includes(value.getUTCDay())) remaining--;\n  }\n  return value.toISOString().slice(0, 10);\n}\n\nconst results = [];\nfor (const hire of settings.hires) {\n  const parsed = new Date(hire.startDate + 'T12:00:00Z');\n  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== hire.startDate) {\n    throw new Error('Use a valid YYYY-MM-DD start date for ' + hire.name);\n  }\n  const completed = new Set(hire.completedSteps || []);\n  for (const step of steps) {\n    if (completed.has(step.key)) continue;\n    const owner = (hire[step.owner] || '').trim();\n    results.push({ json: {\n      hire: hire.name,\n      task: step.task,\n      owner: owner || null,\n      due: workdayFrom(hire.startDate, step.offset),\n      status: owner ? 'Ready to assign' : 'Choose an owner'\n    } });\n  }\n}\nresults.sort((a, b) => a.json.due.localeCompare(b.json.due));\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        0
+      ],
+      "id": "06333039-17c5-4b4a-b22a-ed2e9bfad1be",
+      "name": "Draft onboarding tasks"
+    },
+    {
+      "parameters": {
+        "content": "## Try an onboarding change\n1. Click **Execute workflow**. Open **Draft onboarding tasks** to see five draft tasks. Sample hire B needs a trainer.\n2. Open the AI Workflow Builder and ask: **Add a manager check-in five business days after each hire starts. Skip it if already completed.**\n3. Run again. Both sample hires should gain a Dec 14 check-in. Dates count weekdays only. All names are fictional.",
+        "width": 760,
+        "height": 215,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -25,
+        -255
+      ],
+      "id": "7177cc83-f29d-411c-80b1-76ab734a88c1",
+      "name": "Try the AI builder"
+    }
+  ],
+  "connections": {
+    "Run the example": {
+      "main": [
+        [
+          {
+            "node": "Example hires",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example hires": {
+      "main": [
+        [
+          {
+            "node": "Draft onboarding tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

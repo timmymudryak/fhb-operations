@@ -1,0 +1,88 @@
+"""Two read-only Leo calls through the existing local connector. No model turn or copied credential."""
+import json
+import queue
+import shutil
+import subprocess
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+def capture():
+    binary = shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+    p = subprocess.Popen([binary, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, text=True, bufsize=1)
+    messages = queue.Queue()
+    def read():
+        for line in p.stdout:
+            try:
+                messages.put(json.loads(line))
+            except ValueError:
+                continue
+        messages.put(None)
+    threading.Thread(target=read, daemon=True).start()
+    serial = 0
+    def send(obj):
+        p.stdin.write(json.dumps(obj) + "\n")
+        p.stdin.flush()
+    def rpc(method, params):
+        nonlocal serial
+        serial += 1
+        send({"jsonrpc":"2.0","id":serial,"method":method,"params":params})
+        end = time.monotonic() + 65
+        while time.monotonic() < end:
+            try:
+                obj = messages.get(timeout=max(.1, end-time.monotonic()))
+            except queue.Empty:
+                break
+            if obj is None:
+                raise RuntimeError("The local connector closed before returning the census.")
+            if obj.get("id") == serial and ("result" in obj or "error" in obj):
+                if "error" in obj:
+                    raise RuntimeError(f"Local connector could not complete {method}.")
+                return obj["result"]
+        raise TimeoutError(f"Local connector timed out during {method}.")
+    try:
+        rpc("initialize", {"clientInfo":{"name":"fhb-operations","version":"1"},"capabilities":{"experimentalApi":True}})
+        send({"method":"initialized"})
+        inventory = rpc("mcpServerStatus/list", {"serverName":"leo","limit":50})
+        if not any(x["name"]=="leo" for x in inventory.get("data",[])):
+            raise RuntimeError("The existing Leo connector is unavailable.")
+        thread = rpc("thread/start", {"ephemeral":True,"cwd":str(Path(__file__).resolve().parents[3]),
+                                      "approvalPolicy":"never","sandbox":"read-only"})["thread"]["id"]
+        def fetch(name, args):
+            if name not in ("leo_tasks_list","leo_reports_active_deals"):
+                raise ValueError("Unexpected Leo read")
+            answer = rpc("mcpServer/tool/call", {"threadId":thread,"server":"leo","tool":name,"arguments":args})
+            if answer.get("isError"):
+                raise RuntimeError(f"Leo could not complete {name}.")
+            return answer.get("structuredContent") or json.loads(answer["content"][0]["text"])
+        started = datetime.now(timezone.utc).isoformat()
+        tasks, seen, cursors, cursor = [], set(), set(), None
+        while True:
+            args = {"status":"open","limit":200}
+            if cursor: args["cursor"] = cursor
+            page = fetch("leo_tasks_list",args)
+            for row in page["tasks"]:
+                if row["id"] in seen: raise RuntimeError("The paginated Leo task queue changed during the read. Refresh again.")
+                seen.add(row["id"])
+                if row.get("completed_at"): raise ValueError("Leo returned a completed task to the open queue")
+                tasks.append(dict(id=row["id"],lead_id=row.get("lead_id"),title=row["title"],
+                                  owners=[o["name"] for o in row.get("owners",[]) if o.get("name")],
+                                  due_at=row.get("due_at"),source=row.get("source")))
+            cursor = page.get("next_cursor")
+            if not cursor: break
+            if cursor in cursors: raise RuntimeError("Repeated Leo task cursor.")
+            cursors.add(cursor)
+        deals=[]
+        for row in fetch("leo_reports_active_deals",{})["deals"]:
+            deals.append(dict(id=row["lead_id"],address=row["address"],stage=row["stage"],parked=row["stuck"],
+                              dispo=(row.get("dispo_rep") or {}).get("name"),tc=(row.get("tc") or {}).get("name"),
+                              target=row.get("closing_date"),contract_date=row.get("contract_date"),exit=row.get("deal_type")))
+        if len(deals)!=len({r["id"] for r in deals}): raise ValueError("Duplicate deal on the desk")
+        return dict(schema=1, source="Leo open tasks and active deals desk", started_at=started,
+                    captured_at=datetime.now(timezone.utc).isoformat(), complete=True,tasks=tasks,deals=deals)
+    finally:
+        p.terminate()
+        try: p.wait(timeout=5)
+        except subprocess.TimeoutExpired: p.kill(); p.wait()

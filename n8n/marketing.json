@@ -1,0 +1,163 @@
+{
+  "id": "FHBMarketing0001",
+  "name": "FHB · Marketing source and spend",
+  "active": false,
+  "nodes": [
+    {
+      "id": "ae529420-9348-5e76-9b7c-af866b7d6352",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6e454b2e-63a3-57d8-80f1-2ed4e885f765",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/marketing.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "548f5726-0bc3-5aa5-8acf-007502fadf33",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "e46ff330-ad85-515a-900b-f5208b866ba5",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst m=data.marketing;\nline('The account reports below overlap. Each row is its own reporting window. Conversion counts are platform-attributed and can be fractional.');\ntitle('Google Ads delivery');\ntable(['Period','Spend','Impressions','Clicks','Platform conversions','Cost per conversion'],m.periods.map(p=>[value(p.start_date+' to '+p.end_date),currency(p.cost_cents),p.impressions,p.clicks,(p.conversion_hundredths/100).toLocaleString('en-US',{maximumFractionDigits:2}),p.conversion_hundredths?currency(Math.round(100*p.cost_cents/p.conversion_hundredths)):'Unknown']));\ntitle('Campaign spend by window');\ntable(['Window','Campaign','Spend','Clicks','Platform conversions'],m.campaigns.map(p=>[value(p.period),value(p.campaign),currency(p.cost_cents),p.clicks,(p.conversion_hundredths/100).toLocaleString('en-US',{maximumFractionDigits:2})]));\ntitle('PPC inquiry reconciliation');\ntable(['Review disposition','Inquiries'],m.matches.map(p=>[value(p.result.replaceAll('_',' ')),p.n]));\nline('These inquiry results cover the saved PPC review. An ad conversion, a matched Leo inquiry and a funded deal have different denominators.');\nline('[[Marketing measurement]] · [Foundation spending and team]('+data.foundation+'#p=commercial)');\nreturn finish('Marketing source and spend','Saved Google Ads delivery windows and dated PPC matching evidence. Source register dated '+m.scopeDate+'.');\n"
+      }
+    },
+    {
+      "id": "7e713a66-d3ac-5db4-85ba-39e1ad59234e",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "marketing.md"
+        }
+      }
+    },
+    {
+      "id": "32194f61-02b2-5d00-88f6-9889dbcc2377",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/marketing.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

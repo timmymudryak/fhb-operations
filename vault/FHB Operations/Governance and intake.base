@@ -1,0 +1,25 @@
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'file.inFolder("FHB Operations")'
+views:
+  - type: table
+    name: Decisions
+    filters:
+      and:
+        - 'file.inFolder("FHB Operations/Decisions")'
+    order:
+      - file.name
+      - area
+      - basis
+  - type: table
+    name: Handoffs
+    filters:
+      and:
+        - 'file.inFolder("FHB Operations/Inbox/Handoffs")'
+    order:
+      - file.name
+      - status
+      - owner
+      - checkpoint
+      - decision_for

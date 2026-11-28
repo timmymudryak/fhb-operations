@@ -1,0 +1,39 @@
+# Operations desk
+
+[Refresh operations](../../outputs/FHB%20Operations%20Studio/Refresh%20operations.command) · [New internal handoff](../../outputs/FHB%20Operations%20Studio/New%20handoff.command) · [Refresh handoffs](../../outputs/FHB%20Operations%20Studio/Refresh%20handoffs.command) · [Draft from playbooks](../../outputs/FHB%20Operations%20Studio/Draft%20from%20playbooks.command)
+
+## What needs attention?
+
+| Question | Where to look |
+| --- | --- |
+| Which tasks lack owners or deadlines? | [[Task ownership and deadlines]] |
+| Which signed files depend on Tim or Cris? | [[Signed deal handoff report]] |
+| What decisions are waiting inside the business? | [[Internal handoff register]] |
+| What changed in profit, costs, or owner draws? | [[Finance and closing controls]] |
+| What did we spend on acquisition, over which period? | [[Marketing source and spend]] |
+| Which source is current enough for this decision? | [[Source coverage and freshness]] |
+
+**Refresh operations** reads the live Leo open-task queue and transaction desk through the Mac’s existing authorized connection, reads the local finance and marketing foundation, and publishes six reports. A failed Leo read uses the last complete capture if available. Check its time and read mode in the source report. A new run does not update a bank reconciliation or re-evaluate a previously reviewed owner decision.
+
+## Work with the playbook
+
+Edit [[AI work request]], run **Draft from playbooks**, and open [[Local AI draft]]. Use [[Using the local AI desk]] for examples. The local model receives only the question and selected excerpts.
+
+For an internal handoff, choose **New internal handoff**, fill in the Obsidian properties, then refresh handoffs. Review the original notes in [[Governance and intake.base#Handoffs]]. The register separates examples and closed work.
+
+## In n8n
+
+| Workflow | Open the editor |
+| --- | --- |
+| Task ownership and deadlines | [Open workflow](http://127.0.0.1:5783/workflow/FHBTaskDesk00001) |
+| Signed deal handoffs | [Open workflow](http://127.0.0.1:5783/workflow/FHBDealDesk00001) |
+| Internal handoff intake | [Open workflow](http://127.0.0.1:5783/workflow/FHBHandoff000001) |
+| Closing and finance controls | [Open workflow](http://127.0.0.1:5783/workflow/FHBFinance000001) |
+| Marketing source and spend | [Open workflow](http://127.0.0.1:5783/workflow/FHBMarketing0001) |
+| Source coverage and freshness | [Open workflow](http://127.0.0.1:5783/workflow/FHBHealth0000001) |
+| Local AI drafting | [Open workflow](http://127.0.0.1:5783/workflow/FHBLocalAI000001) |
+| Team onboarding example | [Open workflow](http://127.0.0.1:5783/workflow/FHBOnboarding001) |
+
+The editor runs on this Mac. The vault actions also work when the editor is closed. Running an individual workflow in the editor uses its latest prepared input packet and saves a rendered note in the local exchange folder. The vault actions prepare inputs, run workflows, verify new output and publish the results here.
+
+[[Morning operations review]] · [[Operations maintenance]] · [[FHB Home]]

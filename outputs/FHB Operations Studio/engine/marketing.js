@@ -1,0 +1,11 @@
+const m=data.marketing;
+line('The account reports below overlap. Each row is its own reporting window. Conversion counts are platform-attributed and can be fractional.');
+title('Google Ads delivery');
+table(['Period','Spend','Impressions','Clicks','Platform conversions','Cost per conversion'],m.periods.map(p=>[value(p.start_date+' to '+p.end_date),currency(p.cost_cents),p.impressions,p.clicks,(p.conversion_hundredths/100).toLocaleString('en-US',{maximumFractionDigits:2}),p.conversion_hundredths?currency(Math.round(100*p.cost_cents/p.conversion_hundredths)):'Unknown']));
+title('Campaign spend by window');
+table(['Window','Campaign','Spend','Clicks','Platform conversions'],m.campaigns.map(p=>[value(p.period),value(p.campaign),currency(p.cost_cents),p.clicks,(p.conversion_hundredths/100).toLocaleString('en-US',{maximumFractionDigits:2})]));
+title('PPC inquiry reconciliation');
+table(['Review disposition','Inquiries'],m.matches.map(p=>[value(p.result.replaceAll('_',' ')),p.n]));
+line('These inquiry results cover the saved PPC review. An ad conversion, a matched Leo inquiry and a funded deal have different denominators.');
+line('[[Marketing measurement]] · [Foundation spending and team]('+data.foundation+'#p=commercial)');
+return finish('Marketing source and spend','Saved Google Ads delivery windows and dated PPC matching evidence. Source register dated '+m.scopeDate+'.');

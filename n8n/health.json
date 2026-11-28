@@ -1,0 +1,163 @@
+{
+  "id": "FHBHealth0000001",
+  "name": "FHB · Source coverage and freshness",
+  "active": false,
+  "nodes": [
+    {
+      "id": "feba890c-2c33-5c82-ad72-5f8eff5b769c",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b62bcc8c-9379-5b81-8b78-8ed21da5b8e6",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/health.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "7554bd20-e3dd-57d0-a10a-98bffe4115c9",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "5d04f109-e975-5dff-991f-d1ccca44efc8",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nline('Use this page when a dashboard number looks surprising or two records disagree.');\nline('Leo source mode for this refresh: **'+value(data.sourceMode)+'**.');\ntable(['Source','Data as of','What the workflow verified'],[\n ['Leo open tasks',pt(data.captured),data.tasks.length+' unique open task IDs'],\n ['Leo transaction desk',pt(data.captured),data.deals.length+' unique deal IDs'],\n ['Detailed owner review',pt(data.reviewAt),'Dated case decisions matched by Leo deal ID'],\n ['Finance foundation',value(data.finance.period.join(' to ')),value(data.finance.basis)],\n ['QuickBooks',value(data.finance.qboThrough),'Saved posting cutoff'],\n ['Advertising',value(data.marketing.scopeDate),'Campaign amounts reconciled to each native delivery window within source rounding'],\n ['Vault handoffs',pt(data.prepared),data.intake.length+' intake notes, including labeled examples']\n]);\ntitle('Foundation coverage gaps');\ntable(['Area','Coverage','Evidence needed'],data.gaps.map(x=>[value(x.topic),value(x.coverage),value(x.next_evidence)]));\nline('[[Data corrections and source changes]] · [[Where to find the original]]');\nreturn finish('Source coverage and freshness','Inputs were assembled '+pt(data.prepared)+'. Rerunning a report keeps each source’s original capture time.');\n"
+      }
+    },
+    {
+      "id": "2e0a005e-6aa4-5dd1-9cae-ab26e21b5293",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "health.md"
+        }
+      }
+    },
+    {
+      "id": "be773aa2-3b9c-59e3-b7f0-366d7d78b60d",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/health.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

@@ -1,0 +1,163 @@
+{
+  "id": "FHBFinance000001",
+  "name": "FHB · Closing and finance controls",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a6e5a622-957f-5d04-ab50-28096acae067",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e6884422-6b1c-5cb1-939d-b7bda321b3b9",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/finance.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "b9f467b2-f241-5c79-b804-0b770d72788d",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "c6431d23-3d6c-5a0b-9674-dde13b85e501",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst f=data.finance;\nline('**Revenue '+currency(f.totals.revenue)+' · operating expenses '+currency(f.totals.expenses)+' · working profit '+currency(f.totals.profit)+'.**');\nline(f.basis);\ntitle('Operating results and distributions');\ntable(['Quarter','Revenue','Operating expenses','Profit','Tim distributions','Cris distributions'],f.quarters.map(q=>[q.quarter,currency(q.revenue),currency(q.expenses),currency(q.profit),currency(q.tim),currency(q.cris)]));\nline('Distributions are shown separately below operating profit for each owner. Q4 covers only the indicated source period.');\ntitle('Expenses by category and quarter');\ntable(['Expense category','Q1','Q2','Q3','Q4 to cutoff','Total'],f.categories.map(x=>[value(x.category),...x.quarters.map(currency),currency(x.quarters.reduce((a,b)=>a+b,0))]));\ntitle('Closing controls');\nline(f.controls+' property-level controls connect CRM history to posted receipts or documented allocations. Use the [foundation deal lookup]('+data.foundation+'#p=deals) to trace a specific property. A projected fee is separate from cash received.');\ntitle('QuickBooks cutoff');\nline('Last verified posting through '+f.qboThrough+' showed '+currency(f.qboProfit)+' profit. '+f.deltaDescription);\nline('[[Closing and cash]] · [[Month-end reconciliation]]');\nreturn finish('Finance and closing controls','Local reconciled finance foundation. '+f.basis);\n"
+      }
+    },
+    {
+      "id": "f86181f6-f2a8-5714-a8a5-d4e34a5675ce",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "finance.md"
+        }
+      }
+    },
+    {
+      "id": "c8852995-a4d5-549d-83c0-a7b656853510",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/finance.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

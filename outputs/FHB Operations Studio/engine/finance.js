@@ -1,0 +1,14 @@
+const f=data.finance;
+line('**Revenue '+currency(f.totals.revenue)+' · operating expenses '+currency(f.totals.expenses)+' · working profit '+currency(f.totals.profit)+'.**');
+line(f.basis);
+title('Operating results and distributions');
+table(['Quarter','Revenue','Operating expenses','Profit','Tim distributions','Cris distributions'],f.quarters.map(q=>[q.quarter,currency(q.revenue),currency(q.expenses),currency(q.profit),currency(q.tim),currency(q.cris)]));
+line('Distributions are shown separately below operating profit for each owner. Q4 covers only the indicated source period.');
+title('Expenses by category and quarter');
+table(['Expense category','Q1','Q2','Q3','Q4 to cutoff','Total'],f.categories.map(x=>[value(x.category),...x.quarters.map(currency),currency(x.quarters.reduce((a,b)=>a+b,0))]));
+title('Closing controls');
+line(f.controls+' property-level controls connect CRM history to posted receipts or documented allocations. Use the [foundation deal lookup]('+data.foundation+'#p=deals) to trace a specific property. A projected fee is separate from cash received.');
+title('QuickBooks cutoff');
+line('Last verified posting through '+f.qboThrough+' showed '+currency(f.qboProfit)+' profit. '+f.deltaDescription);
+line('[[Closing and cash]] · [[Month-end reconciliation]]');
+return finish('Finance and closing controls','Local reconciled finance foundation. '+f.basis);

@@ -1,0 +1,163 @@
+{
+  "id": "FHBHandoff000001",
+  "name": "FHB · Internal handoff intake",
+  "active": false,
+  "nodes": [
+    {
+      "id": "327d9665-bbb0-5937-bfb1-93747fa48c20",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c640ea3a-5c70-58ea-a182-c090fdee5b12",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/handoffs.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "1e1a342b-eecf-54cf-876b-b02db8c335f1",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "be815f75-d3b8-5f83-9b0c-2f69d063f370",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst groups={'Needs information':[],'Tim decision':[],'Cris decision':[],'Team action':[],'Waiting':[],'Hold':[],'Closed':[],'Example':[]};\nfor(const item of data.intake){\n  const needs=[];\n  if(!item.owner)needs.push('owner');\n  if(!item.action)needs.push('next action');\n  if(!item.evidence)needs.push('source');\n  if(!item.due)needs.push('checkpoint');\n  if(item.due && !/^\\d{4}-\\d{2}-\\d{2}$/.test(item.due))needs.push('date format');\n  const validStates=['open','waiting','hold','closed','example'];\n  if(!validStates.includes(item.status))needs.push('recognized status');\n  if(!['Tim','Cris','Team',''].includes(item.decision))needs.push('decision owner');\n  let group;\n  if(item.status==='example')group='Example';\n  else if(item.status==='hold')group='Hold';\n  else if(item.status==='closed')group='Closed';\n  else if(needs.length)group='Needs information';\n  else if(item.status==='waiting')group='Waiting';\n  else if(['Tim','Cris'].includes(item.decision))group=item.decision+' decision';\n  else group='Team action';\n  groups[group].push([item.link,value(item.owner||'Unassigned'),value(item.action||'Missing'),value(item.due||'Unspecified'),value(needs.length&&group==='Needs information'?needs.join(', '):item.evidence||'—')]);\n}\nline('This register reads the editable handoff notes in the vault. Status, source and next action stay attached to the original note.');\nfor(const [k,rows] of Object.entries(groups)){title(k+' · '+rows.length);if(rows.length)table(['Note','Accountable person','Next action','Checkpoint','Source or missing field'],rows);else line('No items.');}\nline('[[Internal handoff intake]] · [[Handoff intake template]]');\nreturn finish('Internal handoff register','Local vault intake read '+pt(data.prepared)+'. Example notes are excluded from working queues.');\n"
+      }
+    },
+    {
+      "id": "aff0a077-d2fa-54fb-912a-836fc3c0397a",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "handoffs.md"
+        }
+      }
+    },
+    {
+      "id": "c039b57f-4540-537b-9bd2-c16a0c5a9c66",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/handoffs.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

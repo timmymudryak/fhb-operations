@@ -1,0 +1,163 @@
+{
+  "id": "FHBTaskDesk00001",
+  "name": "FHB · Task ownership and deadlines",
+  "active": false,
+  "nodes": [
+    {
+      "id": "3d186c2a-6271-5a97-806a-4c71b45275d1",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "72f0fd2f-5625-5973-852b-e10150689401",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/tasks.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "c6cbe761-8963-595b-bed9-e29777654a12",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "5d2d57f8-a51d-51e9-9fb6-5566521d3796",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst at = Date.parse(data.captured);\nconst all = data.tasks;\nconst overdue = all.filter(t => t.due_at && Date.parse(t.due_at)<at);\nconst noDue = all.filter(t => !t.due_at);\nconst noOwner = all.filter(t => !t.owners.length);\nconst generic = t => t.title.trim().toLowerCase()==='follow up with seller/agent';\nline('**'+all.length+' open · '+overdue.length+' overdue at capture · '+noOwner.length+' without a named owner · '+noDue.length+' without a due date.**');\nline('These are recorded task conditions. Check later completion, contact restrictions and any existing decision in Leo before acting.');\nconst label=t=>leo(t.lead_id,t.address || 'Leo file');\nconst ordered=rows=>[...rows].sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')||a.id.localeCompare(b.id));\nfunction detail(t) {return [label(t),value(t.title),value(t.owners.join(', ')||'Unassigned'),pt(t.due_at),value(t.source||'Unknown')];}\ntitle('Owner or deadline missing');\ntable(['File','Open task','Owner','Due','Origin'],ordered(all.filter(t=>!t.owners.length||!t.due_at)).map(detail));\ntitle('Overdue by person');\nconst tally={}; for(const t of overdue){for(const u of t.owners.length?t.owners:['Unassigned'])tally[u]=(tally[u]||0)+1;}\ntable(['Named owner','Overdue tasks'],Object.entries(tally).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[value(k),v]));\nline('A shared task appears under each named owner. The overall count uses distinct task IDs.');\ntitle('Open past their recorded deadline');\ntable(['File','Open task','Owner','Due','Origin'],ordered(overdue).map(detail));\ntitle('Generic reminders');\nconst genericTasks=all.filter(generic);\nline(genericTasks.length+' open tasks have the exact seller/agent reminder title. See [[Signed deal handoff report]] for each deal’s remaining tasks and its last reviewed next step.');\nreturn finish('Task ownership and deadlines','Leo open-task census captured '+pt(data.captured)+'. Due times are Pacific.');\n"
+      }
+    },
+    {
+      "id": "6ff4b62f-6926-572b-82d3-0ef1b60fa821",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "tasks.md"
+        }
+      }
+    },
+    {
+      "id": "b3a79271-847a-58cc-9e72-f01aa268c9e6",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/tasks.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}
