@@ -1,0 +1,122 @@
+[
+  [
+    "Intake and underwriting",
+    "acquisition",
+    "Acquisitions Call Script|Contract Fill-Out Reference|Setting Expectations for Acquisitions",
+    "5,6,12",
+    "all in all|leo crm|leo call grading",
+    "Capture the source, property and seller’s objective. Cris handles underwriting. Cash, Concierge and denial are distinct routes. Check the actual call and property before applying a grade."
+  ],
+  [
+    "Tasks and handoffs",
+    "tasks",
+    "Follow-Up Cadence — Cash|Follow-Up Cadence — Novation|Client Care Intro Call",
+    "5,11,12",
+    "acq audit|leo crm|ai tools",
+    "A Leo task needs an owner, action and checkpoint. Check later calls, texts, documents and completed work before escalating a missed commitment."
+  ],
+  [
+    "Commitments and contact restrictions",
+    "tasks",
+    "Client Care — Rapport Building|Follow-Up Cadence — Cash",
+    "5,10,12",
+    "acq audit|leo setup automation/drips|leo crm",
+    "A specific seller hold, opt-out or agreed callback governs follow-up. Check the event and the due time before treating a generic reminder as permission to contact."
+  ],
+  [
+    "Owner decisions",
+    "deals",
+    "Title Issues and Escalations|Contract Walkthrough Guide",
+    "1,5,10,11",
+    "ai tools|all in all|leo crm",
+    "Cris owns underwriting and welcome calls. Escalate a documented business decision to Tim when his authority is needed. A missing task alone establishes a tracking gap."
+  ],
+  [
+    "Signed deal to closing",
+    "deals",
+    "Cash Closing Checklist|Novation Closing Checklist|Closing and Funding",
+    "3,5,8,12",
+    "all in all|ai tools|leo crm",
+    "Verify the executed terms, accountable person, milestone and next substantive action. Preserve held files and distinguish a dated recommendation from current deal status."
+  ],
+  [
+    "Disposition readiness",
+    "deals",
+    "Dispositions Process Overview|Dispositions Process Overview — Cash|Buyer Negotiation Script|Flat Fee MLS Listing SOP",
+    "5,6,10",
+    "Name dispo status columns|all in all|neegy nucleus",
+    "Distinguish photos or CMA needed from a confirmed appointment. Public disposition marketing omits ARV, repairs and asking price. The asking/buy-now wording in Buyer Negotiation Script conflicts with that marketing rule."
+  ],
+  [
+    "Title conditions and signature checks",
+    "deals",
+    "Novation — Opening Title|Filing a Memorandum of Contract|Title Issues and Escalations|Probate Process",
+    "5,8,12",
+    "all in all|leo crm",
+    "Match names and completed notary blocks on limited powers of attorney. Distinguish preparation, submission, recorder acceptance and any release. Track the original evidence."
+  ],
+  [
+    "Closing and cash",
+    "finance",
+    "Closing and Funding|How to Read a HUD|Novation Calc Sheet & HUD",
+    "3,5,6,12",
+    "accounting|all in all",
+    "Separate the contract amount, settlement statement and posted receipt. The deal’s operational profit and the bank-based company P&L have different scopes."
+  ],
+  [
+    "Month-end reconciliation",
+    "finance",
+    "How to Read a HUD|Novation Invoice",
+    "3,5,6,13",
+    "accounting|Cris Distribution Frequency|all in all",
+    "Tie monthly totals to bank evidence and the relevant QuickBooks cutoff. Show owner draws below profit and split by owner. A historical chat cannot establish a fixed draw schedule."
+  ],
+  [
+    "Marketing measurement",
+    "marketing",
+    "Submitting Daily KPIs|What CRM Labels Mean",
+    "3,5,6,9",
+    "rei deal systems ghl grading|leo crm|all in all",
+    "Keep delivery windows, platform conversions, matched inquiries and funded deals separate. Match PPC identities using phone, email and property evidence. PPC territory exclusions apply to PPC."
+  ],
+  [
+    "Data corrections and source changes",
+    "health",
+    "When to Mark a Lead Dead|What CRM Labels Mean",
+    "4,8,9,12",
+    "leo crm|rei deal systems ghl grading|all in all",
+    "Keep the dated before-state, stable record ID, reason and verified after-state. Protect under-contract files and Cris’s entries. Leo owns current deal operations."
+  ],
+  [
+    "Internal handoff intake",
+    "handoffs",
+    "Working With Us|Title Issues and Escalations",
+    "2,5,11",
+    "ai tools|acq audit",
+    "Record the next action, owner, source and checkpoint. Keep examples, closed items, holds and decisions separate so the register can be trusted."
+  ],
+  [
+    "Morning operations review",
+    "health",
+    "Follow-Up Cadence — Cash|Client Care Intro Call|Cash Closing Checklist",
+    "5,11,13",
+    "ai tools|acq audit|leo crm",
+    "Read source freshness first. Triage overdue tasks and signed-file gaps, then check the underlying evidence before routing a decision."
+  ],
+  [
+    "Systems workshop",
+    "onboarding",
+    "Training Video Library|Working With Us|New Acquisitions Rep 14-Day Success Blueprint",
+    "2,3,8,11",
+    "neegy nucleus|leo SOP library|ai tools",
+    "Use examples for training. Keep the legacy SOP status and source date when a procedure moves between systems. Version the live workflow definition with its playbook."
+  ],
+  [
+    "Using the local AI desk",
+    "ai",
+    "Training Video Library|Acquisitions Call Script",
+    "2,8,12",
+    "ai tools|neegy nucleus",
+    "A generated draft must point back to the selected source material. Human review determines whether to adopt a process change."
+  ]
+]

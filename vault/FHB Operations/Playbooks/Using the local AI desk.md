@@ -14,3 +14,7 @@ The model runs on this Mac. It receives the question and up to the first 3,200 c
 For a durable decision, copy the verified result into the right playbook or a [[Decision template]]. A new draft replaces the generated draft page. Use a separate note to keep approved wording.
 
 [[Data corrections and source changes]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#using-the-local-ai-desk) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/ai.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Using%20the%20local%20AI%20desk.md)

@@ -20,3 +20,7 @@ Match the property, deal leg, amount, payee and date. In a double close, track e
 Owner distributions appear below profit, split by actual recipient. Use the source and cutoff on the [foundation overview](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html) before quoting a company total.
 
 [[FHB data dictionary]] · [[Where to find the original]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#closing-and-cash) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/finance.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Closing%20and%20cash.md)

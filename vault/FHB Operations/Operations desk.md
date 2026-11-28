@@ -37,3 +37,7 @@ For an internal handoff, choose **New internal handoff**, fill in the Obsidian p
 The editor runs on this Mac. The vault actions also work when the editor is closed. Running an individual workflow in the editor uses its latest prepared input packet and saves a rendered note in the local exchange folder. The vault actions prepare inputs, run workflows, verify new output and publish the results here.
 
 [[Morning operations review]] · [[Operations maintenance]] · [[FHB Home]]
+
+## GitHub
+
+[Source library](https://github.com/timmymudryak/fhb-operations/tree/main/sources) · [Change history](https://github.com/timmymudryak/fhb-operations/commits/main) · [Encrypted checkpoints](https://github.com/timmymudryak/fhb-operations/releases) · [Save changes to GitHub](../../outputs/FHB%20Operations%20Studio/Save%20changes%20to%20GitHub.command)

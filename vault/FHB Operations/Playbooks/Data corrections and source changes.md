@@ -18,3 +18,7 @@ Record the system, record ID, field, old value, proposed value and source date. 
 After an authorized change, re-read the source, record the outcome, and refresh the downstream report. Keep Cris’s notes and existing decisions intact. For an unresolved discrepancy, state the exact missing evidence.
 
 [[Source coverage and freshness]] · [[FHB data dictionary]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#data-corrections-and-source-changes) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/health.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Data%20corrections%20and%20source%20changes.md)

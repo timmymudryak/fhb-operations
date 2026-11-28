@@ -17,3 +17,7 @@ Choose the question first. Use ad delivery dates for platform spend and conversi
 Review the exception on its evidence. An uncertain identity or protected contract stage stays in the review queue. FHB PPC geography and VHB SEO geography have separate operating rules.
 
 [[Marketing source and spend]] · [[Marketing geography]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#marketing-measurement) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/marketing.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Marketing%20measurement.md)

@@ -24,3 +24,5 @@
 [Open Leo](https://leo.sm3marketing.com) · [Search the FHB data foundation](../outputs/FHB%20Data%20Foundation/Start%20Here.html) · [[Where to find the original]]
 
 To document a new procedure or decision, use [[Process template]] or [[Decision template]]. Live assignments and due dates belong in Leo.
+
+[GitHub source library](https://github.com/timmymudryak/fhb-operations/tree/main/sources) · [History of system changes](https://github.com/timmymudryak/fhb-operations/commits/main)

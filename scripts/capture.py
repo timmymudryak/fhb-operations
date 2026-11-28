@@ -21,8 +21,8 @@ def source(config):
         if file.is_symlink():raise ValueError("Linked vault file requires review: "+key)
         result[key]=note_links(file.read_text(),key,config)
     for prefix,folder,patterns in [
-            (STUDIO,config["studio"],["*.command","engine/*.py","engine/*.js"]),
-            (EXAMPLE,config["onboarding"],["*.command","Team Playbook/**/*.md","onboarding.test.cjs","Team Onboarding.n8n.json"])]:
+            (STUDIO,config.get("source_studio",config["studio"]),["*.command","engine/*.py","engine/*.js"]),
+            (EXAMPLE,config.get("source_onboarding",config["onboarding"]),["*.command","Team Playbook/**/*.md","onboarding.test.cjs","Team Onboarding.n8n.json"])]:
         if not folder.is_dir():raise ValueError("Source folder is unavailable: "+prefix)
         for pat in patterns:
             for file in folder.glob(pat):
@@ -43,6 +43,14 @@ def load_state():
     file=STATE/"baseline.json"
     return json.loads(file.read_text()) if file.exists() else {}
 
+def verify_destination():
+    gh=shutil.which("gh") or str(Path.home()/".local/bin/gh")
+    remote=git("remote","get-url","--push","origin").stdout.strip()
+    if remote not in ("https://github.com/timmymudryak/fhb-operations.git","git@github.com:timmymudryak/fhb-operations.git"):
+        raise ValueError("The configured GitHub destination has changed")
+    reply=subprocess.check_output([gh,"repo","view","timmymudryak/fhb-operations","--json","visibility"],text=True)
+    if json.loads(reply)["visibility"]!="PRIVATE":raise ValueError("Repository visibility has changed")
+
 def capture(first,offline):
     from verify import inspect_text
     cfg=load_config()
@@ -55,6 +63,7 @@ def capture(first,offline):
         if git("status","--porcelain","--untracked-files=normal").stdout.strip():
             raise ValueError("Checkout has pending work. Finish the current change before capture.")
         if not offline:
+            verify_destination()
             git("fetch","--quiet","origin","main")
             if git("merge-base","--is-ancestor","origin/main","HEAD",check=False).returncode:
                 raise ValueError("GitHub has newer edits. Review and integrate them before capture.")

@@ -12,3 +12,7 @@ outcome: "A short list of decisions and dated next actions"
 5. Put execution on the source file in Leo. Use the vault for the reusable procedure, a decision brief or a working internal handoff.
 
 **A useful owner brief:** “The buyer proposed a different date. Here is the signed date, their reason, what changes financially, and the time we need your answer.”
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#morning-operations-review) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/health.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Morning%20operations%20review.md)

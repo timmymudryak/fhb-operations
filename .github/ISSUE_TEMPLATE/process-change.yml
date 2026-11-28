@@ -1,0 +1,22 @@
+name: Process change
+description: Track a change to an operating rule, playbook, or workflow
+title: "[Process] "
+body:
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behavior and source
+      description: Link the playbook and the dated source decision.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior and owner
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: How to verify it
+      description: Include a normal case and the exception that matters.

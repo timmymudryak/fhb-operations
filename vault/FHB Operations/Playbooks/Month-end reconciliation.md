@@ -14,3 +14,7 @@ outcome: "A period whose totals trace to bank and settlement evidence"
 Open [[Finance and closing controls]] for the saved financial basis, quarterly figures and posting cutoff. A new workflow execution alone cannot extend the bank reconciliation.
 
 [[Closing and cash]] · [[Owner distributions]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#month-end-reconciliation) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/finance.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Month-end%20reconciliation.md)

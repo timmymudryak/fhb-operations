@@ -16,3 +16,7 @@ outcome: "A fulfilled promise or one clearly owned follow-up"
 For a canceled appointment, verify the proposed replacement was accepted before recording a new appointment. An automated send, voicemail, calendar invitation or stage change answers a narrower question than an actual conversation.
 
 [[Tasks and handoffs]] · [[Internal handoff intake]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#commitments-and-contact-restrictions) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/tasks.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Commitments%20and%20contact%20restrictions.md)

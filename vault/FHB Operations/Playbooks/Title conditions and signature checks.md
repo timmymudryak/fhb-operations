@@ -16,3 +16,7 @@ For each open title item, record the property, title or escrow contact, the exac
 Notify the appropriate decision-maker when written terms change net proceeds or the workable closing date. Keep seller and agent correspondence on the relevant Leo file.
 
 [[Signed deal to closing]] · [[Owner decisions]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#title-conditions-and-signature-checks) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Title%20conditions%20and%20signature%20checks.md)

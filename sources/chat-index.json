@@ -1,0 +1,549 @@
+[
+  {
+    "id": "01a21f6d-d90e-7702-a575-535a0b4c88de",
+    "title": "ai tools",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 21,
+      "assistant": 13
+    },
+    "first": "2026-11-27T23:53:43.586Z",
+    "last": "2026-11-28T07:28:36.813Z",
+    "conversation_fingerprint": "6c1c4664ed9196cde18b857d59dc7227cb81567edd908a1e149801af71b5521a",
+    "topics": [
+      "systems",
+      "crm",
+      "provenance",
+      "tasks",
+      "controls"
+    ]
+  },
+  {
+    "id": "01a20fb6-e5fc-7c42-b212-daf5c1b9242f",
+    "title": "accounting",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 32,
+      "assistant": 25
+    },
+    "first": "2026-11-24T22:40:11.111Z",
+    "last": "2026-11-28T06:45:10.902Z",
+    "conversation_fingerprint": "21650654d613585531fae499625abdf724646f17a12b9554420b5af11d776a1e",
+    "topics": [
+      "controls",
+      "provenance",
+      "acquisition",
+      "disposition",
+      "tasks"
+    ]
+  },
+  {
+    "id": "01a21ea8-0f04-7370-a677-49585a7c3044",
+    "title": "investigate",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 59,
+      "assistant": 51
+    },
+    "first": "2026-11-27T20:17:41.391Z",
+    "last": "2026-11-28T03:33:03.685Z",
+    "conversation_fingerprint": "86260cf5f5d516f50bc1939f20c37e637746939c93f950902a208d0d66d03c0d",
+    "topics": [
+      "provenance",
+      "crm",
+      "closing",
+      "restrictions"
+    ]
+  },
+  {
+    "id": "01a20fcf-8d3c-7c20-8c9f-12c369a4e1f9",
+    "title": "leo crm",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 31,
+      "assistant": 33
+    },
+    "first": "2026-11-24T23:07:13.687Z",
+    "last": "2026-11-28T01:05:55.372Z",
+    "conversation_fingerprint": "f8124cb70d28fcca11b211297fb6c748e61048d15f3b2b0a31259053e6447fda",
+    "topics": [
+      "crm",
+      "provenance",
+      "acquisition",
+      "marketing",
+      "restrictions"
+    ]
+  },
+  {
+    "id": "01a1f104-5c15-78f1-a630-ce23ea92c107",
+    "title": "rei deal systems ghl grading",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 4,
+      "assistant": 4
+    },
+    "first": "2026-11-18T23:35:59.178Z",
+    "last": "2026-11-28T00:13:42.533Z",
+    "conversation_fingerprint": "994a8f727db2ad76b902c7bea1eb00c9c187081eae336abc8c05e418fe4ee2e7",
+    "topics": [
+      "crm",
+      "marketing",
+      "provenance",
+      "closing",
+      "restrictions"
+    ]
+  },
+  {
+    "id": "01a21491-ca28-7dc2-8986-0de585f62a8f",
+    "title": "acq audit",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 2,
+      "assistant": 2
+    },
+    "first": "2026-11-25T21:45:02.404Z",
+    "last": "2026-11-25T22:31:00.002Z",
+    "conversation_fingerprint": "8ecd7cbaddd17be7964033010838aad80476d36b3ee0d5b13adaeb2e8456f53d",
+    "topics": [
+      "acquisition",
+      "crm",
+      "provenance"
+    ]
+  },
+  {
+    "id": "01a1b36a-9b5e-7743-80b8-7387f5df834f",
+    "title": "all in all",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 338,
+      "assistant": 265
+    },
+    "first": "2026-11-07T00:32:49.025Z",
+    "last": "2026-11-25T21:51:55.995Z",
+    "conversation_fingerprint": "fee4a3fd54ac1ad4be118a37f98f9dfa50850e19c0d310bd62034d68c1f5faa8",
+    "topics": [
+      "crm",
+      "provenance",
+      "controls",
+      "restrictions",
+      "tasks"
+    ]
+  },
+  {
+    "id": "01a1eaae-491e-77c2-a4bd-ddd035b391ff",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder",
+    "messages": {
+      "user": 4,
+      "assistant": 4
+    },
+    "first": "2026-11-17T18:04:14.596Z",
+    "last": "2026-11-17T18:17:20.935Z",
+    "conversation_fingerprint": "b3d78156e70b955d05f3a7d42da8e6a7785d9e81580dd60893c1319ee1d66653",
+    "topics": []
+  },
+  {
+    "id": "01a0e90e-e256-7ee1-8ba2-92e24c338226",
+    "title": "neegy nucleus",
+    "kind": "codex",
+    "scope": "Leo project",
+    "messages": {
+      "user": 192,
+      "assistant": 187
+    },
+    "first": "2026-09-28T17:27:48.420Z",
+    "last": "2026-10-13T21:45:18.157Z",
+    "conversation_fingerprint": "523341c87f5ec3f61810911ba11ce947862e1030787b28818fb291ed3e7bfd9e",
+    "topics": [
+      "systems",
+      "acquisition",
+      "provenance",
+      "crm",
+      "tasks"
+    ]
+  },
+  {
+    "id": "01a22109-2063-7002-8b6c-e96a24256812",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 4,
+      "assistant": 4
+    },
+    "first": "2026-11-28T07:22:57.700Z",
+    "last": "2026-11-28T07:27:35.478Z",
+    "conversation_fingerprint": "e7fdcc3689671a99483a65c816a288e9bb5a247bddad4c6ae6ca45242eb2d808",
+    "topics": []
+  },
+  {
+    "id": "01a21bd4-e831-7953-996d-74d3bde36afc",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-27T07:07:50.475Z",
+    "last": "2026-11-27T07:07:59.487Z",
+    "conversation_fingerprint": "3d8cdf14c8ec4a3ad844b85bf93bbe407b9932c31a75cbd3607c8381759e8240",
+    "topics": []
+  },
+  {
+    "id": "01a21911-76c8-7480-8e8a-476587895a79",
+    "title": "Find Alex Martinez IRS lien",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-26T18:15:06.034Z",
+    "last": "2026-11-26T18:15:50.892Z",
+    "conversation_fingerprint": "9d7dc0266b85936d36abfac1770e807995d3e77c165cef2ae571486b206d7254",
+    "topics": []
+  },
+  {
+    "id": "01a21028-7747-70d1-bb29-8fd7be830624",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-25T00:43:38.884Z",
+    "last": "2026-11-25T00:44:03.729Z",
+    "conversation_fingerprint": "b6e4ad319bb6c8fb73e6bacc860a82df2664a410769f7f9ab2e613c3cdb7bf43",
+    "topics": []
+  },
+  {
+    "id": "01a20ab0-a1a5-7a00-8372-52a4988ae7a5",
+    "title": "Calculate business profitability",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 6,
+      "assistant": 4
+    },
+    "first": "2026-11-23T23:14:38.964Z",
+    "last": "2026-11-23T23:30:32.808Z",
+    "conversation_fingerprint": "dc3ff6c9bc25c1496b90b9c2cbb30a221111915cd046b122c1d94f29ed6074b0",
+    "topics": [
+      "controls",
+      "crm",
+      "acquisition"
+    ]
+  },
+  {
+    "id": "01a1c27d-e38c-77c1-8e39-dc522c26e873",
+    "title": "leo call grading",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-09T22:48:43.289Z",
+    "last": "2026-11-09T22:57:59.302Z",
+    "conversation_fingerprint": "adabe7b06adc17b97ee6ce7507b572702be1bcd3fc34346b60993e73fc7ed11b",
+    "topics": [
+      "crm",
+      "acquisition",
+      "provenance",
+      "closing"
+    ]
+  },
+  {
+    "id": "01a20182-90d9-78b0-992b-5deda97fa18e",
+    "title": "Reverse Holly’s email wording",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 4,
+      "assistant": 2
+    },
+    "first": "2026-11-22T04:27:45.301Z",
+    "last": "2026-11-22T04:32:51.242Z",
+    "conversation_fingerprint": "506ae79219ad7b686b4fdb6b506e7c444633fcc334d20beebb37375fce21d517",
+    "topics": [
+      "crm"
+    ]
+  },
+  {
+    "id": "01a1fad9-f7ff-7ce3-b43a-5f838bf871b0",
+    "title": "Find Vestavia branch owner",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-20T21:25:52.720Z",
+    "last": "2026-11-20T21:26:44.174Z",
+    "conversation_fingerprint": "1441fede7ee918a3c3adbe773272a0da4c79bd33f47e61f1fa9213f111887fba",
+    "topics": [
+      "provenance"
+    ]
+  },
+  {
+    "id": "01a1fa50-d216-7761-9ab6-2079752ce78a",
+    "title": "Review Bremen contract cancellation",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 2,
+      "assistant": 2
+    },
+    "first": "2026-11-20T18:56:04.585Z",
+    "last": "2026-11-20T18:57:19.639Z",
+    "conversation_fingerprint": "f41aa2346742b9608d9bf3878b55a817ae0079229399a3181d7f898ae16b09c3",
+    "topics": [
+      "closing"
+    ]
+  },
+  {
+    "id": "01a1f6e6-cb8a-72e1-843a-ac38e02eb45b",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-20T03:01:24.253Z",
+    "last": "2026-11-20T03:02:10.769Z",
+    "conversation_fingerprint": "9211fb2311f11fbd226a10cde136f3a4353354700e708d079fc0e0dc64475144",
+    "topics": []
+  },
+  {
+    "id": "01a1f5b7-fc6e-7a73-85c3-bf4894826ec9",
+    "title": "Draft response to Marchioni",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 4,
+      "assistant": 4
+    },
+    "first": "2026-11-19T21:30:39.398Z",
+    "last": "2026-11-19T21:54:51.473Z",
+    "conversation_fingerprint": "5b2dfd25a333fc6a024a560df0a88079d72a5c895ae2da708f7d9326c2d96753",
+    "topics": [
+      "crm",
+      "closing"
+    ]
+  },
+  {
+    "id": "01a1f4fd-e62b-7203-bb7f-4bae5e32fe1e",
+    "title": "Explain Lacey buyer lending status",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 2,
+      "assistant": 2
+    },
+    "first": "2026-11-19T18:07:24.220Z",
+    "last": "2026-11-19T18:08:26.932Z",
+    "conversation_fingerprint": "8d8a696934da7496b977088474a4e0b8f572272ca746592968104faec4d750cc",
+    "topics": [
+      "acquisition",
+      "closing",
+      "provenance"
+    ]
+  },
+  {
+    "id": "01a1e758-5488-7802-8e3f-135d0918102c",
+    "title": "Name dispo status columns",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-17T02:31:29.473Z",
+    "last": "2026-11-17T02:31:52.301Z",
+    "conversation_fingerprint": "fc081e8a45662eef583321cc6ea22cb890e1577469509000c411f88785531d01",
+    "topics": [
+      "disposition"
+    ]
+  },
+  {
+    "id": "01a1e642-eaa0-7820-9dbb-5cb69004664b",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 4,
+      "assistant": 4
+    },
+    "first": "2026-11-16T21:28:28.866Z",
+    "last": "2026-11-16T21:37:37.200Z",
+    "conversation_fingerprint": "7263255a5c270d0cf131b1d7eca16d9337dbe1e7b180a744c0654df383070223",
+    "topics": []
+  },
+  {
+    "id": "01a1dcb2-7488-7883-8701-7fd8ec3184dc",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 5,
+      "assistant": 3
+    },
+    "first": "2026-11-15T00:54:06.607Z",
+    "last": "2026-11-15T01:25:56.586Z",
+    "conversation_fingerprint": "d9629db3ccb82258ad03fd62a6c9b10d85856f595f359f5f5a0e5f384c360e09",
+    "topics": []
+  },
+  {
+    "id": "01a1d7f3-87a8-71d0-9f35-c6ee0bdd6f55",
+    "title": "Find monthly billing charges",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-14T02:47:14.455Z",
+    "last": "2026-11-14T02:48:55.989Z",
+    "conversation_fingerprint": "48dc8257383f13614fd783268d5016490e34770308dfafe6d34109fe18a09c41",
+    "topics": []
+  },
+  {
+    "id": "01a1d6b1-4392-7c42-b44a-ea64b90bf800",
+    "title": "Adjacent chat outside FHB procedures",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 6,
+      "assistant": 6
+    },
+    "first": "2026-11-13T20:55:57.890Z",
+    "last": "2026-11-13T22:24:34.491Z",
+    "conversation_fingerprint": "35223969a76118e3074111b6264164293688a77c70c1472f0e6d18d77fddd776",
+    "topics": []
+  },
+  {
+    "id": "01a1d67c-c27c-7d13-8e57-a194364e4470",
+    "title": "Summarize property details",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-13T19:58:00.252Z",
+    "last": "2026-11-13T19:58:04.840Z",
+    "conversation_fingerprint": "8383dc4c3b0e1112fa80819fdbe3f790871fff34636e0373982ab02734a7e073",
+    "topics": []
+  },
+  {
+    "id": "01a1c245-4832-7aa0-9efd-02bd3d445a06",
+    "title": "Update document for three sellers",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-09T21:45:13.289Z",
+    "last": "2026-11-09T21:48:57.142Z",
+    "conversation_fingerprint": "3a835948129e0e971a3ea9be603e586517410700e4c64a91b4fd1034d96e2041",
+    "topics": [
+      "crm",
+      "closing"
+    ]
+  },
+  {
+    "id": "01a1bd5b-f6c5-7072-a6a1-73d67eb0503c",
+    "title": "leo setup automation/drips",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 14,
+      "assistant": 11
+    },
+    "first": "2026-11-08T22:51:24.866Z",
+    "last": "2026-11-09T03:00:12.818Z",
+    "conversation_fingerprint": "e3ffa9540a0957c04d773d982f33b69230fa40031fc8d70e364f3dea76d7e37d",
+    "topics": [
+      "crm",
+      "marketing",
+      "restrictions",
+      "provenance",
+      "closing"
+    ]
+  },
+  {
+    "id": "01a1bdd8-4145-7482-a08f-279d9ea314cb",
+    "title": "leo SOP library",
+    "kind": "codex",
+    "scope": "Related working folder · archived",
+    "messages": {
+      "user": 1,
+      "assistant": 1
+    },
+    "first": "2026-11-09T01:10:25.169Z",
+    "last": "2026-11-09T01:23:22.622Z",
+    "conversation_fingerprint": "52f7eb73eb149ededc12f794f65df7deea26c92e4ebb98e37215d1d56a626f8e",
+    "topics": [
+      "crm",
+      "systems",
+      "provenance"
+    ]
+  },
+  {
+    "id": "6b012772-d934-83ea-9007-e78bc3390fd2",
+    "title": "Cris Distribution Frequency",
+    "kind": "chatgpt",
+    "scope": "Leo project · archived",
+    "messages": {
+      "user": 3,
+      "assistant": 3
+    },
+    "first": "2026-11-21T05:09:19.696Z",
+    "last": "2026-11-21T05:09:48.350Z",
+    "conversation_fingerprint": "fbae891591b285427789d7f9b2964e7c7d9f992af441a2fd3f7d7305ade498b0",
+    "topics": [
+      "controls",
+      "provenance"
+    ]
+  },
+  {
+    "id": "01a1c643-0563-7600-b700-7e2a32ac1e43",
+    "title": "carrot = leo",
+    "kind": "codex",
+    "scope": "Related working folder",
+    "messages": {
+      "user": 1,
+      "assistant": 0
+    },
+    "first": "2026-11-10T16:20:43.625Z",
+    "last": "2026-11-10T16:20:43.625Z",
+    "conversation_fingerprint": "76e803d22dc00d9c9d50e79e6fb64c10e666cd56d7807a101e8228898d6ab5e1",
+    "topics": []
+  },
+  {
+    "id": "01a1c648-bd22-7052-9e4b-1b21d6ba0a1e",
+    "title": "Record manual completion",
+    "kind": "codex",
+    "scope": "Related working folder",
+    "messages": {
+      "user": 2,
+      "assistant": 1
+    },
+    "first": "2026-11-10T16:26:58.300Z",
+    "last": "2026-11-10T16:27:44.963Z",
+    "conversation_fingerprint": "36b87cc398a5519f3e4abee8aeba1c61d9ab1b4290678451f590db022f2abdf4",
+    "topics": []
+  }
+]

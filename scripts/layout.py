@@ -26,7 +26,7 @@ def load_config():
     return {k:Path(v).expanduser().resolve() for k,v in json.loads(CONFIG.read_text()).items()}
 
 def roots(config):
-    return {STUDIO:config["studio"], EXAMPLE:config["onboarding"], FOUNDATION:config["foundation"],
+    return {"n8n":config["studio"]/"Workflows", STUDIO:config["studio"], EXAMPLE:config["onboarding"], FOUNDATION:config["foundation"],
             "private/runtime":config["runtime"]/"operations", "private/historical-leo":config["history"]}
 
 def note_links(text, repo_path, config, outward=True):

@@ -19,4 +19,4 @@ When the live read is unavailable, the capture time stays visible. If the financ
 
 Use separate notes for your annotations. If a generated report has been edited, the next refresh saves a copy of the previous text under [recovered report edits](../../../private/runtime/recovered-report-edits) before publishing.
 
-[Workflow exports](../../../outputs/FHB%20Operations%20Studio/Workflows) · [Run receipts](../../../private/runtime/receipts) · [[Operations desk]]
+[Workflow exports](../../../n8n) · [Run receipts](../../../private/runtime/receipts) · [[Operations desk]]

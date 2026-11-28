@@ -17,3 +17,7 @@ A usable task tells one person **what to obtain or do, for which file, by when, 
 **Example of a task to skip:** A reminder says to call a seller. A later connected call shows the seller received that update. Check the new promise made on the call before creating another reminder.
 
 [Leo task lookup](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html#p=tasks) · [Overdue-task review, Nov 27](../../../outputs/FHB%20Data%20Foundation/Overdue%20Task%20Review.html)
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#tasks-and-handoffs) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/tasks.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Tasks%20and%20handoffs.md)

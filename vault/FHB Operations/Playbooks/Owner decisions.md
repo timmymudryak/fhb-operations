@@ -20,3 +20,7 @@ outcome: "A decision with a source and next action"
 - Deadline, who acts after the decision and what they will record.
 
 Use [[Decision template]] for a reusable policy or system decision. Save a deal-specific answer against its property in Leo.
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#owner-decisions) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Owner%20decisions.md)

@@ -14,3 +14,7 @@ outcome: "Traceable offer, follow-up or pass"
 5. When the seller package is complete, use [[Signed deal to closing]]. For work that is waiting on someone, use [[Tasks and handoffs]].
 
 [Leo records](https://leo.sm3marketing.com) · [Foundation business map](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html#p=map)
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#intake-and-underwriting) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/acquisition.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Intake%20and%20underwriting.md)

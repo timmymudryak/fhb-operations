@@ -1,0 +1,62 @@
+[
+  {
+    "source": "Foundation verification",
+    "locator": "FHB Data Foundation/Verification.json",
+    "sha256": "1a61f6f048a2f153f1c85b8d70b80859148e6703aa3e4c4fce99491cc8bfcf92",
+    "evidence": "Twenty-one recorded controls passed, including the database, finance joins, cash linkage, campaign rounding and review coverage."
+  },
+  {
+    "source": "Signed-file review",
+    "locator": "evidence/signed-deal-reviews/2026-11-27.json",
+    "sha256": "158973911c97142cf44da7f147abf77b94674435f89e73db08aac4e3dad76ae6",
+    "evidence": "46 case reviews. The review date stays distinct from the later live task and deal census."
+  },
+  {
+    "source": "Overdue-file decisions",
+    "locator": "evidence/task-reviews/2026-11-27.json",
+    "sha256": "1f01038e734ff3bb89d42e9037105d31b66453d53b37ca491d94411d5337b045",
+    "evidence": "16 reviewed case entries. Recheck later acts, contact holds and the original deadline before routing a decision."
+  },
+  {
+    "source": "Marketing window definitions",
+    "locator": "evidence/2026-11-27/scope.json",
+    "sha256": "e7b4835977eb7c55d9075a2a4a40e79d2a79d6936daa446628e8aa994a84d420",
+    "evidence": "Carries the source date, protected cohort and file fingerprints for the eligible scope."
+  },
+  {
+    "source": "PPC verification",
+    "locator": "ppc-grading-2026-11-27/review-summary.txt",
+    "sha256": "10e54ce98cb98e5a0a4611c16bd67ed66f5c3db83eeaeca574de50b2238127f4",
+    "evidence": "November 1\u201327. 48 eligible records reviewed, 32 verified stage moves, 14 already correct and two unresolved."
+  },
+  {
+    "source": "CRM handoff verification",
+    "locator": "leo-context/handoff-completion.json",
+    "sha256": "30fa475c634017dca6dc7c642acb5ec2ae150b61edcba05d0438859d892fc5dd",
+    "evidence": "Dated coverage of the migration history, original message archive, source files and verified access."
+  },
+  {
+    "source": "Historical attachment recovery",
+    "locator": "conversation-archive/attachment-availability.md",
+    "sha256": "d2afb5a67620231d79de7c0e10bfd16619908bcc1ea57356be5d598156cd9663",
+    "evidence": "Ten missing references recovered as usable content. Some original file wrappers, formatting or exact bytes remained unavailable."
+  },
+  {
+    "source": "Accounting working update",
+    "locator": "fhb-pnl/CURRENT-UPDATE-2026-11-27.md",
+    "sha256": "c6164a73380dfce4bd68e2793d414705c0149a32781163257db4c81ac440e2ae",
+    "evidence": "The later compensation adjustment is part of the working P&L. QuickBooks uses its separately verified posting cutoff."
+  },
+  {
+    "source": "Leo SOP migration readback",
+    "locator": "Nucleus SOPs/Leo Verification.json",
+    "sha256": "8d8cd5bb067948794337f156a46091ef04458bd30e6b8928f80eeabfd04e09f2",
+    "evidence": "Dated November 8 readback found all 91 source titles in Leo, and the additional orphan-fragment file."
+  },
+  {
+    "source": "Live operations capture used by the baseline checkpoint",
+    "locator": "operations/sources/leo.json",
+    "sha256": "9bbd96b9d04af1d32bb3d5f182a5acf1c6fae47ef97edd6571eac029cfcd7579",
+    "evidence": "Read-only task and transaction census. The snapshot in the initial encrypted checkpoint is sufficient to reconstruct the six reports."
+  }
+]

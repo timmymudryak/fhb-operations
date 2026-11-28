@@ -28,3 +28,7 @@ Two fictional hires start December 7, 2026. One already completed the access rev
 ## Pick the next process
 
 Choose one recurring job and find an example someone completed by hand. Write down its trigger, responsible role, required inputs, and what completion looks like. Test one ordinary case, one missing input and one already-complete case. Before adopting the change, compare time spent, incorrect assignments and duplicate tasks to the manual run.
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#systems-workshop) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/onboarding.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Systems%20workshop.md)

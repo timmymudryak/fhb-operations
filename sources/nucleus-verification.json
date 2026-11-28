@@ -1,0 +1,30 @@
+{
+  "checked": "2026-11-27",
+  "Base44_app_id": "6a7f5a6b95b90543b4033903",
+  "tables": {
+    "Document": {
+      "records": 91,
+      "sha256_by_record_id": "027cba0a43ad78a05ea3f733000dbd911d42fcf9d1ad97b7cda45ec46aaa657f",
+      "identical_fields_to_saved_export": true
+    },
+    "ScriptSection": {
+      "records": 150,
+      "sha256_by_record_id": "3f29c38b3b647f6d9df070538a92002aa8a005a04189a03b79100e9935e05b3a",
+      "identical_fields_to_saved_export": true
+    },
+    "Snippet": {
+      "records": 130,
+      "sha256_by_record_id": "453a369bac59ab2fe7d63520242d8445d8d9d7732ae5b863da9c799e620a68bc",
+      "identical_fields_to_saved_export": true
+    }
+  },
+  "document_statuses": {
+    "Live": 50,
+    "Draft": 12,
+    "Archived": 29
+  },
+  "orphan_snippets": 35,
+  "orphan_parent_ids": 3,
+  "drive_originals_title_and_id_checked": 91,
+  "latest_drive_modification": "2026-11-06T23:11:14.835Z"
+}

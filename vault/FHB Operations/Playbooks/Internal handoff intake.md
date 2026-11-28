@@ -13,3 +13,7 @@ Use this for cross-functional work, process changes and decisions you want visib
 4. Refresh handoffs and open [[Internal handoff register]]. Missing fields are called out by name. Correct the original intake note and refresh again.
 
 The example note is deliberately labeled **example**. Editing a report does not update the intake note or a Leo task.
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#internal-handoff-intake) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/handoffs.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Internal%20handoff%20intake.md)

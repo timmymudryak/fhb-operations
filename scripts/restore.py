@@ -12,7 +12,7 @@ from layout import ROOT, STUDIO, EXAMPLE, FOUNDATION, document_paths, native_wor
 def configure(dest,binary):
     return dict(vault=dest/"YIMMY FHB3M", studio=dest/STUDIO, onboarding=dest/EXAMPLE,
                 foundation=dest/FOUNDATION,runtime=dest/"runtime-state",exchange=dest/"exchange",
-                history=dest/"private/historical-leo",binary=Path(binary).resolve())
+                history=dest/"private/historical-leo",binary=Path(binary).resolve(),repository=ROOT,source_studio=ROOT/STUDIO,source_onboarding=ROOT/EXAMPLE)
 
 def environment(cfg):
     env=os.environ.copy()

@@ -17,3 +17,7 @@ Start with the right property and the seller agreement, including any amendment 
 Buyer-facing disposition marketing omits ARV, repair costs and asking price. Ask for best and highest offers. Keep the seller agreement, proposed retail list price, buyer offer and expected FHB fee in their proper fields. If someone objects to interior access, record precisely who objected and which visits were permitted.
 
 [[Buyer marketing terms]] · [[Signed deal to closing]]
+
+## Sources and change history
+
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#disposition-readiness) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Disposition%20readiness.md)
