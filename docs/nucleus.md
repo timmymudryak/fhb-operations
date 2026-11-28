@@ -1,5 +1,7 @@
 # FHB Nucleus
 
+The administrator can compare the current procedures with their recovered Google Drive copies in **Nucleus data reconciliation**. [Procedure publication and recovery](drive-publication.md)
+
 Open **Open FHB Nucleus.command** in Operations Studio on the operations Mac. It opens the independent application under Tim’s local account. The signed-deal desk links each action back to Leo. Use the Nucleus knowledge library in Obsidian for the underlying procedures and their source histories.
 
 ## What the replacement contains

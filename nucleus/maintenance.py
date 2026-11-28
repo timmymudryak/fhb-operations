@@ -50,6 +50,7 @@ def revision(system):
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         extras = {}
         for table, query in (("invites", "SELECT * FROM invites ORDER BY email"),
+                             ("drive_publish_state","SELECT book,status FROM drive_publish_state ORDER BY id"),
                              ("integrations", "SELECT * FROM integrations ORDER BY name"),
                              ("ads_inbox", "SELECT id,status,attempts,completed_at FROM ads_inbox ORDER BY id"),
                              ("source_sync_receipts", "SELECT plan,snapshot FROM source_sync_receipts ORDER BY plan")):

@@ -88,6 +88,16 @@ def exercise(system, origin, media_hashes=None):
     check(0 < len(view_docs) < counts["Document"], "Viewer SOP scope mismatch")
     viewer.call("/local/operations", expected=403)
     check("Signed deal" in admin.call("/local/operations")["markdown"], "Missing signed-deal report")
+    if (system/"source-archive/drive-publisher-baseline.json").is_file() and (system/"server/drive-job.mjs").is_file():
+        viewer.call("/local/drive-status",expected=403)
+        viewer.call("/local/drive-preview",{},403)
+        status=admin.call("/local/drive-status")
+        check(not status["writerEnabled"],"The recovery drill must run with external publication disabled")
+        preview=admin.call("/local/drive-preview",{})
+        check(preview["procedures"]==counts["Document"] and preview["source"]=="Last verified Drive receipts",
+              "Source-backed Drive preview failed")
+        admin.function("syncToDrive",{},503)
+        passed.append("Recovered procedure publication preview and inactive external writer")
     if (system / "source-archive/acquisitions-onboarding/resources").is_dir():
         viewer.call("/local/operations?desk=sourceaudit", expected=403)
         viewer.call("/local/original-training", expected=403)

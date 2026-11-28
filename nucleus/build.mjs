@@ -14,6 +14,7 @@ const require=createRequire(join(original,'package.json'));
 const fs=await import('node:fs');
 if(!existsSync(join(app,'node_modules')))fs.symlinkSync(modules,join(app,'node_modules'),'dir');
 const front=join(base,'front');
+cpSync(join(front,'DriveComparison.jsx'),join(app,'src/components/DriveComparison.jsx'));
 for(const [name,path] of Object.entries({'AuthContext.jsx':'lib/AuthContext.jsx','base44Client.js':'api/base44Client.js','Login.jsx':'pages/Login.jsx','Operations.jsx':'pages/Operations.jsx'}))cpSync(join(front,name),join(app,'src',path));
 for(const name of ['Register','ResetPassword','ForgotPassword','Mfa','OAuthConsent'])writeFileSync(join(app,'src/pages',name+'.jsx'),"export {default} from './Login';\n");
 const appFile=join(app,'src/App.jsx');

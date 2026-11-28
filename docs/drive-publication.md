@@ -1,0 +1,19 @@
+# Procedure publication to Google Drive
+
+In Nucleus open **Operations → Nucleus data reconciliation → Google Drive procedure backup**. **Compare with saved Drive copies** works immediately from the verified originals. It compares each current procedure with the original Markdown file in its category and also compares the full library export, including change history, learning progress and copy events. The report names every proposed change and the reason. The saved comparison shows the condition at capture. **Compare with live Drive** is available when that installation has a Drive connection.
+
+## What the replacement checks
+
+- Each procedure keeps its source document ID and its own registered Drive file ID. An edited title or category moves the same file. A retired procedure moves to the original `_removed` folder. A personal Markdown file placed in a category stays outside the managed file list.
+- The original writer's Markdown formatter is used. When multiple sections have the same written order, their sequence comes from the original independent export. The same sequence appears in the Nucleus procedure, Obsidian and the Drive copy. CSV blank cells are reconciled with the original export when all other stored values agree.
+- Each folder listing checks every page. The writer checks file identity, parent, name, content checksum and edit version. A concurrent edit, duplicate destination name, missing registered file or independently changed content stops the run. Unrelated Drive files remain under their existing owners.
+- The writer reserves a Drive ID before creating a file and records its receipt before sending the content. After interruption, another run reuses that ID and verifies what Drive received. Successful writes are read back before a receipt advances.
+- A change to a document, snippet or script section becomes eligible on the next check. The server also catches up the first time it is available after 2 a.m. New York time. Receipts distinguish the last successful publication, current source revision, failed attempt and retry time.
+
+## Production connection
+
+The operations Mac has a local preview and verified encrypted recovery. The existing Base44 installation is still the production Drive writer. To move that responsibility, bind the continuously running replacement to the folder ID from its private `source-archive/drive-publisher-baseline.json`. Configure `FHB_NUCLEUS_DRIVE_FOLDER_ID`, `FHB_NUCLEUS_DRIVE_CLIENT_ID`, `FHB_NUCLEUS_DRIVE_CLIENT_SECRET` and `FHB_NUCLEUS_DRIVE_REFRESH_TOKEN` in the host's private service settings. The authorizing account needs access to the existing managed files and permission to add children to the destination. An expiring access token enables a temporary comparison. Automatic publication requires renewable authorization.
+
+Run the live comparison while publication is off. Resolve differences against the original app and the latest Drive changes. Switch the original writer and replacement writer at the agreed production cutover, then enable `FHB_NUCLEUS_DRIVE_PUBLISH=1` on the replacement. Review the first live receipt, including the verified changes and source revision. The recovery archive keeps the inventory and receipts. Configure fresh production credentials on a replacement host.
+
+Google documents its file ID allocation, folder listing, multipart uploads, authorization and retry behavior. [File creation](https://developers.google.com/workspace/drive/api/guides/create-file) · [Listing children](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list) · [Uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads) · [Renewable authorization](https://developers.google.com/identity/protocols/oauth2/web-server) · [Drive errors](https://developers.google.com/workspace/drive/api/guides/handle-errors)

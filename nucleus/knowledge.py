@@ -110,9 +110,11 @@ def grouped(rows):
     return result
 
 
-def pages(db, origin, sources=None):
+def pages(db, origin, sources=None, original=None):
     docs = read(db, "Document")
     sections, snippets, history = (grouped(read(db, key)) for key in ("ScriptSection", "Snippet", "ChangeLog"))
+    original=original or {}
+    positions={r["id"]:i for table in ("script_sections","snippets") for i,r in enumerate(original.get(table,[]))}
     index = defaultdict(list)
     counts = Counter()
     result = {}
@@ -155,7 +157,7 @@ def pages(db, origin, sources=None):
             body += [text(d["body"]), ""]
         if d.get("video_url") and urlsplit(d["video_url"]).scheme == "https":
             body.extend(["[Source training video](<" + d["video_url"] + ">)", ""])
-        for section in sorted(sections[key], key=lambda x: (x.get("section_order") or 0, x["id"])):
+        for section in sorted(sections[key], key=lambda x: (x.get("section_order") or 0,positions.get(x["id"],len(positions)),x["id"])):
             body += ["## " + (section.get("section_label") or "Script section"), ""]
             if section.get("purpose"):
                 body += [text(section["purpose"]), ""]
@@ -164,7 +166,7 @@ def pages(db, origin, sources=None):
                 body += ["[Section video](<" + section["video_url"] + ">)", ""]
         if snippets[key]:
             body += ["## Snippets", ""]
-            for item in sorted(snippets[key], key=lambda x: (x.get("order") or 0, x["id"])):
+            for item in sorted(snippets[key], key=lambda x: (x.get("order") or 0,positions.get(x["id"],len(positions)),x["id"])):
                 body += ["### " + (item.get("label") or "Snippet"), "", text(item.get("body")), ""]
         if history[key]:
             body += ["## Source change history", ""]
@@ -211,9 +213,10 @@ def sync(system, dest, origin, sources=None):
         raise ValueError("Choose a local directory")
     manifest = dest / ".nucleus-sync.json"
     hashes = json.loads(manifest.read_text()) if manifest.is_file() else {}
+    original=system/"source-archive/drive-nightly-20261128.json"
     with sqlite3.connect((system / "nucleus.sqlite").as_uri() + "?mode=ro", uri=True) as db:
         db.execute("BEGIN")
-        output, counts = pages(db, origin, sources)
+        output, counts = pages(db, origin, sources,json.loads(original.read_text()) if original.is_file() else {})
     conflicts, saved, retired = [], 0, 0
     for name, body in output.items():
         path = dest / name

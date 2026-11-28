@@ -14,9 +14,12 @@ import { procedureSources } from './procedure-sources.mjs';
 import { checkEdit, saveDailyEntry } from './edits.mjs';
 import { slackSearch } from './slack.mjs';
 import { googleLogin } from './google.mjs';
+import { driveJob } from './drive-job.mjs';
+import { originalLibrary,preserveOriginalExport } from './source-export.mjs';
 
 const system=resolve(process.env.FHB_NUCLEUS_SYSTEM);
-const store=openStore(join(system,'nucleus.sqlite'));
+const archive=originalLibrary(system);
+const store=openStore(join(system,'nucleus.sqlite'),archive);
 const port=Number(process.env.FHB_NUCLEUS_PORT||5797);
 const origin=process.env.FHB_NUCLEUS_ORIGIN||'http://127.0.0.1:'+port;
 const base=new URL(origin);
@@ -63,7 +66,6 @@ async function original(name,input,user){
   if(administrative.has(name)&&user.role!=='admin')throw new HttpError(403,'Administrator required.');
   if(name==='saveDailyEntry')return saveDailyEntry(store,user,input);
   checkEdit(name,input,user,store);
-  if(name==='syncToDrive' && !process.env.FHB_NUCLEUS_DRIVE_ACCESS_TOKEN)throw new HttpError(503,'A Google Drive connection is required to update the external copy.');
   if(name==='postKpiToSlack' && !process.env.FHB_NUCLEUS_SLACK_BOT_TOKEN)throw new HttpError(503,'Connect the original Slack bot to post this entry.');
   if(name==='slackSearch')throw new HttpError(403,'Slack searches must come from the signed Slack request endpoint.');
   if(name==='monday-performance'){
@@ -75,11 +77,12 @@ async function original(name,input,user){
   if(!existsSync(path))throw new HttpError(404,'Function unavailable.');
   if(!handlers.has(name))handlers.set(name,(await import(pathToFileURL(path))).default);
   const req=new Request(origin+'/local/functions/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
-  bindRequest(req,store,user,mediaUrl,{saveMap,googledrive:async()=>({accessToken:process.env.FHB_NUCLEUS_DRIVE_ACCESS_TOKEN})});
+  bindRequest(req,store,user,mediaUrl,{saveMap});
   const response=await handlers.get(name)(req);
   const text=await response.text();
   if(!response.ok){let data;try{data=JSON.parse(text);}catch{}throw new HttpError(response.status,data?.error||'The operation could not be completed.');}
-  return text?JSON.parse(text):{};
+  const result=text?JSON.parse(text):{};
+  return name==='buildExport'&&archive?preserveOriginalExport(result,archive):result;
 }
 function streamMedia(req,res,grant,user){
   if(!grant || grant.until<=clock() || grant.user!==user.id)throw new HttpError(403,'The recording link expired.');
@@ -140,6 +143,10 @@ async function serve(req,res){
   if(path.startsWith('/local/')){
     const user=signedIn(req);if(!user)throw new HttpError(401,'Sign in to Nucleus.');
     if(path==='/local/me' && req.method==='GET'){send(res,200,user);return;}
+    if(path==='/local/drive-status'&&req.method==='GET'){
+      if(user.role!=='admin')throw new HttpError(403,'Administrator required.');
+      send(res,200,drive.state());return;
+    }
     if(path==='/local/document-guidance' && req.method==='GET'){
       const id=url.searchParams.get('id');store.entity('Document',user).get(id);
       send(res,200,documentGuidance[id]||[]);return;
@@ -178,6 +185,10 @@ async function serve(req,res){
       }catch(e){if(existsSync(dest))unlinkSync(dest);throw e;}
     }
     const input=await body(req);
+    if(path==='/local/drive-preview'||path==='/local/functions/syncToDrive'){
+      if(user.role!=='admin')throw new HttpError(403,'Administrator required.');
+      send(res,200,path==='/local/drive-preview'?await drive.preview(input.live===true):await drive.publish());return;
+    }
     const result=await tx(async()=>{
       if(path.startsWith('/local/entity/')){
         const kind=decodeURIComponent(path.slice(14)), method=input.method;
@@ -208,6 +219,12 @@ async function serve(req,res){
 const server=http.createServer((req,res)=>serve(req,res).catch(e=>{if(res.headersSent){res.destroy();return;}send(res,e.status||500,{error:e.status?e.message:'Operation failed. Check the installation log.'});if(!e.status)console.error('Nucleus operation failed:',e.name);}));
 const inbox=adsInbox(store,tx,payload=>original('ingestAdsReport',payload,{id:'ads-source',role:'admin'}));
 const google=googleLogin(store,origin);
+const drive=driveJob(system,store,tx,()=>tx(async()=>({
+  data:await original('buildExport',{},{id:'procedure-export',role:'admin'}),
+  revision:store.db.prepare("SELECT coalesce(max(sequence),0) AS n FROM changes WHERE entity IN ('Document','Snippet','ScriptSection')").get().n
+})));
+const driveChecks=setInterval(()=>drive.due().catch(()=>console.error('Drive publication needs attention.')),30000);
+driveChecks.unref();
 const retryAds=setInterval(()=>inbox.drain().catch(()=>console.error('Ads intake needs attention.')),10000);
 retryAds.unref();
 server.listen(port,'127.0.0.1',()=>console.log('FHB Nucleus ready on loopback port '+port));

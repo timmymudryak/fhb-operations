@@ -43,9 +43,15 @@ function allows(rule, data, user) {
   });
 }
 
-export function openStore(filename) {
+export function openStore(filename,archive=null) {
   const db = new DatabaseSync(filename);
   db.exec('PRAGMA busy_timeout=8000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON');
+  if(archive){
+    db.exec('CREATE TEMP TABLE original_order(entity TEXT,id TEXT,position INTEGER,PRIMARY KEY(entity,id))');
+    const add=db.prepare('INSERT INTO original_order VALUES(?,?,?)');
+    for(const [kind,rows] of [['ScriptSection',archive.script_sections],['Snippet',archive.snippets]])
+      rows.forEach((row,i)=>add.run(kind,row.id,i));
+  }
   const schemas = new Map(db.prepare('SELECT entity,body FROM schemas').all().map(r=>[r.entity,JSON.parse(r.body)]));
   const single = db.prepare('SELECT body FROM records WHERE entity=? AND id=?');
   const insert = db.prepare('INSERT INTO records(entity,id,body) VALUES(?,?,?)');
@@ -99,7 +105,9 @@ export function openStore(filename) {
       const offset=Math.max(0,Number(skip || 0));
       if (!Number.isSafeInteger(max)||!Number.isSafeInteger(offset)) throw new HttpError(400,'Invalid page.');
       const allVisible=privileged||schema.rls?.read===null||(kind==='User'&&user?.role==='admin');
-      const query='SELECT body FROM records WHERE '+where.join(' AND ')+' ORDER BY '+col+(order.startsWith('-')?' DESC':' ASC')+',id ASC';
+      const sourceOrder=archive&&((kind==='ScriptSection'&&col===field('section_order'))||(kind==='Snippet'&&col===field('order')))
+        ?',coalesce((SELECT position FROM original_order o WHERE o.entity=records.entity AND o.id=records.id),2147483647)':'';
+      const query='SELECT body FROM records WHERE '+where.join(' AND ')+' ORDER BY '+col+(order.startsWith('-')?' DESC':' ASC')+sourceOrder+',id ASC';
       if (allVisible) return db.prepare(query+' LIMIT ? OFFSET ?').all(...args,max,offset).map(r=>JSON.parse(r.body));
       const result=[];let visible=0;
       for(const record of db.prepare(query).iterate(...args)) {
