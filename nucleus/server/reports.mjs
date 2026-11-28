@@ -4,6 +4,7 @@ import {HttpError} from './data.mjs';
 
 const reports = [
   {code:'signed',label:'Signed deals',file:'Signed deal handoff report.md',departments:['Dispositions','Transaction Management']},
+  {code:'signeddraft',label:'Signed deal evidence drafts',file:'Signed deal evidence drafts.md'},
   {code:'tasks',label:'Task ownership',file:'Task ownership and deadlines.md'},
   {code:'handoffs',label:'Internal handoffs',file:'Internal handoff register.md'},
   {code:'finance',label:'Finance and closings',file:'Finance and closing controls.md'},

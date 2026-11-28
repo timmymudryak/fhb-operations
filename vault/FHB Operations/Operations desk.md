@@ -8,6 +8,7 @@
 | --- | --- |
 | Which tasks lack owners or deadlines? | [[Task ownership and deadlines]] |
 | Which signed files depend on Tim or Cris? | [[Signed deal handoff report]] |
+| What evidence changed on a signed deal awaiting review? | [[Signed deal evidence drafts]] |
 | What decisions are waiting inside the business? | [[Internal handoff register]] |
 | What changed in profit, costs, or owner draws? | [[Finance and closing controls]] |
 | What did we spend on acquisition, over which period? | [[Marketing source and spend]] |
@@ -30,6 +31,7 @@ For an internal handoff, choose **New internal handoff**, fill in the Obsidian p
 | --- | --- |
 | Task ownership and deadlines | [Open workflow](http://127.0.0.1:5783/workflow/FHBTaskDesk00001) |
 | Signed deal handoffs | [Open workflow](http://127.0.0.1:5783/workflow/FHBDealDesk00001) |
+| Draft a handoff from changed Leo evidence | [Open workflow](http://127.0.0.1:5783/workflow/FHBSignedDraft01) · [Draft evidence for review](../../outputs/FHB%20Operations%20Studio/Draft%20signed%20deal%20evidence.command) |
 | Internal handoff intake | [Open workflow](http://127.0.0.1:5783/workflow/FHBHandoff000001) |
 | Closing and finance controls | [Open workflow](http://127.0.0.1:5783/workflow/FHBFinance000001) |
 | Marketing source and spend | [Open workflow](http://127.0.0.1:5783/workflow/FHBMarketing0001) |

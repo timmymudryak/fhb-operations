@@ -20,6 +20,8 @@ The renewed work block began at 11:30 a.m. Pacific. Times below identify complet
 | 1:12 p.m. | Restored on a new key, then compared all 26 recovered table exports with the recovered database. All 9,311,072 comparable fields reconciled. [Restoration on new key](https://github.com/timmymudryak/fhb-operations/actions/runs/46189976883) |
 | 1:18 p.m. | Matched the actual bytes of all 91 files in the Drive procedure backup to the dated source export. |
 | 1:24 p.m. | Checked 6,121 source passages against all 91 formatted Google Docs, verified 182 administrator-facing source downloads, and rechecked all 15 signed files in Leo. |
+| 1:32 p.m. | A separate machine restored the encrypted system with both original versions of the 91 procedures, all original acquisition files and the call recordings. [Hosted verification](https://github.com/timmymudryak/fhb-operations/actions/runs/46191576864) |
+| 1:35 p.m. | Tested a signed-file review with an unnamed person withholding access. The initial local model wrongly supplied names. The installed n8n workflow now permits only exact source quotes from the model. The same case retained the instruction and left the accountable person unconfirmed. |
 
 ## Where Tim and Cris can work
 

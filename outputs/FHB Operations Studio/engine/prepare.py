@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from paths import FOUNDATION, vault
-from deal_evidence import read_decisions
+from deal_evidence import changes_since_review,read_decisions
 
 def rows(db, sql): return [dict(r) for r in db.execute(sql)]
 def cents(n): return int(Decimal(str(n)) * 100)
@@ -114,8 +114,12 @@ def packet(leo,batch,now,source_mode):
         task_review=reviewed_tasks(FOUNDATION)
         action_records = read_decisions(FOUNDATION/'evidence/signed-next-actions')
         def with_evidence(row):
-            return dict(row,review=by_id.get(row['id']),actionReview=action_records.get(row['id']),
-                        evidenceCheck=leo.get('deal_evidence',{}).get(row['id']))
+            prior=action_records.get(row['id'])
+            checked=leo.get('deal_evidence',{}).get(row['id'])
+            return dict(row,review=by_id.get(row['id']),
+                        actionReview={k:v for k,v in prior.items() if k!='record_index'} if prior else None,
+                        evidenceCheck={k:v for k,v in checked.items() if k!='record_index'} if checked else None,
+                        changedRecords=changes_since_review(prior or {},checked or {}))
         deals = [with_evidence(row) for row in leo['deals']]
         outside = [with_evidence(row) for row in leo.get('previously_reviewed_outside',[])]
         by_addr={r['id']:r['address'] for r in deals}

@@ -5,11 +5,30 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "outputs/FHB Operations Studio/engine"))
-from deal_evidence import read_decisions
+from deal_evidence import changes_since_review,read_decisions,record_index
 from signed_desk import triage
 
 
 class SignedCheckpoints(unittest.TestCase):
+    def test_record_changes_identify_source_terms_without_copying_messages_into_the_index(self):
+        import copy
+        data={"deal":{"address":"Sample","terms":{"contract_price":200000}},
+              "texts":[{"id":"msg","body":"Existing private conversation","createdAt":"2026-01-01T10:00:00Z"}],
+              "notes":[{"id":"old","body":"Prior note"}]}
+        before=record_index(data,"case")
+        self.assertNotIn("Existing private conversation",json.dumps(before))
+        changed=copy.deepcopy(data)
+        changed["deal"]["terms"]["contract_price"]=195000
+        changed["texts"].append({"id":"new","body":"New activity","createdAt":"2026-01-02T15:30:00Z"})
+        changed["notes"]=[]
+        delta=changes_since_review({"record_index":before},{"complete":True,"record_index":record_index(changed,"case")})
+        self.assertEqual([(r["type"],r["id"],r["change"]) for r in delta],
+                         [("deal","case","edited"),("notes","old","no longer returned"),("texts","new","added")])
+        self.assertEqual(delta[0]["fields"],["contract_price"])
+        self.assertEqual(delta[2]["at"],"2026-01-02T15:30:00Z")
+        self.assertIsNone(changes_since_review({},{"complete":True,"record_index":before}))
+        self.assertIsNone(changes_since_review({"record_index":before},{"complete":False,"record_index":before}))
+
     def test_only_matching_review_can_set_a_checkpoint_and_due_override_survives_equal_evidence(self):
         checked = "2026-11-28T18:00:00+00:00"
         due = "2026-11-28T14:00:00-08:00"

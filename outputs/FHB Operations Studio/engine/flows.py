@@ -15,6 +15,7 @@ FLOWS = {**REPORTS,
     'ai': ('Local AI drafting desk','FHBLocalAI000001','Local AI draft',[]),
     'training': ('Training handoffs','FHBTraining00001','Training handoffs',[]),
     'sourceaudit': ('Nucleus source reconciliation','FHBSourceAudit01','Nucleus source reconciliation',[]),
+    'signed-draft': ('Signed deal evidence drafts','FHBSignedDraft01','Signed deal evidence drafts',[]),
 }
 ENGINE=ROOT/'engine'
 def workflow(key):
@@ -26,11 +27,11 @@ def workflow(key):
     add('Load the source file','readWriteFile',1,{'operation':'read','fileSelector':str(EXCHANGE/'input'/(key+'.json')),'options':{}})
     add('Read the input packet','extractFromFile',1,{'operation':'fromJson','binaryPropertyName':'data','destinationKey':'packet','options':{'encoding':'utf8'}})
     def code(label,text):add(label,'code',2,{'mode':'runOnceForAllItems','language':'javaScript','jsCode':text})
-    if key=='ai':
-        code('Build the question and source excerpts',(ENGINE/'ai-request.js').read_text())
+    if key in ('ai','signed-draft'):
+        code('Build the question and source excerpts',(ENGINE/(key+'-request.js')).read_text())
         add('Ask the model on this Mac','httpRequest',4.2,{'method':'POST','url':'http://127.0.0.1:5796/v1/chat/completions',
             'sendBody':True,'specifyBody':'json','jsonBody':'={{ $json.request }}','options':{'timeout':120000}})
-        code('Check the quoted evidence',(ENGINE/'ai-render.js').read_text())
+        code('Check the quoted evidence',(ENGINE/(key+'-render.js')).read_text())
     else:
         parts = ['common.js'] + (['deal-actions.js'] if key == 'deals' else []) + [key+'.js']
         code('Build the report','\n'.join((ENGINE/part).read_text() for part in parts))
@@ -38,7 +39,8 @@ def workflow(key):
     add('Save the rendered note','readWriteFile',1,{'operation':'write','fileName':str(EXCHANGE/'out'/(key+'.md')),'dataPropertyName':'data','options':{}})
     connections={a['name']:{'main':[[{'node':b['name'],'type':'main','index':0}]]} for a,b in zip(nodes,nodes[1:])}
     return dict(id=wid,name='FHB · '+name,nodes=nodes,connections=connections,active=False,
-                settings={'executionOrder':'v1','saveManualExecutions':False,'saveDataSuccessExecution':'none'},pinData={})
+                settings={'executionOrder':'v1','saveManualExecutions':False,'saveDataSuccessExecution':'none',
+                          **({'saveDataErrorExecution':'none'} if key=='signed-draft' else {})},pinData={})
 if __name__=='__main__':
     for k in FLOWS:
         atomic(ROOT/'Workflows'/(k+'.json'),json.dumps(workflow(k),indent=2)+'\n')

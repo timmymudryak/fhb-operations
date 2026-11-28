@@ -82,6 +82,13 @@ function signedActions(cohort,activeGenericIds) {
         line('**Next action** '+(first ? nextRead[first] : 'Check the current deal evidence, assign the next action and record its proof and checkpoint.'));
         line('**Reason** '+(!d.evidenceCheck?.complete ? 'The current evidence read is incomplete or unavailable.' : !review ? 'This property has entered the generic-reminder queue without an evidence-backed review.' : 'Evidence changed in '+value(changed.map(k=>labels[k]).join(', ') || 'the source definition')+'.'));
         if (review) line('**Last reviewed action, pending recheck** '+value(review.action)+' ('+pt(review.reviewed_at)+').');
+        if (d.changedRecords?.length) {
+          line('**Records that changed since the last decision**');
+          table(['Source','Change','Source timestamp','Record'],d.changedRecords.map(item=>[
+            value(labels[item.type]||item.type),value(item.change+(item.fields.length?' · '+item.fields.join(', '):'')),
+            value((item.at?pt(item.at):'Undated')+(item.date_field?' · '+item.date_field:'')),value(item.id)
+          ]));
+        }
       } else {
         line('**Accountable** '+value(review.owner)+' · **Waiting on** '+value(review.waiting_on)+'.');
         line('**Next action** '+value(review.action));

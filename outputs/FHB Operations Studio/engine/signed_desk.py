@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import uuid
 
-from deal_evidence import generic, read_decisions
+from deal_evidence import changes_since_review, generic, read_decisions
 from leo_reader import capture
 from paths import EXCHANGE, FOUNDATION, STATE, atomic, vault
 from prepare import packet
@@ -89,12 +89,24 @@ def refresh():
     private = {}
     census = capture(private)
     history = reviewed()
+    indexes=[]
+    for key,source in census["deal_evidence"].items():
+        before=history.get(key,{})
+        if (source.get("complete") and before.get("fingerprint")==source.get("fingerprint")
+                and before.get("schema")==source.get("schema") and before.get("record_index") is None and source.get("record_index") is not None):
+            indexes.append({"lead_id":key,"fingerprint":before["fingerprint"],"reviewed_at":before["reviewed_at"],
+                            "record_index":source["record_index"]})
+            before["record_index"]=source["record_index"]
+    if indexes:
+        name=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")+"-"+uuid.uuid4().hex[:6]
+        save_json(DECISIONS/(name+".json"),{"schema":1,"decisions":[],"evidence_indexes":indexes})
     rows = triage(census, history)
     pending = {r["lead_id"]: r for r in rows if not r["verified"]}
     # The working copy is restricted to cases requiring a new reading. Each successful
     # refresh replaces the prior packet and keeps raw correspondence out of recovery releases.
     facts = {k: private[k] for k in pending if k in private}
-    save_json(WORK / "review-input.json", {"captured_at": census["captured_at"], "cases": facts})
+    changes={key:changes_since_review(history.get(key,{}),census["deal_evidence"][key]) for key in facts}
+    save_json(WORK / "review-input.json", {"captured_at": census["captured_at"], "cases": facts,"changes":changes})
     save_json(STATE / "sources/leo.json", census)
     batch = render_deals(census, "Fresh Leo read")
     result = {"run": batch, "captured_at": census["captured_at"], "checked": len(rows),
@@ -162,6 +174,7 @@ def validate_draft(row, current, facts, previous):
             raise ValueError("Releasing a case needs proof that its outstanding owner interventions are resolved")
     return {**{k: row[k].strip() for k in FIELDS}, **timing(row), "schema": current["schema"], "lead_id": row["lead_id"],
             "address":facts.get("deal",{}).get("address"),"monitoring":monitoring,
+            "record_index":current.get("record_index"),
             "release_reason":row.get("release_reason","").strip() if monitoring=="released" else None,
             "route": row["route"], "fingerprint": current["fingerprint"], "feeds": current["feeds"],
             "references": clean, "additional": additional, "reviewed_at": datetime.now(timezone.utc).isoformat()}
@@ -231,4 +244,10 @@ if __name__ == "__main__":
         if args.action=="check":result=refresh()
         elif args.action=="set-checkpoints":result=set_checkpoints(args.draft)
         else:result=apply_decisions(args.draft)
+        if args.action in ("check","apply"):
+            from case_drafting import publish
+            try:
+                publish()
+            except (RuntimeError,OSError,ValueError) as error:
+                result["draft_report_issue"]=str(error)[:300]
     print(json.dumps(result, indent=2))

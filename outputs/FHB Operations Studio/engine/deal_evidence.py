@@ -26,7 +26,7 @@ def read_decisions(directory):
             raise ValueError("A saved review or checkpoint is missing its time zone")
         return stamp.astimezone(timezone.utc)
 
-    records, checkpoints = {}, []
+    records, checkpoints, indexes = {}, [], []
     for file in sorted(directory.glob("*.json")):
         batch=json.loads(file.read_text())
         for row in batch["decisions"]:
@@ -34,16 +34,57 @@ def read_decisions(directory):
             if previous is None or instant(row["reviewed_at"])>instant(previous["reviewed_at"]):
                 records[row["lead_id"]]=row
         checkpoints.extend(batch.get("checkpoints",[]))
+        indexes.extend(batch.get("evidence_indexes",[]))
     for mark in sorted(checkpoints,key=lambda item:instant(item["set_at"])):
         row=records.get(mark["lead_id"])
         if row and all(row[k]==mark[k] for k in ("fingerprint","reviewed_at")):
             row.update(review_after=mark["review_after"],priority=mark["priority"])
+    for index in indexes:
+        row=records.get(index["lead_id"])
+        if row and all(row[k]==index[k] for k in ("fingerprint","reviewed_at")):
+            row["record_index"]=index["record_index"]
     return records
 
 
 def fingerprint(value):
     canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def record_index(data,lead_id):
+    index={}
+    for feed,items in data.items():
+        group={}
+        for row in (items if isinstance(items,list) else [items]):
+            key=lead_id if feed=="deal" else row["id"]
+            values={**{k:v for k,v in row.items() if k!="terms"},**row.get("terms",{})} if feed=="deal" else row
+            date_field=next((d for d in ("editedAt","updatedAt","completed_at","startedAt","createdAt","created_at",
+                                         "answered_at","attemptedOn","showing_at","starts_at","start_at","due_at","contract_date")
+                             if values.get(d)),None)
+            group[key]={"hash":fingerprint(row),"fields":{k:fingerprint(v) for k,v in values.items() if k!="id"},
+                        "at":values.get(date_field),"date_field":date_field}
+        index[feed]=group
+    return index
+
+
+def changes_since_review(previous,current):
+    before=previous.get("record_index")
+    after=current.get("record_index")
+    if before is None or after is None or not current.get("complete"):
+        return None
+    changes=[]
+    for feed in sorted(set(before)|set(after)):
+        old,new=before.get(feed,{}),after.get(feed,{})
+        for key in sorted(set(old)|set(new)):
+            a,b=old.get(key),new.get(key)
+            if a and b and a["hash"]==b["hash"]:continue
+            item=b or a
+            af=(a or {}).get("fields",{})
+            bf=(b or {}).get("fields",{})
+            fields=sorted(k for k in set(af)|set(bf) if af.get(k)!=bf.get(k)) if a and b else []
+            changes.append({"type":feed,"id":key,"change":"edited" if a and b else "added" if b else "no longer returned",
+                            "fields":fields,"at":item.get("at"),"date_field":item.get("date_field")})
+    return changes
 
 
 def generic(deal, tasks):
@@ -97,7 +138,7 @@ def collect(fetch, deal, tasks, details=None, lead=None):
     if details is not None:
         details[wid] = data
     feeds = {k:{"sha256":fingerprint(v),"count":len(v) if isinstance(v,list) else 1} for k,v in data.items()}
-    return {"schema":1,"since":SINCE,"complete":True,"fingerprint":fingerprint(feeds),"feeds":feeds}
+    return {"schema":1,"since":SINCE,"complete":True,"fingerprint":fingerprint(feeds),"feeds":feeds,"record_index":record_index(data,wid)}
 
 
 def collect_all(fetch, deals, tasks, details=None, watched=(), fetched=None):

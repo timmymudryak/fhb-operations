@@ -20,6 +20,14 @@ Each reviewed file can have a dated internal evidence recheck. At the first capt
 
 A previously reviewed case stays on the desk when its reminder is replaced, its tasks disappear, or it leaves the signed transaction list. The next read checks the current Leo file and shows its stage, task, and assigned person. Release the case after recording the proof that its owner interventions have ended. New active files with generic reminders enter the same review automatically.
 
+## Drafts for the reviewer
+
+The signed-deal check refreshes **Signed deal evidence drafts** automatically. Use the separate launcher to rerun drafting after a model outage. The handoff report lists the changed fields, record IDs and their original dates. A record that disappears from a listing is labeled “no longer returned.” The reviewer checks the source before deciding what happened.
+
+The draft desk uses up to six excerpts from Leo, prioritizing changed records and references behind the earlier decision. It removes links, phone numbers, email addresses and recognizable access codes before sending the text to the model on this computer. The model selects at most two quotations. The workflow checks them word for word and takes the last reviewed owner, next step, checkpoint and proof directly from the decision record. For a new file it shows “Unconfirmed.” Additional model assertions, unmatched quotes and unfinished responses send the file back to evidence review. Original immediate actions stay visible. The reviewer checks the interpretation, accountable person and deadline against Leo.
+
+Open **Signed deal evidence drafts** in Obsidian or the administrator's Nucleus desk. The draft runner takes no action on a property and makes no changes to the verified queue. Edits to an earlier generated note are preserved in the local recovered report edits folder. The on-demand launcher operates on the last completed capture and prints its time in the report.
+
 ## Restore on another computer
 
 Restore the operations studio, its n8n workflows, the vault and encrypted report inputs using [new-computer recovery](recovery.md). A saved capture can reproduce the last verified report. The authorized Leo connection is required for new evidence. Run the fresh check once, confirm its source time in the published report, then attach the twice-daily schedule to the restored project.

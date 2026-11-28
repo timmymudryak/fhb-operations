@@ -63,6 +63,15 @@
     "published_definition": null
   },
   {
+    "id": "FHBSignedDraft01",
+    "name": "FHB · Signed deal evidence drafts",
+    "definition": "n8n/signed-draft.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
     "id": "FHBSourceAudit01",
     "name": "FHB · Nucleus source reconciliation",
     "definition": "n8n/sourceaudit.json",

@@ -11,6 +11,26 @@ function render(key, packet) {
   return run({first: () => ({json: {packet}})})[0].json.markdown;
 }
 const when = '2026-11-27T20:00:00Z';
+test('signed case drafts require matched quotes and preserve outstanding owner instructions', () => {
+  const workflow=JSON.parse(fs.readFileSync(path.join(__dirname,'..','n8n','signed-draft.json')));
+  const gate=workflow.nodes.find(step=>step.name==='Check the quoted evidence');
+  const check=new Function('$','$input',gate.parameters.jsCode);
+  const source={label:'S1',id:'source-1',kind:'texts.body',when,text:'Please obtain the occupant’s written approval. […] No one has scheduled a visit.'};
+  const packet={id:'sample',address:'Example property',batch:'test',sources:[source],immediate:true,
+    earlier:{owner:'Case owner',action:'Keep the restriction in place.',additional:[{owner:'Second owner',action:'Verify the signature.'}]}};
+  const draft={evidence:[{label:'S1',quote:'written approval.'}]};
+  function renderDraft(value,finish='stop'){
+    return check(()=>({first:()=>({json:{packet}})}),{first:()=>({json:{choices:[{finish_reason:finish,message:{content:JSON.stringify(value)}}]}})})[0].json.markdown;
+  }
+  assert.match(renderDraft(draft),/Source excerpts for review/);
+  for(const bad of [{...draft,evidence:[]},{...draft,evidence:[{label:'S1',quote:'The occupant approved.'}]},
+    {...draft,evidence:[{label:'S1',quote:'approval. […] No one'}]},{...draft,action:'Follow up with seller/agent'},{...draft,proof:''}]){
+    const out=renderDraft(bad);
+    assert.match(out,/Needs evidence review/);assert.doesNotMatch(out,/Source excerpts for review/);
+    assert.match(out,/Verify the signature/);
+  }
+  assert.match(renderDraft(draft,'length'),/did not finish/);
+});
 test('reconciliation shows the dated evidence, intentional conversions and recorded exceptions', () => {
   const packet={batch:'example',prepared:when,checked:when,imported:when,driveAt:when,lineageAt:when,
     driveRows:5,trainingFiles:2,summary:{source_rows:21,fields:105,tables:2,missing_rows:0,additional_rows:1,
