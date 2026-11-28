@@ -24,8 +24,8 @@ function signedActions(cohort,activeGenericIds) {
     const due = valid && review.review_after && Date.parse(data.captured) >= Date.parse(review.review_after);
     return {d, review, changed, valid, due};
   });
-  const n = route => rows.filter(r => r.valid && (r.review.route === route || (r.review.additional || []).some(a=>a.route===route))).length;
-  const open = rows.filter(r => !r.valid).length;
+  const n = route => rows.filter(r => r.valid && !r.due && (r.review.route === route || (r.review.additional || []).some(a=>a.route===route))).length;
+  const open = rows.filter(r => !r.valid || r.due).length;
   title('Signed files with only a generic reminder');
   line('Generic-reminder review: '+activeGenericIds.size+' files · '+n('Tim decision')+' Tim decision · '+n('Cris intervention')+' Cris intervention · '+n('Prepare for decision')+' preparing terms · '+open+' needing evidence review.');
   const continued=rows.filter(r=>!activeGenericIds.has(r.d.id));
@@ -56,8 +56,8 @@ function signedActions(cohort,activeGenericIds) {
   }
   for (const route of ['Tim decision','Cris intervention']) {
     const actions = [];
-    for (const {d,review,valid} of rows) {
-      if (!valid) continue;
+    for (const {d,review,valid,due} of rows) {
+      if (!valid || due) continue;
       for (const action of [review, ...(review.additional || [])]) {
         if (action.route === route) actions.push([leo(d.id,d.address),value(action.owner),
           (action===review && review.priority==='immediate'?'**Immediate** ':'')+value(action.action),value(action.checkpoint)]);
@@ -90,7 +90,7 @@ function signedActions(cohort,activeGenericIds) {
           ]));
         }
       } else {
-        line('**Accountable** '+value(review.owner)+' · **Waiting on** '+value(review.waiting_on)+'.');
+        line('**Accountable** '+value(review.owner)+' · **Waiting on** '+value(review.waiting_on));
         line('**Next action** '+value(review.action));
         line('**Checkpoint** '+value(review.checkpoint));
         if(review.review_after) line('**Internal evidence recheck** '+pt(review.review_after)+'.');
@@ -107,4 +107,14 @@ function signedActions(cohort,activeGenericIds) {
       line('');
     }
   }
+  return rows.map(({d,review,valid,due,changed})=>{
+    const state=!d.evidenceCheck?.complete?'Source incomplete':!review?'First review':!valid?'Evidence changed':due?'Checkpoint due':'Reviewed';
+    const actions=[...(review?[review]:[]),...(review?.additional||[])].map(a=>({
+      route:a.route,owner:a.owner,action:a.action,checkpoint:a.checkpoint,proof:a.proof
+    }));
+    return {id:d.id,address:d.address,stage:d.stage,coordinator:d.tc||d.dispo||null,generic:activeGenericIds.has(d.id),state,
+      immediate:review?.priority==='immediate',reviewed:review?.reviewed_at||null,recheck:review?.review_after||null,
+      waiting:review?.waiting_on||null,basis:review?.basis||null,escalation:review?.escalation||null,actions,
+      changed:changed.map(k=>labels[k]),references:(review?.references||[]).map(({type,id,at})=>({type,id,at}))};
+  });
 }

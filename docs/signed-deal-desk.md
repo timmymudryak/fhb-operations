@@ -10,6 +10,8 @@ The desktop check **Check signed deals for owner decisions** is scheduled daily 
 
 ## Review a changed file
 
+Select **Tim** or **Cris** on the Nucleus signed desk to see that person’s current interventions. **Owner decisions** counts unique properties, so a deal with two distinct decisions appears once there and once in each owner’s filter. The card shows the source property, owner, action, checkpoint and completion criteria. Expand the evidence for its basis, dated references and escalation condition. **Needs review** holds new, changed, incomplete and overdue-checkpoint files. Their earlier instructions stay labeled while a reviewer resolves the change. These filters use the n8n report from the same run as the Obsidian note. They do not grant a person access to the installation.
+
 The independent Nucleus app also checks the desk on the authorized operations computer. It checks for due work every minute, uses 8 a.m. and 2 p.m. Pacific with daylight saving time, and picks up individual case checkpoints between those runs. The first check after the host wakes catches a missed scheduled time. A failed capture retries in five minutes, an incomplete file in fifteen minutes, and an unresolved immediate file in thirty minutes. The signed desk shows its last capture, next scheduled check and reason. An administrator can choose **Check Leo now**. A separate recovery installation can display the last saved report until a Leo reader is connected there.
 
 1. Start with the latest dated statement or document on the same property. Verify who said it, what was agreed, whether there is a signature, and which earlier instruction it changes. Check related records such as an upcoming showing or an unfinished task.

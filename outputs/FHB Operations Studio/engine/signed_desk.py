@@ -113,7 +113,7 @@ def refresh():
     batch = render_deals(census, "Fresh Leo read")
     result = {"run": batch, "captured_at": census["captured_at"], "checked": len(rows),
               "verified": len(rows) - len(pending), "needs_review": list(pending.values()),
-              "routes": {route: sum(r["route"] == route or route in r["additional_routes"] for r in rows) for route in sorted(ROUTES)}}
+              "routes": {route: sum(r["verified"] and (r["route"] == route or route in r["additional_routes"]) for r in rows) for route in sorted(ROUTES)}}
     save_json(WORK / "last-check.json", result)
     return result
 
@@ -208,7 +208,7 @@ def apply_decisions(draft):
     rows = triage(census, reviewed())
     result = {"run": batch, "captured_at": census["captured_at"], "checked": len(rows),
               "verified": sum(r["verified"] for r in rows), "needs_review": [r for r in rows if not r["verified"]],
-              "routes": {route: sum(r["route"] == route or route in r["additional_routes"] for r in rows) for route in sorted(ROUTES)}}
+              "routes": {route: sum(r["verified"] and (r["route"] == route or route in r["additional_routes"]) for r in rows) for route in sorted(ROUTES)}}
     save_json(WORK / "last-check.json", result)
     return result
 

@@ -11,7 +11,7 @@ line('Leo supplies the current task and role assignments. Each reviewed handoff 
 const genericCohort = active.filter(d => current(d).length && current(d).every(generic));
 const inCohort = new Set(genericCohort.map(d => d.id));
 const continued=[...data.deals,...(data.outsideDeals||[])].filter(d=>!inCohort.has(d.id)&&d.actionReview&&d.actionReview.monitoring!=='released');
-signedActions([...genericCohort,...continued],inCohort);
+const files=signedActions([...genericCohort,...continued],inCohort);
 title('Previously flagged files outside the generic-reminder review');
 const cases=data.deals.filter(d=>!inCohort.has(d.id) && ['Tim','Cris'].includes(d.review?.bucket)).sort((a,b)=>Number(b.review.bucket==='Tim')-Number(a.review.bucket==='Tim'));
 table(['File','Review owner','Closing target in Leo','Last reviewed next step'], cases.map(d=>[leo(d.id,d.address),value(d.review.bucket),value(d.target||'Unspecified'),value(d.review.action)]));
@@ -21,4 +21,6 @@ title('Parked files');
 table(['File','Stage','Tasks','Prior review'],parked.map(d=>[leo(d.id,d.address),value(d.stage),current(d).length,value(d.review?.bucket||'Unreviewed')]));
 line('A stage or historical contract date alone cannot establish fully executed terms. Use [[Signed deal to closing]] for the documents to check.');
 const captureWindow=data.captureStarted?'Leo records read from '+pt(data.captureStarted)+' through '+pt(data.captured):'Leo transaction desk captured '+pt(data.captured);
-return finish('Signed deal handoff report',captureWindow+'. Each record reflects its individual read time. The desk includes stuck and memorandum files.');
+const report=finish('Signed deal handoff report',captureWindow+'. Each record reflects its individual read time. The desk includes stuck and memorandum files.');
+report[0].json.ownerDesk=JSON.stringify({schema:1,batch:data.batch,captured:data.captured,started:data.captureStarted||null,files});
+return report;

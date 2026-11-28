@@ -74,6 +74,8 @@ def stage_system(system, staged, reports, library=None):
     if reports:
         for item in reports.glob("*.md"):
             private_copy(item, staged / "reports" / item.name)
+        owners=reports/"Signed deal owner decisions.json"
+        if owners.is_file():private_copy(owners,staged/"reports"/owners.name)
     if library:
         for item in files(library):
             if item.suffix == ".md" or item.name == ".nucleus-sync.json":

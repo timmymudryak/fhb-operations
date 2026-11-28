@@ -3,13 +3,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-function render(key, packet) {
+function result(key, packet) {
   const file = path.join(__dirname, '..', 'n8n', key + '.json');
   const workflow = JSON.parse(fs.readFileSync(file, 'utf8'));
   const node = workflow.nodes.find(step => step.name === 'Build the report');
   const run = new Function('$input', node.parameters.jsCode);
-  return run({first: () => ({json: {packet}})})[0].json.markdown;
+  return run({first: () => ({json: {packet}})})[0].json;
 }
+const render=(key,packet)=>result(key,packet).markdown;
 const when = '2026-11-27T20:00:00Z';
 test('signed case drafts require matched quotes and preserve outstanding owner instructions', () => {
   const workflow=JSON.parse(fs.readFileSync(path.join(__dirname,'..','n8n','signed-draft.json')));
@@ -99,9 +100,16 @@ test('signed deal decisions require current matching evidence and generic tasks'
   assert.match(render('deals',base),/1 files · 1 Tim decision/);
   const shared={...d,actionReview:{...review,additional:[{owner:'Cris',route:'Cris intervention',action:'Resolve the access hold',checkpoint:'Before the visit'}]}};
   const both=render('deals',{...base,deals:[shared]});
+  const ownerDesk=JSON.parse(result('deals',{...base,deals:[shared]}).ownerDesk);
+  assert.equal(ownerDesk.batch,base.batch);
+  assert.equal(ownerDesk.files.length,1);
+  assert.deepEqual(ownerDesk.files[0].actions.map(a=>a.owner),['Tim','Cris']);
   assert.match(both.split('## Tim’s decision queue')[1].split('## Cris’s intervention queue')[0],/Review the written JV/);
   assert.match(both.split('## Cris’s intervention queue')[1].split('## Tim decision')[0],/Resolve the access hold/);
   const due={...d,actionReview:{...review,priority:'immediate',review_after:'2026-11-27T19:00:00Z'}};
+  const expired=result('deals',{...base,deals:[due]});
+  assert.equal(JSON.parse(expired.ownerDesk).files[0].state,'Checkpoint due');
+  assert.doesNotMatch(expired.markdown,/## Tim’s decision queue/);
   assert.match(render('deals',{...base,deals:[due]}),/Checkpoints that need fresh confirmation/);
   assert.doesNotMatch(render('deals',{...base,captured:'2026-11-27T18:59:59Z',deals:[due]}),/Checkpoints that need fresh confirmation/);
   assert.match(render('deals',{...base,deals:[{...due,evidenceCheck:null}]}),/Previously reported immediate concerns awaiting verification/);

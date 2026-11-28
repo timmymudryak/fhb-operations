@@ -68,6 +68,7 @@ def lock():
 
 def render(keys,batch,out_path):
     rendered={}
+    owner_desk=None
     for key in keys:
         print('Running '+FLOWS[key][0]+'…', flush=True)
         n8n('execute','--id='+FLOWS[key][1])
@@ -76,6 +77,10 @@ def render(keys,batch,out_path):
         if not text.startswith('<!-- fhb-generated '+batch+' -->\n') or '# '+FLOWS[key][2]+'\n' not in text:
             raise RuntimeError('Could not verify the new '+key+' output.')
         rendered[key]=text
+        if key=='deals':
+            owner_desk=read_json(EXCHANGE/'out/signed-owner-desk.json')
+            if owner_desk.get('schema')!=1 or owner_desk.get('batch')!=batch or not isinstance(owner_desk.get('files'),list):
+                raise RuntimeError('Owner decisions did not match the signed-deal report run.')
     backup_dir=STATE/'recovered-report-edits'
     manifest=STATE/'published.json'
     history=read_json(manifest) if manifest.exists() else {}
@@ -90,6 +95,8 @@ def render(keys,batch,out_path):
                 backup=backup_dir/(batch+'-'+key+'.md')
                 atomic(backup,old.decode('utf-8'))
                 print('Preserved previous report edits at '+str(backup),flush=True)
+    if owner_desk is not None:
+        save_json(out_path/'Signed deal owner decisions.json',owner_desk)
     for key,text in rendered.items():
         atomic(out_path/(FLOWS[key][2]+'.md'),text)
         history[key]=hashlib.sha256(text.encode()).hexdigest()

@@ -29,6 +29,7 @@ The renewed work block began at 11:30 a.m. Pacific. Times below identify complet
 | 2:08 p.m. | Independent Nucleus check read 15 signed cases. A new text exchange returned one file to review. The remote operator and recording restore also passed. [Hosted recovery](https://github.com/timmymudryak/fhb-operations/actions/runs/46195078141) |
 | 2:18 p.m. | Verified two different contracts and the agent’s messages on the changed file. Recorded the missing signature, cleanout decision, safety hold and proposed title transfer in the private owner handoff. All 15 files had current reviewed decisions. |
 | 2:23 p.m. | The authorized Leo reader captured 65 open tasks and 46 transaction records and checked for mid-scan calls, messages and note changes. All 15 monitored decisions matched. The alternative direct reader passed offline route, scope and retry checks. |
+| 2:27 p.m. | Verified the new owner decision cards in a mobile-width browser and a disposable recovery. The live inputs produced one Tim intervention and seven Cris interventions across seven properties. Each card includes completion proof and links to the Leo file. |
 
 ## Where Tim and Cris can work
 

@@ -87,7 +87,18 @@ def exercise(system, origin, media_hashes=None):
     view_docs = viewer.entity("Document","list","id",1000)
     check(0 < len(view_docs) < counts["Document"], "Viewer SOP scope mismatch")
     viewer.call("/local/operations", expected=403)
-    check("Signed deal" in admin.call("/local/operations")["markdown"], "Missing signed-deal report")
+    signed=admin.call("/local/operations")
+    check("Signed deal" in signed["markdown"], "Missing signed-deal report")
+    if (system/"reports/Signed deal owner decisions.json").is_file():
+        published=signed.get("ownerDesk") or {}
+        check(published.get("batch")==signed["run"],"Recovered owner decisions differ from the signed report")
+        keys=[f["id"] for f in published["files"]]
+        check(len(keys)==len(set(keys)),"Duplicate signed handoff")
+        for file in published["files"]:
+            if file["state"]=="Reviewed":
+                check(file["actions"] and all(a["action"] and a["owner"] and a["proof"] for a in file["actions"]),
+                      "Verified handoff is missing an owner, action or completion evidence")
+        passed.append("Recovered owner queues match the signed report and preserve each confirmed action")
     if (system/"server/signed-schedule.mjs").is_file():
         viewer.call("/local/signed-schedule",expected=403)
         viewer.call("/local/signed-schedule",{},403)

@@ -38,6 +38,11 @@ def workflow(key):
     add('Format the Obsidian note','convertToFile',1.1,{'operation':'toText','sourceProperty':'markdown','options':{'fileName':key+'.md'}})
     add('Save the rendered note','readWriteFile',1,{'operation':'write','fileName':str(EXCHANGE/'out'/(key+'.md')),'dataPropertyName':'data','options':{}})
     connections={a['name']:{'main':[[{'node':b['name'],'type':'main','index':0}]]} for a,b in zip(nodes,nodes[1:])}
+    if key=='deals':
+        add('Format owner decisions','convertToFile',1.1,{'operation':'toText','sourceProperty':'ownerDesk','options':{'fileName':'signed-owner-desk.json'}})
+        add('Save owner decisions','readWriteFile',1,{'operation':'write','fileName':str(EXCHANGE/'out/signed-owner-desk.json'),'dataPropertyName':'data','options':{}})
+        connections['Build the report']['main'][0].append({'node':'Format owner decisions','type':'main','index':0})
+        connections['Format owner decisions']={'main':[[{'node':'Save owner decisions','type':'main','index':0}]]}
     return dict(id=wid,name='FHB · '+name,nodes=nodes,connections=connections,active=False,
                 settings={'executionOrder':'v1','saveManualExecutions':False,'saveDataSuccessExecution':'none',
                           **({'saveDataErrorExecution':'none'} if key=='signed-draft' else {})},pinData={})

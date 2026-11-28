@@ -6,6 +6,7 @@ import Page from '@/components/shell/Page';
 import ProcedureSources from '@/components/ProcedureSources';
 import DriveComparison from '@/components/DriveComparison';
 import SignedSchedule from '@/components/SignedSchedule';
+import OwnerDecisions from '@/components/OwnerDecisions';
 
 function cells(row) {
   return row.slice(1,-1).split(/(?<!\\)\|/).map(cell=>cell.trim());
@@ -85,8 +86,10 @@ export default function Operations(){
     <article className="doc-body mx-auto max-w-4xl space-y-4 pb-12">
       {desk==='signed'&&<SignedSchedule onReport={setReport}/>}
       {desk==='sourceaudit'&&<><DriveComparison/><ProcedureSources/><OriginalTraining/></>}
-      <ReportText text={split<0?clean:clean.slice(0,split)}/>
-      {split>=0&&<details><summary className="cursor-pointer font-semibold">All active and parked files</summary><ReportText text={clean.slice(split)}/></details>}
+      {desk==='signed'&&report.ownerDesk?<><OwnerDecisions desk={report.ownerDesk}/>
+        <details><summary className="cursor-pointer font-semibold">Full n8n report, active deals and parked files</summary><ReportText text={clean}/></details></>:
+        <><ReportText text={split<0?clean:clean.slice(0,split)}/>
+          {split>=0&&<details><summary className="cursor-pointer font-semibold">All active and parked files</summary><ReportText text={clean.slice(split)}/></details>}</>}
     </article>
   </Page>;
 }

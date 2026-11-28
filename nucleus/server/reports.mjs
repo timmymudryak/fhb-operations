@@ -27,6 +27,16 @@ export function readReport(folder,user,code='signed'){
   const markdown=readFileSync(file,'utf8');
   const run=markdown.match(/^<!-- fhb-generated ([\w-]+) -->/);
   if(!run)throw new HttpError(409,'The source does not contain a verified n8n result.');
-  return {markdown,code,label:report.label,run:run[1],saved:statSync(file).mtime.toISOString(),
+  let ownerDesk=null;
+  if(code==='signed'){
+    const packet=join(folder,'Signed deal owner decisions.json');
+    if(existsSync(packet)){
+      try{
+        const data=JSON.parse(readFileSync(packet,'utf8'));
+        if(data.schema===1&&data.batch===run[1]&&Array.isArray(data.files))ownerDesk=data;
+      }catch{/* Earlier recoveries and a publication in progress can display the verified note. */}
+    }
+  }
+  return {markdown,code,label:report.label,run:run[1],saved:statSync(file).mtime.toISOString(),ownerDesk,
     reports:available.map(({code,label})=>({code,label}))};
 }

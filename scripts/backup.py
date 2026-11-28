@@ -61,6 +61,8 @@ def assemble(cfg,stage):
     for sub in ["Reports","Inbox"]:
         for p in (cfg["vault"]/"FHB Operations"/sub).rglob("*.md"):
             copy(p,stage/"vault"/p.relative_to(cfg["vault"]))
+    owner_desk=cfg["vault"]/"FHB Operations/Reports/Signed deal owner decisions.json"
+    if owner_desk.is_file():copy(owner_desk,stage/"vault"/owner_desk.relative_to(cfg["vault"]))
     def stable_fingerprint():
         return {p.relative_to(stage).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(stage.rglob("*")) if p.is_file()}
     manifest=stable_fingerprint()
