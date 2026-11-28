@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import uuid
 
-from deal_evidence import changes_since_review, generic, read_decisions
+from deal_evidence import changes_since_review, generic, read_decisions, reconstruct_previous_index
 from leo_reader import capture
 from paths import EXCHANGE, FOUNDATION, STATE, atomic, vault
 from prepare import packet
@@ -92,11 +92,13 @@ def refresh():
     indexes=[]
     for key,source in census["deal_evidence"].items():
         before=history.get(key,{})
-        if (source.get("complete") and before.get("fingerprint")==source.get("fingerprint")
-                and before.get("schema")==source.get("schema") and before.get("record_index") is None and source.get("record_index") is not None):
+        if source.get("complete") and before.get("schema")==source.get("schema") and not before.get("record_index"):
+            same=before.get("fingerprint")==source.get("fingerprint")
+            index=source.get("record_index") if same else reconstruct_previous_index(before,private[key],key)
+            if index is None:continue
             indexes.append({"lead_id":key,"fingerprint":before["fingerprint"],"reviewed_at":before["reviewed_at"],
-                            "record_index":source["record_index"]})
-            before["record_index"]=source["record_index"]
+                            "record_index":index})
+            before["record_index"]=index
     if indexes:
         name=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")+"-"+uuid.uuid4().hex[:6]
         save_json(DECISIONS/(name+".json"),{"schema":1,"decisions":[],"evidence_indexes":indexes})

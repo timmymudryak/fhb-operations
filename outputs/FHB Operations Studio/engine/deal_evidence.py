@@ -87,6 +87,33 @@ def changes_since_review(previous,current):
     return changes
 
 
+def reconstruct_previous_index(previous, facts, lead_id):
+    """Recover a legacy index only when the reconstructed data exactly matches its signed-off digest."""
+    if not previous.get("feeds") or not previous.get("reviewed_at"):return None
+    at=datetime.fromisoformat(previous["reviewed_at"].replace("Z","+00:00"))
+    dates={"texts":"createdAt","notes":"createdAt","calls":"startedAt","files":"created_at","retrades":"createdAt"}
+    original={}
+    for feed,rows in facts.items():
+        saved=previous["feeds"].get(feed)
+        if saved is None:return None
+        if fingerprint(rows)==saved["sha256"]:
+            original[feed]=rows
+            continue
+        if feed not in dates or not isinstance(rows,list):return None
+        prior=[]
+        for row in rows:
+            value=row.get(dates[feed])
+            if not value:return None
+            try:created=datetime.fromisoformat(value.replace("Z","+00:00"))
+            except (ValueError,TypeError):return None
+            if not created.tzinfo:return None
+            if created<=at:prior.append(row)
+        if len(prior)!=saved["count"] or fingerprint(prior)!=saved["sha256"]:return None
+        original[feed]=prior
+    if set(original)!=set(previous["feeds"]) or fingerprint(previous["feeds"])!=previous.get("fingerprint"):return None
+    return record_index(original,lead_id)
+
+
 def generic(deal, tasks):
     items = [t for t in tasks if t["lead_id"] == deal["id"]]
     return not deal["parked"] and bool(items) and all(t["title"].strip().casefold() == "follow up with seller/agent" for t in items)

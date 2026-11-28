@@ -28,6 +28,8 @@ The draft desk uses up to six excerpts from Leo, prioritizing changed records an
 
 Open **Signed deal evidence drafts** in Obsidian or the administrator's Nucleus desk. The draft runner takes no action on a property and makes no changes to the verified queue. Edits to an earlier generated note are preserved in the local recovered report edits folder. The on-demand launcher operates on the last completed capture and prints its time in the report.
 
+Records mentioning personal identifiers, account access or authentication are excluded from the AI excerpts. Review those in their original system as appropriate. When an older handoff has only collection checksums, the workflow identifies individual newly added records only if it can reconstruct and verify the exact prior collection. Otherwise it reports the changed collection.
+
 ## Restore on another computer
 
 Restore the operations studio, its n8n workflows, the vault and encrypted report inputs using [new-computer recovery](recovery.md). A saved capture can reproduce the last verified report. The authorized Leo connection is required for new evidence. Run the fresh check once, confirm its source time in the published report, then attach the twice-daily schedule to the restored project.

@@ -20,6 +20,8 @@ TEXT_FIELDS={
     "retrades":("reason","note","notes","outcome","status"),"deal":("stage",),
 }
 
+SENSITIVE_SOURCE=re.compile(r"\b(?:ssn|social security|last (?:four|4)|date of birth|dob|passport|routing number|account number|credit card|debit card|driver.s license number|password|passcode|verification code|one.time (?:pin|code)|log[ -]?in|sign[ -]?in|user ?name|tax id|private key)\b|\b\d{3}-\d{2}-\d{4}\b",re.I)
+
 
 def safe_text(text):
     text=re.sub(r"https?://\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}","[omitted]",str(text),flags=re.I)
@@ -42,6 +44,7 @@ def make_packet(key,facts,previous,delta,reason,batch):
             if not selected:continue
             if kind=="open_tasks" and row.get("title","").strip().casefold()=="follow up with seller/agent":continue
             raw=row[selected]
+            if SENSITIVE_SOURCE.search(raw):continue
             stamp=index[kind][rid]["at"] or ""
             rank=3 if (kind,rid) in changed else 2 if (kind,rid) in cited else 1
             evidence=safe_text(raw)

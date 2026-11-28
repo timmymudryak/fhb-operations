@@ -10,6 +10,23 @@ from signed_desk import triage
 
 
 class SignedCheckpoints(unittest.TestCase):
+    def test_sensitive_source_is_excluded_before_drafting(self):
+        from case_drafting import make_packet
+        facts={"deal":{"address":"Practice"},"texts":[{"id":"one","body":"My date of birth is in the earlier message."},
+               {"id":"two","body":"Please wait until the owner approves."},{"id":"three","body":"Here is the login information."}]}
+        packet=make_packet("case",facts,{},[],"New material","test")
+        self.assertEqual([row["id"] for row in packet["sources"]],["two"])
+
+    def test_legacy_record_index_only_recovers_an_exact_historical_match(self):
+        from deal_evidence import fingerprint,reconstruct_previous_index
+        old={"deal":{"stage":"Signed"},"texts":[{"id":"old","createdAt":"2026-11-24T15:00:00Z","body":"Original"}]}
+        feeds={f:{"count":len(rows) if isinstance(rows,list) else 1,"sha256":fingerprint(rows)} for f,rows in old.items()}
+        saved={"feeds":feeds,"fingerprint":fingerprint(feeds),"reviewed_at":"2026-11-27T15:00:00Z"}
+        current={**old,"texts":[*old["texts"],{"id":"new","createdAt":"2026-11-28T15:00:00Z","body":"Newer"}]}
+        self.assertEqual(reconstruct_previous_index(saved,current,"case"),record_index(old,"case"))
+        current["texts"][0]={**current["texts"][0],"body":"Independent change"}
+        self.assertIsNone(reconstruct_previous_index(saved,current,"case"))
+
     def test_record_changes_identify_source_terms_without_copying_messages_into_the_index(self):
         import copy
         data={"deal":{"address":"Sample","terms":{"contract_price":200000}},
