@@ -53,7 +53,7 @@ def assemble(cfg,stage):
             for case in review["cases"]]}
         target=out/task_source.relative_to(f);target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text(json.dumps(limited,ensure_ascii=False,indent=2))
-    for review_path in sorted((f/"evidence/operations-task-updates").glob("*.json")):
+    for review_path in sorted((f/"evidence/operations-task-updates").glob("*.json")) + sorted((f/"evidence/signed-next-actions").glob("*.json")):
         # Keep the dated owner decision and its limited evidence references in the encrypted checkpoint.
         copy(review_path,out/review_path.relative_to(f))
     copy(leo,stage/"runtime/sources/leo.json")

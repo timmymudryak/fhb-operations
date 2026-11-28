@@ -21,6 +21,14 @@ def render(task_report, signed_report):
         ("Transactions missing a dispositions or TC assignment", missing),
         ("Parked transactions", parked), ("Parked transactions with no open task", parked_without_task),
     ]
+    if "Generic-reminder review:" in signed_report:
+        count, tim, cris, prepare, waiting = extract(signed_report, r"Generic-reminder review: (\d+) files · (\d+) Tim decision · (\d+) Cris intervention · (\d+) preparing terms · (\d+) needing evidence review")
+        if count != generic or tim + cris + prepare + waiting > count:
+            raise ValueError("Signed-deal intervention counts do not reconcile.")
+        rows.extend([("Signed generic-reminder files needing Tim", tim),
+                     ("Signed generic-reminder files needing Cris to intervene", cris),
+                     ("Signed files preparing terms for a decision", prepare),
+                     ("Generic-reminder files needing a new evidence review", waiting)])
     if "This snapshot has no dated case review." in task_report:
         review = "This checkpoint predates the detailed overdue-task review."
     else:

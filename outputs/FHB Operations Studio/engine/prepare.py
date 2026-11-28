@@ -111,7 +111,16 @@ def packet(leo,batch,now,source_mode):
         sr=max((FOUNDATION/'evidence/signed-deal-reviews').glob('*.json'),key=lambda p:p.name)
         reviewed=json.loads(sr.read_text());by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
         task_review=reviewed_tasks(FOUNDATION)
-        deals=[dict(row,review=by_id.get(row['id'])) for row in leo['deals']]
+        action_records = {}
+        for file in sorted((FOUNDATION/'evidence/signed-next-actions').glob('*.json')):
+            for item in json.loads(file.read_text())['decisions']:
+                previous = action_records.get(item['lead_id'])
+                if previous is None or previous['reviewed_at'] < item['reviewed_at']:
+                    action_records[item['lead_id']] = item
+        deals = [dict(row, review=by_id.get(row['id']),
+                      actionReview=action_records.get(row['id']),
+                      evidenceCheck=leo.get('deal_evidence', {}).get(row['id']))
+                 for row in leo['deals']]
         by_addr={r['id']:r['address'] for r in deals}
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]
         return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],sourceMode=source_mode,

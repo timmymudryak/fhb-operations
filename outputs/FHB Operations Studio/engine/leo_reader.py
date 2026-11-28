@@ -1,4 +1,4 @@
-"""Two read-only Leo calls through the existing local connector. No model turn or copied credential."""
+"""Read the Leo operating census and source evidence through the authorized connector."""
 import json
 import queue
 import shutil
@@ -8,7 +8,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-def capture():
+def capture(details=None):
+    from deal_evidence import collect_all, READS
     binary = shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
     p = subprocess.Popen([binary, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, text=True, bufsize=1)
@@ -51,12 +52,17 @@ def capture():
         thread = rpc("thread/start", {"ephemeral":True,"cwd":str(Path(__file__).resolve().parents[3]),
                                       "approvalPolicy":"never","sandbox":"read-only"})["thread"]["id"]
         def fetch(name, args):
-            if name not in ("leo_tasks_list","leo_reports_active_deals"):
+            if name not in ({"leo_tasks_list","leo_reports_active_deals"} | READS):
                 raise ValueError("Unexpected Leo read")
-            answer = rpc("mcpServer/tool/call", {"threadId":thread,"server":"leo","tool":name,"arguments":args})
-            if answer.get("isError"):
-                raise RuntimeError(f"Leo could not complete {name}.")
-            return answer.get("structuredContent") or json.loads(answer["content"][0]["text"])
+            for attempt in range(4):
+                answer = rpc("mcpServer/tool/call", {"threadId":thread,"server":"leo","tool":name,"arguments":args})
+                if not answer.get("isError"):
+                    return answer.get("structuredContent") or json.loads(answer["content"][0]["text"])
+                problem = str(answer.get("content", "" )).lower()
+                transient = any(x in problem for x in ("429", "too many", "rate limit", "temporarily", "timed out", "502", "503", "504"))
+                if not transient or attempt == 3:
+                    raise RuntimeError(f"Leo could not complete {name}.")
+                time.sleep((10, 25, 45)[attempt])
         started = datetime.now(timezone.utc).isoformat()
         tasks, seen, cursors, cursor = [], set(), set(), None
         while True:
@@ -80,7 +86,8 @@ def capture():
                               dispo=(row.get("dispo_rep") or {}).get("name"),tc=(row.get("tc") or {}).get("name"),
                               target=row.get("closing_date"),contract_date=row.get("contract_date"),exit=row.get("deal_type")))
         if len(deals)!=len({r["id"] for r in deals}): raise ValueError("Duplicate deal on the desk")
-        return dict(schema=1, source="Leo open tasks and active deals desk", started_at=started,
+        evidence = collect_all(fetch, deals, tasks, details)
+        return dict(schema=1, deal_evidence=evidence, source="Leo open tasks and active deals desk", started_at=started,
                     captured_at=datetime.now(timezone.utc).isoformat(), complete=True,tasks=tasks,deals=deals)
     finally:
         p.terminate()

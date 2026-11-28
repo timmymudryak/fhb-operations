@@ -28,7 +28,8 @@ def workflow(key):
             'sendBody':True,'specifyBody':'json','jsonBody':'={{ $json.request }}','options':{'timeout':120000}})
         code('Check the quoted evidence',(ENGINE/'ai-render.js').read_text())
     else:
-        code('Build the report',(ENGINE/'common.js').read_text()+'\n'+(ENGINE/(key+'.js')).read_text())
+        parts = ['common.js'] + (['deal-actions.js'] if key == 'deals' else []) + [key+'.js']
+        code('Build the report','\n'.join((ENGINE/part).read_text() for part in parts))
     add('Format the Obsidian note','convertToFile',1.1,{'operation':'toText','sourceProperty':'markdown','options':{'fileName':key+'.md'}})
     add('Save the rendered note','readWriteFile',1,{'operation':'write','fileName':str(EXCHANGE/'out'/(key+'.md')),'dataPropertyName':'data','options':{}})
     connections={a['name']:{'main':[[{'node':b['name'],'type':'main','index':0}]]} for a,b in zip(nodes,nodes[1:])}

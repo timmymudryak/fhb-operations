@@ -8,8 +8,11 @@ function taskType(d){const q=current(d);return q.length===0?'No open task':q.eve
 line('**'+active.length+' active transactions · '+parked.length+' parked files · '+data.deals.filter(d=>!ops(d)).length+' missing a dispositions or TC assignment.**');
 line(active.filter(d=>current(d).length>0&&current(d).every(generic)).length+' active deals have only the generic reminder. '+parked.filter(d=>!current(d).length).length+' parked files have no task. A held file can have a valid reason to stay quiet.');
 line('The owner and task columns come from the current capture. Recommendations below come from the separate review dated '+pt(data.reviewAt)+'. Later work can fulfill them.');
-title('Previously flagged for Tim or Cris');
-const cases=data.deals.filter(d=>['Tim','Cris'].includes(d.review?.bucket)).sort((a,b)=>Number(b.review.bucket==='Tim')-Number(a.review.bucket==='Tim'));
+const genericCohort = active.filter(d => current(d).length && current(d).every(generic));
+signedActions(genericCohort);
+const inCohort = new Set(genericCohort.map(d => d.id));
+title('Previously flagged files outside the generic-reminder review');
+const cases=data.deals.filter(d=>!inCohort.has(d.id) && ['Tim','Cris'].includes(d.review?.bucket)).sort((a,b)=>Number(b.review.bucket==='Tim')-Number(a.review.bucket==='Tim'));
 table(['File','Review owner','Closing target in Leo','Last reviewed next step'], cases.map(d=>[leo(d.id,d.address),value(d.review.bucket),value(d.target||'Unspecified'),value(d.review.action)]));
 title('Active deal desk');
 table(['File','Stage','Dispositions / TC','Recorded target','Open task coverage'],[...active].sort((a,b)=>(a.target||'9999').localeCompare(b.target||'9999')).map(d=>[leo(d.id,d.address),value(d.stage),value((d.dispo||'Unassigned')+' / '+(d.tc||'Unassigned')),value(d.target||'Unspecified'),taskType(d)]));

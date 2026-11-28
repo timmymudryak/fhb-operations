@@ -20,6 +20,12 @@ For buyer marketing, omit ARV, repair costs and asking price. Buyers submit best
 
 [Signed-deal review, Nov 27](../../../docs/foundation.md#signed-review) · [[Closing and cash]]
 
+## When Leo has only a generic reminder
+
+Open [[Signed deal handoff report]] after refreshing the operations desk. Review Tim’s decisions, Cris’s interventions and files preparing terms separately from routine coordination. Each action identifies the person accountable, the outside party, the next checkpoint, what would close the task and when to escalate. A current generic reminder alone gives no authority to sign, change terms or contact a person on hold.
+
+The refresh compares the property, assignments, open and completed tasks, notes, calls and transcripts, texts, files, appointments, showings and retrades with the dated review. An incomplete read, a new file or a changed source goes to evidence review. When an outside party supplies a new document or promise, check the original, record a new decision and verify it against the next refresh.
+
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#signed-deal-to-closing) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Signed%20deal%20to%20closing.md)

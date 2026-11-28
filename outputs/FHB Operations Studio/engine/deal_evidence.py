@@ -1,0 +1,86 @@
+"""Read dated evidence for active deals whose only open tasks are generic reminders."""
+import hashlib
+import json
+from datetime import datetime, timezone
+
+# The starting date matches the beginning of the signed-file review. A fixed boundary
+# makes the comparison reproducible when an older item crosses a rolling time window.
+SINCE = "2026-11-27T00:00:00Z"
+FEEDS = {
+    "notes": ("leo_notes_list", {"updated_since": SINCE}, "notes", ("id","body","kind","tag","pinned","createdAt","editedAt")),
+    "texts": ("leo_messages_list", {"since": SINCE, "include_logged":"true"}, "messages", ("id","contactId","direction","body","isOptOut","status","transcript","createdAt")),
+    "calls": ("leo_calls_list", {"since": SINCE,"include":"transcript"}, "calls", ("id","direction","startedAt","durationSec","outcome","note","aiSummary","transcript","contactName")),
+    "files": ("leo_lead_files_list", {}, "files", ("id","name","size_bytes","folder_id","created_at")),
+    "appointments": ("leo_appointments_list", {"from": SINCE}, "appointments", ("id","title","start_at","end_at","scheduled_at","starts_at","ends_at","status","outcome","notes","appointment_at","startAt","endAt","userId","ownerName","kind","location")),
+    "showings": ("leo_lead_showings_list", {}, "showings", ("id","showing_at","platform","status","proposed_by_us","replaces_id","answered_at","note","notes")),
+    "retrades": ("leo_retrades_list", {}, "retrades", ("id","status","outcome","amount","amount_requested","amount_agreed","reason","note","notes","attemptedOn","originalPrice","proposedPrice","acceptedFromPrice","createdAt","updatedAt")),
+    "task_history": ("leo_tasks_list", {"status":"any"}, "tasks", ("id","title","owners","due_at","completed_at","status","description")),
+}
+READS = {spec[0] for spec in FEEDS.values()} | {"leo_lead_get"}
+
+
+def fingerprint(value):
+    canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def generic(deal, tasks):
+    items = [t for t in tasks if t["lead_id"] == deal["id"]]
+    return not deal["parked"] and bool(items) and all(t["title"].strip().casefold() == "follow up with seller/agent" for t in items)
+
+
+def records(fetch, lead_id, spec):
+    name, filters, key, fields = spec
+    single = name in {"leo_lead_files_list","leo_lead_showings_list"}
+    args = {"id":lead_id} if single else {"lead_id":lead_id,"limit":5 if key == "calls" else 20,**filters}
+    result, seen, cursors = [], set(), set()
+    while True:
+        page = fetch(name, args)
+        if key not in page or not isinstance(page[key], list):
+            raise ValueError("Invalid result for " + name)
+        for row in page[key]:
+            if not row.get("id") or row["id"] in seen:
+                raise ValueError("Overlapping or unidentified record in " + name)
+            if (row.get("lead_id") or row.get("leadId") or lead_id) != lead_id:
+                raise ValueError("A record belongs to a different property")
+            seen.add(row["id"])
+            if key == "tasks" and not row.get("completed_at") and row.get("status") not in ("done","completed"):
+                continue  # open tasks are already fingerprinted from the main census
+            result.append({k:row[k] for k in fields if k in row})
+        cursor = page.get("next_cursor")
+        if single or not cursor:
+            if key == "files" and len(result) >= 500:
+                raise ValueError("File listing reached the service limit")
+            return sorted(result, key=lambda item:item["id"])
+        if cursor in cursors:
+            raise ValueError("Repeated paging cursor in " + name)
+        cursors.add(cursor)
+        args = dict(args, cursor=cursor)
+
+
+def collect(fetch, deal, tasks, details=None):
+    wid = deal["id"]
+    lead = fetch("leo_lead_get", {"id":wid})
+    if lead["lead_id"] != wid:
+        raise ValueError("Mismatched Leo file")
+    # Exclude download links, temporary call URLs, transport timestamps and personal identifiers.
+    terms = {k:v for k,v in lead["lead"].items() if any(word in k for word in ("price","emd","closing","contract","escrow","listing","access","photo","payoff","counter","inspection","expiration","signed","inspection","possession")) and not k.endswith(("url","link"))}
+    summary = {"terms":terms, "dispo":deal["dispo"],"tc":deal["tc"],"exit":deal["exit"],"stage":deal["stage"],
+        "target":deal["target"],"contract_date":deal["contract_date"],"address":deal["address"]}
+    data = {"deal":summary, "open_tasks":sorted([t for t in tasks if t["lead_id"]==wid],key=lambda t:t["id"])}
+    data.update({k:records(fetch,wid,spec) for k,spec in FEEDS.items()})
+    if details is not None:
+        details[wid] = data
+    feeds = {k:{"sha256":fingerprint(v),"count":len(v) if isinstance(v,list) else 1} for k,v in data.items()}
+    return {"schema":1,"since":SINCE,"complete":True,"fingerprint":fingerprint(feeds),"feeds":feeds}
+
+
+def collect_all(fetch, deals, tasks, details=None):
+    output = {}
+    for deal in deals:
+        if generic(deal, tasks):
+            try:
+                output[deal["id"]] = collect(fetch,deal,tasks,details)
+            except (KeyError, ValueError, RuntimeError, TimeoutError) as error:
+                output[deal["id"]] = {"schema":1,"complete":False,"reason":str(error)[:180]}
+    return output

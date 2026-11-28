@@ -51,3 +51,18 @@ test('owner order and equivalent offsets preserve a match; old captures work wit
   const p=pack([t],[]);delete p.taskReview;
   assert.match(render('tasks',p),/no dated case review/);
 });
+
+test('signed deal decisions require current matching evidence and generic tasks', () => {
+  const feeds={texts:{sha256:'v1'}};
+  const review={schema:1, fingerprint:'original',feeds,route:'Tim decision',owner:'Tim',waiting_on:'Agent',action:'Review the written JV',checkpoint:'Before signing',proof:'Decision in file',escalation:'Named signer',basis:'An invitation arrived',references:[],reviewed_at:when};
+  const d={id:'a',address:'Practice file',parked:false,tc:'Cris',dispo:'Cris',stage:'In escrow',actionReview:review,evidenceCheck:{schema:1,complete:true,fingerprint:'original',feeds}};
+  const base={batch:'demo',captured:when,reviewAt:when,deals:[d],tasks:[{id:'t',lead_id:'a',title:'Follow up with seller/agent'}]};
+  assert.match(render('deals',base),/1 files · 1 Tim decision/);
+  for(const altered of [{...d,evidenceCheck:null},{...d,evidenceCheck:{...d.evidenceCheck,fingerprint:'later',feeds:{texts:{sha256:'v2'}}}},{...d,actionReview:null}]){
+    const out=render('deals',{...base,deals:[altered]});
+    assert.match(out,/1 needing evidence review/);assert.doesNotMatch(out,/## Tim decision/);
+  }
+  for(const packet of [{...base,deals:[{...d,parked:true}]},{...base,tasks:[]},{...base,tasks:[...base.tasks,{id:'t2',lead_id:'a',title:'Obtain written lender clearance'}]}]){
+    assert.match(render('deals',packet),/Generic-reminder review: 0 files/);
+  }
+});
