@@ -124,7 +124,7 @@ def packet(leo,batch,now,source_mode):
         outside = [with_evidence(row) for row in leo.get('previously_reviewed_outside',[])]
         by_addr={r['id']:r['address'] for r in deals}
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]
-        return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],sourceMode=source_mode,
+        return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],captureStarted=leo.get('started_at'),sourceMode=source_mode,
                     reviewAt=reviewed['rechecked_at'],taskReview=task_review,tasks=tasks,deals=deals,outsideDeals=outside,finance=finance,marketing=marketing,
                     intake=intake_records(v),gaps=rows(db,'select topic,coverage,next_evidence from gaps'),
                     foundation=(FOUNDATION/'Start Here.html').as_uri())

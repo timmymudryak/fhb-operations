@@ -88,6 +88,12 @@ def exercise(system, origin, media_hashes=None):
     check(0 < len(view_docs) < counts["Document"], "Viewer SOP scope mismatch")
     viewer.call("/local/operations", expected=403)
     check("Signed deal" in admin.call("/local/operations")["markdown"], "Missing signed-deal report")
+    if (system/"server/signed-schedule.mjs").is_file():
+        viewer.call("/local/signed-schedule",expected=403)
+        viewer.call("/local/signed-schedule",{},403)
+        check(not admin.call("/local/signed-schedule")["enabled"], "The isolated recovery reached a live Leo runner")
+        admin.call("/local/signed-schedule",{},409)
+        passed.append("Recovered signed-deal desk and isolated live-reader controls")
     if (system/"source-archive/drive-publisher-baseline.json").is_file() and (system/"server/drive-job.mjs").is_file():
         viewer.call("/local/drive-status",expected=403)
         viewer.call("/local/drive-preview",{},403)

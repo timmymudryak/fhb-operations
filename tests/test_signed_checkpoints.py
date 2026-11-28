@@ -7,9 +7,32 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "outputs/FHB Operations Studio/engine"))
 from deal_evidence import changes_since_review,read_decisions,record_index
 from signed_desk import triage
+from signed_desk import timestamp
+from signed_schedule import due_time
 
 
 class SignedCheckpoints(unittest.TestCase):
+    def test_runner_uses_pacific_hours_and_catches_a_missed_slot_once(self):
+        last={"captured_at":"2026-11-28T16:05:00Z"}
+        now=timestamp("2026-11-28T22:06:00Z")
+        self.assertEqual(due_time(now,last,{})[0],timestamp("2026-11-28T22:00:00Z"))
+        last["captured_at"]=now.isoformat()
+        self.assertEqual(due_time(now,last,{})[0],timestamp("2026-11-29T16:00:00Z"))
+        summer=timestamp("2027-07-02T19:00:00Z")
+        self.assertEqual(due_time(summer,{"captured_at":"2027-07-02T15:02:00Z"},{})[0],timestamp("2027-07-02T21:00:00Z"))
+
+    def test_runner_prioritizes_case_deadlines_and_incomplete_reads(self):
+        now=timestamp("2026-11-28T22:10:00Z")
+        last={"captured_at":now.isoformat(),"needs_review":[]}
+        cases={"a":{"review_after":"2026-11-29T00:00:00Z","priority":"immediate"},
+               "b":{"review_after":"2026-11-28T22:11:00Z","monitoring":"released"}}
+        self.assertEqual(due_time(now,last,cases),(timestamp("2026-11-29T00:00:00Z"),"Dated deal checkpoint"))
+        last["needs_review"]=[{"lead_id":"a","source_complete":True}]
+        self.assertEqual(due_time(now,last,cases)[0],timestamp("2026-11-28T22:40:00Z"))
+        last["needs_review"][0]["source_complete"]=False
+        self.assertEqual(due_time(now,last,cases)[0],timestamp("2026-11-28T22:25:00Z"))
+        self.assertEqual(due_time(now,{},cases)[0],now)
+
     def test_sensitive_source_is_excluded_before_drafting(self):
         from case_drafting import make_packet
         facts={"deal":{"address":"Practice"},"texts":[{"id":"one","body":"My date of birth is in the earlier message."},

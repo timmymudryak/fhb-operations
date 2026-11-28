@@ -52,8 +52,13 @@ def serve(system,port,origin):
         node=Path(found)
     env={**os.environ,"FHB_NUCLEUS_SYSTEM":str(system),"FHB_NUCLEUS_PORT":str(port),"FHB_NUCLEUS_ORIGIN":origin}
     state=Path(os.environ.get("FHB_MACHINE_CONFIG",Path.home()/"Library/Application Support/FHB GitHub/machine.json"))
-    if system == DEFAULT.resolve() and state.is_file() and "FHB_NUCLEUS_REPORTS" not in env:
-        env["FHB_NUCLEUS_REPORTS"]=str(Path(json.loads(state.read_text())["vault"])/"FHB Operations/Reports")
+    if system == DEFAULT.resolve() and state.is_file():
+        machine=json.loads(state.read_text())
+        env.setdefault("FHB_NUCLEUS_REPORTS",str(Path(machine["vault"])/"FHB Operations/Reports"))
+        env.setdefault("FHB_NUCLEUS_SIGNED_ENGINE",str(Path(machine["studio"])/"engine"))
+        env.setdefault("FHB_NUCLEUS_SIGNED_HEALTH",str(Path(machine["runtime"])/"operations/signed-desk/schedule-health.json"))
+        for key,name in (("FHB_RUNTIME","runtime"),("FHB_EXCHANGE","exchange"),("FHB_VAULT","vault"),("FHB_FOUNDATION","foundation")):
+            env.setdefault(key,machine[name])
     with (system/"server.log").open("a") as log:
         child=subprocess.Popen([str(node),str(system/"server/main.mjs")],cwd=system,env=env,stdout=log,stderr=log,start_new_session=True)
     for _ in range(50):

@@ -49,7 +49,7 @@ def render_deals(census, mode):
     now = utc()
     batch = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
     source = packet(census, batch, now, mode)
-    data = {k: source[k] for k in ("captured", "reviewAt", "tasks", "deals","outsideDeals")}
+    data = {k: source[k] for k in ("captured", "captureStarted", "reviewAt", "tasks", "deals","outsideDeals")}
     data.update(batch=batch, prepared=now, sourceMode=mode)
     save_json(EXCHANGE / "input/deals.json", data)
     (EXCHANGE / "out").mkdir(parents=True, exist_ok=True)

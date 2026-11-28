@@ -10,6 +10,8 @@ The desktop check **Check signed deals for owner decisions** is scheduled daily 
 
 ## Review a changed file
 
+The independent Nucleus app also checks the desk on the authorized operations computer. It checks for due work every minute, uses 8 a.m. and 2 p.m. Pacific with daylight saving time, and picks up individual case checkpoints between those runs. The first check after the host wakes catches a missed scheduled time. A failed capture retries in five minutes, an incomplete file in fifteen minutes, and an unresolved immediate file in thirty minutes. The signed desk shows its last capture, next scheduled check and reason. An administrator can choose **Check Leo now**. A separate recovery installation can display the last saved report until a Leo reader is connected there.
+
 1. Start with the latest dated statement or document on the same property. Verify who said it, what was agreed, whether there is a signature, and which earlier instruction it changes. Check related records such as an upcoming showing or an unfinished task.
 2. Give one person the immediate action. Name the outside party separately. If Tim and Cris have genuinely independent decisions, record the second decision with its own checkpoint and completion proof. An owner already assigned as transaction coordinator does not automatically make a routine task an owner intervention.
 3. Record the exact source ID and its source timestamp. Use the original case review to trace older evidence. Keep private messages, customer documents and live sign-in links in their source system.

@@ -8,7 +8,7 @@ import { openStore, HttpError } from './data.mjs';
 import { bindRequest, opaque, digest } from './sdk.mjs';
 import { mapName, saveMap } from './geography.mjs';
 import { adsInbox } from './ads.mjs';
-import { readReport } from './reports.mjs';
+import { readReport,allowedReports } from './reports.mjs';
 import { trainingOriginals } from './training-originals.mjs';
 import { procedureSources } from './procedure-sources.mjs';
 import { checkEdit, saveDailyEntry } from './edits.mjs';
@@ -17,6 +17,7 @@ import { googleLogin } from './google.mjs';
 import { driveJob } from './drive-job.mjs';
 import { originalLibrary,preserveOriginalExport } from './source-export.mjs';
 import { importLibrary } from './library-import.mjs';
+import { signedSchedule } from './signed-schedule.mjs';
 
 const system=resolve(process.env.FHB_NUCLEUS_SYSTEM);
 const archive=originalLibrary(system);
@@ -157,6 +158,13 @@ async function serve(req,res){
   if(path.startsWith('/local/')){
     const user=signedIn(req);if(!user)throw new HttpError(401,'Sign in to Nucleus.');
     if(path==='/local/me' && req.method==='GET'){send(res,200,user);return;}
+    if(path==='/local/signed-schedule'&&['GET','POST'].includes(req.method)){
+      if(!allowedReports(user).some(r=>r.code==='signed'))throw new HttpError(403,'An assigned operating role is required.');
+      if(req.method==='POST'&&user.role!=='admin')throw new HttpError(403,'An administrator can start an additional live read.');
+      if(req.method==='POST'&&!signed.state().enabled)throw new HttpError(409,'No authorized Leo runner is connected on this host.');
+      const data=req.method==='POST'?signed.run(true):signed.state();
+      send(res,req.method==='POST'?202:200,{...data,canRefresh:user.role==='admin'});return;
+    }
     if(path==='/local/drive-status'&&req.method==='GET'){
       if(user.role!=='admin')throw new HttpError(403,'Administrator required.');
       send(res,200,drive.state());return;
@@ -233,6 +241,7 @@ async function serve(req,res){
 const server=http.createServer((req,res)=>serve(req,res).catch(e=>{if(res.headersSent){res.destroy();return;}send(res,e.status||500,{error:e.status?e.message:'Operation failed. Check the installation log.'});if(!e.status)console.error('Nucleus operation failed:',e.name);}));
 const inbox=adsInbox(store,tx,payload=>original('ingestAdsReport',payload,{id:'ads-source',role:'admin'}));
 const google=googleLogin(store,origin);
+const signed=signedSchedule();
 const drive=driveJob(system,store,tx,()=>tx(async()=>({
   data:await original('buildExport',{},{id:'procedure-export',role:'admin'}),
   revision:store.db.prepare("SELECT coalesce(max(sequence),0) AS n FROM changes WHERE entity IN ('Document','Snippet','ScriptSection')").get().n

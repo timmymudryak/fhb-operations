@@ -26,6 +26,8 @@ The renewed work block began at 11:30 a.m. Pacific. Times below identify complet
 | 1:47 p.m. | Compared the current independent app with 91 retained Drive files and the full export. Restoring the original order of tied sections eliminated two false changes. All 92 items reconciled. Verified all 150 original script sections in order through the operator interface. |
 | 2:00 p.m. | The scheduled Leo check found a new contact attempt on the safety hold and acknowledged receipt of an agent's email on another property. Reviewed both against the correct contacts and refreshed all 15 decisions. |
 | 2:05 p.m. | A disposable operator drill exercised the expanded library, training, call and marketing handlers. Verified the original full library could be re-imported without changing any document or child identity. The complete register names all 37 original functions and five workflows. |
+| 2:08 p.m. | Independent Nucleus check read 15 signed cases. A new text exchange returned one file to review. The remote operator and recording restore also passed. [Hosted recovery](https://github.com/timmymudryak/fhb-operations/actions/runs/46195078141) |
+| 2:18 p.m. | Verified two different contracts and the agent’s messages on the changed file. Recorded the missing signature, cleanout decision, safety hold and proposed title transfer in the private owner handoff. All 15 files had current reviewed decisions. |
 
 ## Where Tim and Cris can work
 
