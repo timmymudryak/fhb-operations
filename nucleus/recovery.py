@@ -45,7 +45,7 @@ def files(folder):
     return sorted(f for f in folder.rglob("*") if f.is_file())
 
 
-def stage_system(system, staged, reports):
+def stage_system(system, staged, reports, library=None):
     source = system / "nucleus.sqlite"
     with sqlite3.connect(source.as_uri() + "?mode=ro", uri=True) as live, sqlite3.connect(staged / "nucleus.sqlite") as copy:
         live.backup(copy)
@@ -70,6 +70,10 @@ def stage_system(system, staged, reports):
     if reports:
         for item in reports.glob("*.md"):
             private_copy(item, staged / "reports" / item.name)
+    if library:
+        for item in files(library):
+            if item.suffix == ".md" or item.name == ".nucleus-sync.json":
+                private_copy(item, staged / "library" / item.relative_to(library))
     return {"entities": summary, "functions": len(list((staged / "handlers").glob("*.mjs")))}
 
 
@@ -93,7 +97,7 @@ def stage_media(system, staged):
     return {"recordings": len(expected), "files": len(index)}
 
 
-def pack(system, kind, output, recipient, reports):
+def pack(system, kind, output, recipient, reports, library=None):
     if output.exists():
         raise ValueError("Choose a new package name")
     output.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -101,7 +105,7 @@ def pack(system, kind, output, recipient, reports):
         temp = Path(tmp)
         staged = temp / "contents"
         staged.mkdir()
-        summary = stage_system(system, staged, reports) if kind == "system" else stage_media(system, staged)
+        summary = stage_system(system, staged, reports, library) if kind == "system" else stage_media(system, staged)
         manifest = {"schema": 1, "kind": kind, "created": datetime.now(timezone.utc).isoformat(),
                     "summary": summary, "files": {str(f.relative_to(staged)): sha(f) for f in files(staged)}}
         (staged / "recovery-manifest.json").write_text(json.dumps(manifest, sort_keys=True))
@@ -205,6 +209,7 @@ if __name__ == "__main__":
     for key in ("system", "output", "recipient"):
         p.add_argument(key, type=Path)
     p.add_argument("--reports", type=Path)
+    p.add_argument("--library", type=Path)
     p = modes.add_parser("restore")
     for key in ("package", "identity", "destination"):
         p.add_argument(key, type=Path)
@@ -213,7 +218,7 @@ if __name__ == "__main__":
     p.add_argument("source", type=Path)
     args = parser.parse_args()
     if args.action == "pack":
-        result = pack(args.system.resolve(), args.kind, args.output.resolve(), args.recipient.read_text().strip(), args.reports)
+        result = pack(args.system.resolve(), args.kind, args.output.resolve(), args.recipient.read_text().strip(), args.reports, args.library)
     elif args.action == "restore":
         result = restore(args.package, args.identity, args.destination)
     else:

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
+import {currentGuidance} from './current_guidance.mjs';
 
 const home=resolve(process.argv[2]);
 const base=dirname(fileURLToPath(import.meta.url)),original=join(home,'source'), app=join(home,'build-source');
@@ -51,6 +52,8 @@ export default function ChannelPerformance(){
 const ads=join(app,'src/components/geo/AdsWebhookSection.jsx');
 writeFileSync(ads,readFileSync(ads,'utf8').replace('"https://fhb-knowledge-core.base44.app/functions/ingestAdsReport"','window.location.origin+"/local/ads-ingest"'));
 writeFileSync(join(app,'vite.config.js'),"import {defineConfig} from 'vite';import react from '@vitejs/plugin-react';import {fileURLToPath} from 'node:url';export default defineConfig({plugins:[react()],resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}});");
+mkdirSync(join(home,'server'),{recursive:true});
+currentGuidance(base,app,home);
 const tmp=join(home,'dist-next');mkdirSync(tmp,{recursive:true});
 const proc=spawnSync(process.execPath,[join(modules,'vite/bin/vite.js'),'build','--outDir',tmp,'--emptyOutDir'],{cwd:app,stdio:'inherit'});
 if(proc.status!==0)throw Error('The UI build failed.');

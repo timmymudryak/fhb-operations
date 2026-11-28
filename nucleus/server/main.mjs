@@ -21,6 +21,8 @@ const media=join(system,'media');
 mkdirSync(media,{mode:0o700,recursive:true});
 const clock=()=>Math.floor(Date.now()/1000);
 const handlers=new Map();
+const guidanceFile=join(system,'server/current-guidance.json');
+const documentGuidance=existsSync(guidanceFile)?JSON.parse(readFileSync(guidanceFile,'utf8')):{};
 const mediaGrants=new Map();
 const administrative=new Set(['buildExport','deleteDocument','ensureUserDepartments','importAcquisitionsCurriculum','importLibrary','rotateAdsSecret','syncManagerFlag','updateUserDepartments','upsertSopShells','vendorCities','vendorTopology','vendorCountiesHR','geocodeCities','syncToDrive','postKpiToSlack','slackSearch','ingestAdsReport']);
 administrative.delete('postKpiToSlack');
@@ -127,6 +129,10 @@ async function serve(req,res){
   if(path.startsWith('/local/')){
     const user=signedIn(req);if(!user)throw new HttpError(401,'Sign in to Nucleus.');
     if(path==='/local/me' && req.method==='GET'){send(res,200,user);return;}
+    if(path==='/local/document-guidance' && req.method==='GET'){
+      const id=url.searchParams.get('id');store.entity('Document',user).get(id);
+      send(res,200,documentGuidance[id]||[]);return;
+    }
     if(path==='/local/operations' && req.method==='GET'){
       send(res,200,readReport(process.env.FHB_NUCLEUS_REPORTS || join(system,'reports'),user,url.searchParams.get('desk')||'signed'));return;
     }

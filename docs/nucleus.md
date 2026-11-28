@@ -29,6 +29,8 @@ python3 nucleus/manage.py open --system "$HOME/FHB-restored/Nucleus"
 
 With an existing authorized age identity, add `--identity-file "$FHB_RECOVERY_IDENTITY_FILE"` to the first command to download and verify the sealed releases directly. Node 24 runs the restored application. The helper installs the pinned age tools when needed.
 
+On November 28 the owner recovery path delivered a separate copy encrypted to a new computer key. The restored application attached all 32 audio references. [Private recovery test](https://github.com/timmymudryak/fhb-operations/actions/runs/46187274355)
+
 ### Manual recovery
 
 1. On the destination use Node 24, Python 3 and age. Clone the private repository. Download the system asset and receipt from the selected Nucleus release. The receipt identifies the release containing its matching recording asset.
@@ -44,11 +46,21 @@ python3 nucleus/manage.py open --system "$HOME/FHB-restored/Nucleus"
 3. Open the signed-deal report, a known procedure and a recording. The included report is a saved snapshot. Restore the [operations studio](recovery.md) and its authorized Leo connection to run a new check.
 4. To rebuild the owner’s Obsidian library, run `python3 nucleus/knowledge.py "$HOME/FHB-restored/Nucleus" "$FHB_VAULT/Nucleus library"` from the checkout. Local edits produce a separate source version for review.
 
-## Production handoff
-
-### Training handoffs
+## Training handoffs
 
 Run **Refresh training.command** in Operations Studio. The Training handoffs report in Obsidian and the administrator’s Nucleus operations desk reads each joined rep’s current assignments, recorded submissions, passing knowledge checks and approved script selection. Links open the assignment in the training workspace. The assignment’s recorded status, program version and required earlier stages determine who acts next. Older program assignments remain visible for reconciliation. The report includes the original import time and the time of any later independent training edit.
+
+## Procedure changes and recovery checks
+
+On the operations Mac, **Save changes to GitHub** also checks Nucleus. New procedure, section, snippet and source-history edits refresh the owner’s Obsidian library. A competing edit in Obsidian gets a separate source copy to review. A change to rep assignments, approvals, quizzes or the program refreshes the n8n Training handoffs report.
+
+Where source passages reference the retired tools or earlier buyer-marketing terms, the procedure displays its reviewed current instructions and links to the original passage. The full-document copy includes this context. Rep setup, access tests and the contract self-review point to Leo.
+
+The first available check after 2 a.m. Eastern seals a daily system checkpoint. Material system changes also trigger a checkpoint. The system package includes the private Obsidian SOP mirror and any preserved edits. The recording library gets a fresh encrypted copy when its contents or record mappings change. Other releases point to the already verified audio package. A checkpoint becomes the verified recovery point after GitHub has restored it and streamed its recordings.
+
+Each installation opts in by setting its local machine configuration’s `nucleus` path to the independent system folder. The first save on a new installation checks all files. Fresh source checks and vault updates run while the operations Mac is available. GitHub’s scheduled restoration independently checks the saved release.
+
+## Production handoff
 
 The current custom domain still serves the Base44 production app. The independent system listens on the operations Mac. Shared team access requires a continuously running HTTPS host and approved sign-in configuration. Pending invitations need their own enrollment decisions. Slack delivery and search, Google Drive publication and the Google Ads sender each need their production connection rebound and tested before the original can be retired.
 

@@ -46,7 +46,12 @@ def main():
         errors=[]
         try:subprocess.run([sys.executable,"-B",str(ROOT/"scripts/capture.py")],cwd=ROOT,check=True)
         except (OSError,ValueError,subprocess.SubprocessError) as e:errors.append(str(e))
-        try:checkpoint(load_config())
+        cfg=load_config()
+        if "nucleus" in cfg:
+            try:
+                subprocess.run([sys.executable,"-B",str(ROOT/"nucleus/maintenance.py"),"--system",str(cfg["nucleus"])],cwd=ROOT,check=True)
+            except (OSError,ValueError,subprocess.SubprocessError) as e:errors.append(str(e))
+        try:checkpoint(cfg)
         except (OSError,ValueError,subprocess.SubprocessError) as e:errors.append(str(e))
         now=datetime.datetime.now().astimezone().isoformat(timespec="seconds")
         write(STATE/"last-check.json",json.dumps({"checked":now,"status":"attention" if errors else "ok","errors":errors},indent=2))
