@@ -2,6 +2,8 @@
 
 Use this page from any device signed into the private repository. The links open the policy, its working implementation, and the sources used to verify it.
 
+For the latest saved numbers, open the most recent successful recovery check and read its Summary. It shows overdue tasks, files routed to Tim or Cris, signed-deal assignments, generic reminders and the underlying Leo capture time. Individual case details are in the encrypted recovery copy and the Obsidian reports. [Open the hosted operations checks](https://github.com/timmymudryak/fhb-operations/actions/workflows/recovery.yml)
+
 | Business question | Procedure | Workflow |
 | --- | --- | --- |
 | What needs an owner or a deadline? | [Tasks and handoffs](../vault/FHB%20Operations/Playbooks/Tasks%20and%20handoffs.md) | [Task ownership and deadlines](../n8n/tasks.json) |

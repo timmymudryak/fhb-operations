@@ -6,7 +6,7 @@ Each entry identifies the source families used for its current operating rule. A
 
 Capture the source, property and seller’s objective. Cris handles underwriting. Cash, Concierge and denial are distinct routes. Check the actual call and property before applying a grade.
 
-[Open playbook](../vault/FHB%20Operations/Playbooks/Intake%20and%20underwriting.md) · [n8n definition](../n8n/acquisition.json)
+[Open playbook](../vault/FHB%20Operations/Playbooks/Intake%20and%20underwriting.md) · [Internal handoff workflow](../n8n/handoffs.json)
 
 Nucleus · [Acquisitions Call Script](nucleus/6a8343f15a3071a02b87bc1a.md), [Contract Fill-Out Reference](nucleus/6a7fafb17d707e2ef2d161cd.md), [Setting Expectations for Acquisitions](nucleus/6a7fafb22c464268c6fb0ab0.md)
 

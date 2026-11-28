@@ -17,4 +17,4 @@ outcome: "Traceable offer, follow-up or pass"
 
 ## Sources and change history
 
-[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#intake-and-underwriting) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/acquisition.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Intake%20and%20underwriting.md)
+[Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#intake-and-underwriting) · [Internal handoff workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/handoffs.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Intake%20and%20underwriting.md)

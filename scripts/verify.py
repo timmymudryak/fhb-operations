@@ -50,5 +50,7 @@ def main():
                 if w.get(key) and not (ROOT/w[key]).is_file():raise ValueError("Definition missing from deployment register")
     if not set(IDS)<=seen:raise ValueError("A baseline workflow is missing; review a retirement explicitly")
     print("Validated "+str(len(seen))+" workflow graphs and repository files.")
+    from verify_links import verify_links
+    verify_links()
 
 if __name__=="__main__":main()

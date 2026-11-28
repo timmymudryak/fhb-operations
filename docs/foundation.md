@@ -20,7 +20,7 @@ The task report distinguishes overdue, ownerless, undated and generic reminders.
 
 ## Overdue review
 
-The November 27 review recorded 16 case entries. For a current intervention, check the underlying file for later fulfillment and contact restrictions. [Dated verification](../sources/operating-evidence.md)
+The task report matches each overdue task to its reviewed file, task ID, wording, assigned people and due time. A new or changed task returns to case review. Each decision includes the date it was checked. The November 28 capture matched all 33 overdue tasks. Check later events and contact restrictions before acting. [Dated verification](../sources/operating-evidence.md)
 
 ## Signed review
 

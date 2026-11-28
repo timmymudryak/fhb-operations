@@ -1,23 +1,58 @@
-"""Rebuild the report inputs from recovered evidence and exercise six renderers without emitting business records."""
+"""Rebuild six reports against a verified private checkpoint and publish only approved counts."""
+import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
-root=Path(__file__).resolve().parents[1]
-snap=Path(sys.argv[1]).resolve()
-os.environ["FHB_FOUNDATION"]=str(snap/"foundation")
-os.environ["FHB_VAULT"]=str(snap/"vault")
-sys.path.insert(0,str(root/"outputs/FHB Operations Studio/engine"))
-from prepare import packet
-from flows import FLOWS
-leo=json.loads((snap/"runtime/sources/leo.json").read_text())
-data=packet(leo,"recovery","2026-11-27T12:00:00Z","Recovered saved capture")
-for key,(_,wid,title,_) in FLOWS.items():
-    if key=="ai":continue
-    wf=json.loads((root/"n8n"/(key+".json")).read_text())
-    node=next(n for n in wf["nodes"] if n["type"].endswith(".code"))
-    code="const fs=require('fs');const data=JSON.parse(fs.readFileSync(0,'utf8'));const fn=new Function('$input',data.code);const r=fn({first:()=>({json:{packet:data.packet}})});if(!r[0].json.markdown.startsWith('<!-- fhb-generated recovery -->')||!r[0].json.markdown.includes('# '+data.title))process.exit(1);"
-    subprocess.run(["node","-e",code],input=json.dumps({"code":node["parameters"]["jsCode"],"packet":data,"title":title}),text=True,check=True,capture_output=True)
-print("Recovered inputs rebuilt six reports and passed the original finance reconciliation checks.")
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "outputs/FHB Operations Studio/engine"))
+
+RENDER = """
+const fs = require('fs');
+const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+const run = new Function('$input', input.code);
+const result = run({first: () => ({json: {packet: input.packet}})});
+process.stdout.write(result[0].json.markdown);
+"""
+
+
+def check(snapshot, summary=None):
+    os.environ["FHB_FOUNDATION"] = str(snapshot / "foundation")
+    os.environ["FHB_VAULT"] = str(snapshot / "vault")
+    from prepare import packet
+    from flows import FLOWS
+    from checkpoint_summary import render
+
+    leo = json.loads((snapshot / "runtime/sources/leo.json").read_text())
+    checked = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    data = packet(leo, "recovery", checked, "Recovered saved capture")
+    reports = {}
+    for key, (_, _, title, _) in FLOWS.items():
+        if key == "ai":
+            continue
+        workflow = json.loads((ROOT / "n8n" / (key + ".json")).read_text())
+        node = next(n for n in workflow["nodes"] if n["type"].endswith(".code"))
+        result = subprocess.run(["node", "-e", RENDER], text=True, capture_output=True, check=True,
+                                input=json.dumps({"code": node["parameters"]["jsCode"], "packet": data}))
+        if not result.stdout.startswith("<!-- fhb-generated recovery -->\n# " + title + "\n"):
+            raise ValueError("Recovered report has an unexpected heading: " + key)
+        reports[key] = result.stdout
+    if set(reports) != {"tasks", "deals", "finance", "marketing", "handoffs", "health"}:
+        raise ValueError("Expected all six operations reports.")
+    counts = render(reports["tasks"], reports["deals"])
+    if summary:
+        with summary.open("a") as output:
+            output.write(counts + "\n")
+    print("Recovered inputs rebuilt six reports and passed the original finance reconciliation checks.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("snapshot", type=Path)
+    parser.add_argument("--summary", type=Path)
+    args = parser.parse_args()
+    check(args.snapshot.resolve(), args.summary)

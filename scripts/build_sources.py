@@ -98,7 +98,7 @@ def main():
     chatby={r["title"]:r for r in chats}
     cross=["# Playbook evidence","","Each entry identifies the source families used for its current operating rule. A draft or archived SOP supplies historical context. Tim’s later confirmed instruction governs the present process.",""]
     for name,flow,st,sections,ct,rule in rules:
-        row=["## "+name,"",rule,"",linked("Open playbook","../vault/FHB Operations/Playbooks/"+name+".md")+" · "+linked("n8n definition","../n8n/"+flow+".json"),"",
+        row=["## "+name,"",rule,"",linked("Open playbook","../vault/FHB Operations/Playbooks/"+name+".md")+" · "+linked("Internal handoff workflow" if name == "Intake and underwriting" else "n8n definition","../n8n/"+flow+".json"),"",
              "Nucleus · "+", ".join(linked(t,sop_path(title_to[t])) for t in st.split("|")),"",
              "Transfer · "+linked("Sections "+sections,"knowledge-base.md"),""]
         references=[]

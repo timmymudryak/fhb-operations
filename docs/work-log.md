@@ -1,24 +1,29 @@
-# FHB system build and verification log
+# FHB operations build and verification log
 
-Tim requested a ten-hour work block. The window starts November 27, 2026 at 11:43 p.m. Pacific and ends November 28 at 9:43 a.m. Pacific. Git timestamps use the time a change reached the repository. The entries below record observed results.
+## Where Tim and Cris can work
 
-| Work | Evidence or acceptance condition | Status at the start of the block |
-| --- | --- | --- |
-| Source reconciliation | Compare each Nucleus record by ID and field, check the original transfer, inventory Leo chats, and record specific policy conflicts. | 91 documents, 150 sections and 130 snippets matched. The live pricing script conflict is documented. |
-| Off-device recovery | Restore from GitHub with a fresh recipient key, freshly imported workflow database and six reconstructed reports. | GitHub verified the encrypted checkpoint and six reports. Full new-machine handoff queued for a clean clone. |
-| Change tracking | Save a playbook change and a workflow change in the working apps; see each in Git history. Verify no-op, offline, and conflicting changes. | Live definitions captured. Ongoing tracking and conflict fixtures are being completed. |
-| Data integrity | Check source dates and stages, hold handling, owner routing, finance reconciliations and dated marketing windows. | Existing cloud import and two native workflow tests passed. Expanded scenario validation is pending. |
-| Sustained reliability | Observe actual scheduled captures through the work window. Record failures and distinguish missed checks from successful runs. | In progress. |
-| Operator handoff | Test restoration instructions, links, source register, and rollback without the original checkout. | In progress. |
+Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.
 
-## Evidence already on GitHub
+| What was checked | Observed result |
+| --- | --- |
+| Source coverage | Compared 91 documents, 150 sections and 130 snippets by record ID and field against the earlier Base44 export. Matched 91 Google Doc IDs and titles. Indexed 14 knowledge-base sections, 9 Leo project chats and 24 other histories in its working folder. The [evidence map](../sources/playbook-evidence.md) links the 15 playbooks to their sources. |
+| Conflicting guidance | Reviewed 24 passages across 18 source procedures, including buyer-facing pricing and earlier tool instructions. Thirty-five snippets reference missing parent records. The original publication status and current rule are visible in the [passage review](../sources/sop-passage-review.md) and [conflict register](../sources/conflicts.md). |
+| Save from the working apps | A saved native n8n edit and its Obsidian workshop change reached GitHub in [one revision](https://github.com/timmymudryak/fhb-operations/commit/ffef123). All eight saved definitions and all 15 playbooks were present. |
+| Edit a playbook from GitHub | The remote [owner-decisions edit](https://github.com/timmymudryak/fhb-operations/commit/396db249f9f2b17cf5759eb382980c631da3c48c) appeared in the live Obsidian note on capture. The Mac and GitHub reached the same revision. A repeated capture produced zero additional changes. Regression tests cover independent edits to one note, renames, interrupted sync and a remote program change. |
+| New computer | A separate checkout recovered the encrypted input package with a fresh recipient, imported eight native n8n workflows and executed six operations reports against the saved data. [First clean recovery](https://github.com/timmymudryak/fhb-operations/actions/runs/46122702754) · [Native workflow checks](https://github.com/timmymudryak/fhb-operations/actions/runs/46180732223) |
+| Latest private checkpoint | The November 28 11:14 a.m. Pacific Leo capture had 65 open tasks, 33 overdue, and 33 matches to dated task decisions. Four distinct overdue files routed to Cris and zero directly to Tim. The transaction census had 20 active deals, 15 with only a generic reminder, and 26 parked files. GitHub verified the 24 saved files and rebuilt the six reports. [Encrypted checkpoint](https://github.com/timmymudryak/fhb-operations/releases/tag/checkpoint-20261128T192130Z) · [Verification run](https://github.com/timmymudryak/fhb-operations/actions/runs/46180754053) |
+| Revision history | Current playbooks and reports distinguish a recorded decision from later changes. The saved report inputs are encrypted. An earlier private repository revision includes historical deal figures quoted from the September knowledge base. |
 
-- [First clean import and execution](https://github.com/timmymudryak/fhb-operations/actions/runs/46121608439)
-- [Encrypted checkpoint verification and report reconstruction](https://github.com/timmymudryak/fhb-operations/actions/runs/46121786024)
-- [Baseline encrypted checkpoint](https://github.com/timmymudryak/fhb-operations/releases/tag/checkpoint-20261128T073349Z)
+## Overnight observation
 
-## 11:48 p.m. Pacific · recovery and tracking
+Tim requested a ten-hour block from Friday November 27 at 11:43 p.m. to Saturday November 28 at 9:43 a.m. Pacific. The local observer recorded four checks inside that window and one after it. Each observed check found eight workflows, 15 playbooks and matching GitHub and local revisions.
 
-A separate checkout downloaded the private release, requested a new-recipient copy from GitHub, decrypted and verified all 22 files, and imported all eight n8n definitions into a fresh database. [GitHub recovery run](https://github.com/timmymudryak/fhb-operations/actions/runs/46122702754)
+| Pacific time | Time since prior observation |
+| --- | --- |
+| Fri 11:50:23 p.m. | First recorded check |
+| Sat 12:42:56 a.m. | 52 min 33 sec |
+| Sat 12:59:47 a.m. | 16 min 51 sec |
+| Sat 6:21:34 a.m. | 5 hr 21 min 48 sec |
+| Sat 10:51:50 a.m. | 4 hr 30 min 15 sec |
 
-A standalone macOS background job could not read Documents. It was disabled. The desktop project now owns the hourly **Save FHB system changes to GitHub** automation, with a manual save on the operations desk.
+The desktop missed intervals, including the end of the requested window. These observations cannot establish ten hours of uninterrupted work or continuous backup. The hourly desktop save needs the Mac and its project available. A standalone macOS job was disabled after it could not read Documents. GitHub now schedules independent verification of the newest encrypted checkpoint at 02:17 and 14:17 UTC. A manual run exercised the same latest-checkpoint selection successfully. Fresh Leo data still comes from an authorized capture. [Latest-checkpoint test](https://github.com/timmymudryak/fhb-operations/actions/runs/46179924521)
