@@ -16,3 +16,9 @@ Tim requested a ten-hour work block. The window starts November 27, 2026 at 11:4
 - [First clean import and execution](https://github.com/timmymudryak/fhb-operations/actions/runs/46121608439)
 - [Encrypted checkpoint verification and report reconstruction](https://github.com/timmymudryak/fhb-operations/actions/runs/46121786024)
 - [Baseline encrypted checkpoint](https://github.com/timmymudryak/fhb-operations/releases/tag/checkpoint-20261128T073349Z)
+
+## 11:48 p.m. Pacific · recovery and tracking
+
+A separate checkout downloaded the private release, requested a new-recipient copy from GitHub, decrypted and verified all 22 files, and imported all eight n8n definitions into a fresh database. [GitHub recovery run](https://github.com/timmymudryak/fhb-operations/actions/runs/46122702754)
+
+A standalone macOS background job could not read Documents. It was disabled. The desktop project now owns the hourly **Save FHB system changes to GitHub** automation, with a manual save on the operations desk.
