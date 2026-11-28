@@ -16,4 +16,4 @@ outcome: "Original evidence and date located"
 
 Tim confirmed on Nov 27, 2026 that Leo handles current tasks, calls, texts, documents and signatures. Monday, Quo and PandaDoc can supply historical evidence. The exact cutover date can differ by record. Fast Home Buyer and Verified Home Buyer are FHB brands. Preserve which brand and source brought in an inquiry.
 
-[Leo](https://leo.sm3marketing.com) · [Foundation sources](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html#p=sources) · [Historical Leo handoff](../../../private/historical-leo/START-HERE.md)
+[Leo](https://leo.sm3marketing.com) · [Foundation sources](../../../docs/foundation.md#sources) · [Historical Leo handoff](../../../sources/leo-handoff.md)

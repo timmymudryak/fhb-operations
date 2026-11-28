@@ -13,7 +13,7 @@ outcome: "Traceable offer, follow-up or pass"
 4. Record what was actually offered, by whom, and when. If documents go out, check the envelope when signatures return. For a follow-up, give the next person an action they can finish.
 5. When the seller package is complete, use [[Signed deal to closing]]. For work that is waiting on someone, use [[Tasks and handoffs]].
 
-[Leo records](https://leo.sm3marketing.com) · [Foundation business map](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html#p=map)
+[Leo records](https://leo.sm3marketing.com) · [Foundation business map](../../../docs/foundation.md#business-map)
 
 ## Sources and change history
 

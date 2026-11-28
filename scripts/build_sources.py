@@ -77,7 +77,7 @@ def main():
     kb_lines.extend(["","Both source copies matched SHA-256 `"+sha(args.kb.read_bytes())+"`.","",
         "## Operating excerpts","",
         "Selected business sections below preserve the original wording and dates. Earlier tool assignments are historical. Current private deal histories and personal information stay in the original transfer.",""])
-    for start,end in [(24,28),(42,70),(316,328),(331,341),(342,358)]:
+    for start,end in [(24,25),(42,70),(316,324),(331,338),(342,345)]:
         kb_lines.extend([f"### Lines {start}–{end}","",*lines[start-1:end],""])
     put(out/"knowledge-base.md","\n".join(kb_lines))
     chats=json.loads(args.chats.read_text())

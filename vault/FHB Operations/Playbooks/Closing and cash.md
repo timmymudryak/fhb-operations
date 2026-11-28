@@ -17,7 +17,7 @@ outcome: "Settlement and cash matched to the correct deal"
 
 Match the property, deal leg, amount, payee and date. In a double close, track each leg. If a statement nets a fee or reimbursement, follow the saved ledger treatment before adding an expense. For a refund, trace the outgoing payment and the return separately.
 
-Owner distributions appear below profit, split by actual recipient. Use the source and cutoff on the [foundation overview](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html) before quoting a company total.
+Owner distributions appear below profit, split by actual recipient. Use the source and cutoff on the [foundation overview](../../../docs/foundation.md) before quoting a company total.
 
 [[FHB data dictionary]] · [[Where to find the original]]
 

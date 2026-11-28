@@ -10,3 +10,5 @@
 | Geographic exclusions | A PPC exclusion can appear to apply across all acquisition channels. | Apply the confirmed exclusions to PPC. Preserve VHB/SEO as a distinct source. [Marketing geography](../vault/FHB%20Operations/Decisions/Marketing%20geography.md) |
 | Script status | 35 legacy fragments reference absent parents. Twenty-nine source documents are archived and twelve are drafts. | Retain the content and status for history. A recovered fragment alone cannot establish a current policy. [Source receipt](nucleus-verification.json) |
 | Filing and signature status | A workflow stage or prepared document can look like a completed legal step. | Use the executed document or recorder acceptance and timestamp to establish completion. [Title conditions](playbook-evidence.md#title-conditions-and-signature-checks) |
+
+[Document-by-document review of earlier tools and pricing passages](sop-passage-review.md)

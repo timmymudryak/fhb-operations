@@ -17,6 +17,6 @@ The Leo reader uses the existing Leo connector registered on this Mac. It does n
 
 When the live read is unavailable, the capture time stays visible. If the finance totals do not reconcile, or a new workflow run fails, the reports from that batch are held back. The command window identifies the affected step.
 
-Use separate notes for your annotations. If a generated report has been edited, the next refresh saves a copy of the previous text under [recovered report edits](../../../private/runtime/recovered-report-edits) before publishing.
+Use separate notes for your annotations. If a generated report has been edited, the next refresh saves a copy of the previous text under [recovered report edits](../../../docs/foundation.md#recovered-report-edits) before publishing.
 
-[Workflow exports](../../../n8n) · [Run receipts](../../../private/runtime/receipts) · [[Operations desk]]
+[Workflow exports](../../../n8n) · [Run receipts](../../../docs/foundation.md#run-receipts) · [[Operations desk]]

@@ -1,0 +1,335 @@
+[
+  {
+    "id": "6a7fcb4da77505be833b0048",
+    "title": "Buyer Negotiation Script",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Buyer-facing conflict",
+    "handling": "The passage describes prices displayed on the deal site. Tim’s current instruction omits the asking price from buyer marketing.",
+    "lines": [
+      43,
+      47,
+      57
+    ],
+    "excerpt": "So is {{price}} your best and final, or do you want to secure it at the buy now price and lock it in right now?"
+  },
+  {
+    "id": "6a7fcb4cdfccf91040c9b1e8",
+    "title": "Buyer Qualification Script",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Buyer-facing conflict",
+    "handling": "The buyer qualification script describes asking and buy-now terms. Use Tim’s current blind-offer rule for marketing.",
+    "lines": [
+      105
+    ],
+    "excerpt": "We encourage all offers. Some deals sell at asking, some get bid up, some go below. If you hit our Buy Now price and wire deposit, it's locked in. Otherwise, we just take the strongest offer."
+  },
+  {
+    "id": "6a7fbaa4fca73282000c969c",
+    "title": "Dispo Buyer Outreach — Cold",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Buyer-facing conflict",
+    "handling": "Cold outreach describing a buy-now threshold conflicts with the current blind-offer marketing instruction.",
+    "lines": [
+      91
+    ],
+    "excerpt": "We encourage all offers. Some deals sell at asking, some get bid up, some go below. If you hit our Buy Now price and wire deposit, it’s locked in. Otherwise, we just take the strongest offer."
+  },
+  {
+    "id": "6a8343f15a3071a02b87bc1a",
+    "title": "Acquisitions Call Script",
+    "status": "Live",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      461,
+      473,
+      513,
+      515,
+      567,
+      569
+    ],
+    "excerpt": "The next step is the underwriters will prepare an agreement and send it via PandaDoc. It's very simple to understand. It outlines the steps to close on time for the full price we discussed."
+  },
+  {
+    "id": "6a7fcb4da77505be833b0048",
+    "title": "Buyer Negotiation Script",
+    "status": "Live",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      53
+    ],
+    "excerpt": "Perfect, you're taking it at {{buy_now_price}}. I'll send the assignment contract via SignNow. It's a simple two-pager with the underlying contract attached. Once signed, I'll loop you in with title."
+  },
+  {
+    "id": "6a7fbac062cd205f4529db47",
+    "title": "Client Care Intro Call",
+    "status": "Live",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      25,
+      49,
+      85,
+      109
+    ],
+    "excerpt": "“I just sent you a quick SignNow document to your email from {{your_email}}. It’s called the Seller Intake Form, and the title company requires it so they can pay off your mortgage, taxes, insurance, and make sure you get your full proceeds at closing."
+  },
+  {
+    "id": "6a7fcb497341217074c9c566",
+    "title": "Dispositions Process Overview",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      15,
+      19,
+      21,
+      23
+    ],
+    "excerpt": "How a deal is routed on the Monday board, the weekly seller contact cadence & the steps for every deal"
+  },
+  {
+    "id": "6ac427a1e21111fccad6866e",
+    "title": "End of Week 1 / Week 2 Self-Review",
+    "status": "Draft",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      61
+    ],
+    "excerpt": "How comfortable are you with the PandaDoc contract process?"
+  },
+  {
+    "id": "6a7fbac26051ed77c7d18f09",
+    "title": "Follow-Up Cadence — Novation",
+    "status": "Live",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      79,
+      237,
+      257,
+      259
+    ],
+    "excerpt": "prep disclosures in SignNow for seller; track return."
+  },
+  {
+    "id": "6abc295b58f95190cb417685",
+    "title": "Monday.com: Transaction Management",
+    "status": "Draft",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      11,
+      15,
+      19,
+      39
+    ],
+    "excerpt": "Monday.com: Transaction Management"
+  },
+  {
+    "id": "6a7fcb4c8272b57177137643",
+    "title": "Negotiating with Buyers",
+    "status": "Live",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      51
+    ],
+    "excerpt": "Perfect, you're taking it at {{buy_now_price}}. I'll send the assignment contract via SignNow. It's a simple two-pager with the underlying contract attached. Once signed, I'll loop you in with title."
+  },
+  {
+    "id": "6ac427a1e21111fccad6866d",
+    "title": "New Acquisitions Rep 14-Day Success Blueprint",
+    "status": "Draft",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      455
+    ],
+    "excerpt": "Enter the deal into Monday using the actual module. See Monday.com: Transaction Management."
+  },
+  {
+    "id": "6ac427a1e21111fccad6866d",
+    "title": "New Acquisitions Rep 14-Day Success Blueprint",
+    "status": "Draft",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      329,
+      333,
+      435,
+      445
+    ],
+    "excerpt": "Thursday — Approval and PandaDoc"
+  },
+  {
+    "id": "6abedea07c44c0e3eb35c7f9",
+    "title": "Novation Process Phase 1: Welcome Call",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      149,
+      289
+    ],
+    "excerpt": "Log the entire conversation, condition concerns, seller responses, and next steps in Monday CRM."
+  },
+  {
+    "id": "6abbf9a031fbb30011c00e85",
+    "title": "PandaDoc: Contracts and Next Steps",
+    "status": "Draft",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      271
+    ],
+    "excerpt": "Follow the separate Monday.com: Transaction Management SOP. That document is still in progress — its instructions are pending."
+  },
+  {
+    "id": "6abbf9a031fbb30011c00e85",
+    "title": "PandaDoc: Contracts and Next Steps",
+    "status": "Draft",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      11,
+      23,
+      27,
+      29,
+      31,
+      33,
+      35,
+      37,
+      39,
+      41,
+      43,
+      195,
+      231,
+      235,
+      237,
+      303
+    ],
+    "excerpt": "PandaDoc: Contracts and Next Steps"
+  },
+  {
+    "id": "6abbf3505ee103d4d71c2a56",
+    "title": "When Inside Opportunity (Carrot)",
+    "status": "Draft",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      33,
+      113,
+      521
+    ],
+    "excerpt": "Click the hyperlinked phone number to call directly from Carrot through the smrtPhone extension. Texting is also available via the Send Text link. Most contacts are linked to one opportunity."
+  },
+  {
+    "id": "6abbf9ad8ebd04b26f53e85a",
+    "title": "smrtPhone: Calls and Texts",
+    "status": "Draft",
+    "flag": "Phone or signing tool",
+    "interpretation": "Earlier tool language",
+    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "lines": [
+      11,
+      19,
+      55
+    ],
+    "excerpt": "smrtPhone: Calls and Texts"
+  },
+  {
+    "id": "6a7fbaa2fb4e3136ca29d1cd",
+    "title": "Dispositions Process Overview — Cash",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Internal target",
+    "handling": "An internal target can inform negotiations. Public buyer marketing still uses blind offers.",
+    "lines": [
+      143
+    ],
+    "excerpt": "Goal = get buyer up to Buy Now price."
+  },
+  {
+    "id": "6a7fbac26051ed77c7d18f09",
+    "title": "Follow-Up Cadence — Novation",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Listing process",
+    "handling": "An agent’s recommended retail list price is a listing input.",
+    "lines": [
+      77
+    ],
+    "excerpt": "Agent provides recommended list price and disclosures."
+  },
+  {
+    "id": "6a7fcb4c8272b57177137643",
+    "title": "Negotiating with Buyers",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Negotiation context",
+    "handling": "A post-offer discussion has a different audience and timing. Review the advertised-price premise before reusing these lines for outreach.",
+    "lines": [
+      41,
+      45,
+      55
+    ],
+    "excerpt": "So is {{{price}}} your best and final, or do you want to secure it at the buy now price and lock it in right now?"
+  },
+  {
+    "id": "6a7fcb4b25068200d172725a",
+    "title": "Realtor Outreach Script",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Pricing research",
+    "handling": "An agent’s suggested list price is market research.",
+    "lines": [
+      85,
+      147
+    ],
+    "excerpt": "\"Here's what I'd like to do: I'll text you the property address. You take a look, then give me a call with your feedback on list price and how you'd position it.If it looks like a good fit, I'll send you the Attorney-in-Fact so you can verify our authority to "
+  },
+  {
+    "id": "6a7fcb4cbf7125b4505cfb1c",
+    "title": "Flat Fee MLS Listing SOP",
+    "status": "Live",
+    "flag": "Pricing language",
+    "interpretation": "Retail listing",
+    "handling": "Retail listing preparation has a different publication context from blind wholesale disposition marketing.",
+    "lines": [
+      71
+    ],
+    "excerpt": "\"That's a good question. The listing price reflects the home's after-renovation value, not your sale price. We're still purchasing for the amount in our contract, but we're marketing it early to line up the right buyer once the work is complete.\""
+  },
+  {
+    "id": "6abbf3505ee103d4d71c2a56",
+    "title": "When Inside Opportunity (Carrot)",
+    "status": "Draft",
+    "flag": "Pricing language",
+    "interpretation": "Source field",
+    "handling": "An advertised list price can be recorded as an observed property fact.",
+    "lines": [
+      253
+    ],
+    "excerpt": "Realtor listed price: Advertised listing price, if applicable."
+  }
+]

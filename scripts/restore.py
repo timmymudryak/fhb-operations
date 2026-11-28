@@ -34,6 +34,10 @@ def restore(dest,binary,skip_import):
         shutil.copytree(ROOT/folder,cfg[k])
     for name in ("input","out"):(cfg["exchange"]/name).mkdir(parents=True)
     cfg["foundation"].mkdir(parents=True)
+    cfg["history"].mkdir(parents=True)
+    # This copy is readable without the original migration workspace.
+    history=cfg["history"]/"START-HERE.md"
+    history.write_text((ROOT/"sources/leo-handoff.md").read_text().replace("](operating-evidence.md)","](https://github.com/timmymudryak/fhb-operations/blob/main/sources/operating-evidence.md)").replace("](coverage.md)","](https://github.com/timmymudryak/fhb-operations/blob/main/sources/coverage.md)").replace("](conflicts.md)","](https://github.com/timmymudryak/fhb-operations/blob/main/sources/conflicts.md)"))
     for p in document_paths(ROOT/"vault"):
         rel=p.relative_to(ROOT/"vault"); target=cfg["vault"]/rel
         target.parent.mkdir(parents=True,exist_ok=True)

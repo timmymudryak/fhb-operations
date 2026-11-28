@@ -16,7 +16,7 @@ A usable task tells one person **what to obtain or do, for which file, by when, 
 
 **Example of a task to skip:** A reminder says to call a seller. A later connected call shows the seller received that update. Check the new promise made on the call before creating another reminder.
 
-[Leo task lookup](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html#p=tasks) · [Overdue-task review, Nov 27](../../../outputs/FHB%20Data%20Foundation/Overdue%20Task%20Review.html)
+[Leo task lookup](../../../docs/foundation.md#tasks) · [Overdue-task review, Nov 27](../../../docs/foundation.md#overdue-review)
 
 ## Sources and change history
 

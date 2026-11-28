@@ -15,4 +15,4 @@ outcome: "Role and current assignment identified"
 
 **Identity check.** Ben Strok is an FHB acquisitions rep. Ben Dings is an outside agent. Match the property, person and assigned role before routing a task.
 
-[[Owner decisions]] · [[Where to find the original]] · [Dated ownership review](../../../outputs/FHB%20Data%20Foundation/Signed%20Deal%20Review.html)
+[[Owner decisions]] · [[Where to find the original]] · [Dated ownership review](../../../docs/foundation.md#signed-review)

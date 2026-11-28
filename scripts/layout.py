@@ -29,15 +29,32 @@ def roots(config):
     return {"n8n":config["studio"]/"Workflows", STUDIO:config["studio"], EXAMPLE:config["onboarding"], FOUNDATION:config["foundation"],
             "private/runtime":config["runtime"]/"operations", "private/historical-leo":config["history"]}
 
+def shared_destinations(config):
+    foundation=config["foundation"]
+    index=foundation/"Start Here.html"
+    routes={(index,""):("docs/foundation.md",""),(config["history"]/"START-HERE.md",""):("sources/leo-handoff.md",""),
+            (foundation/"Overdue Task Review.html",""):("docs/foundation.md","overdue-review"),
+            (foundation/"Signed Deal Review.html",""):("docs/foundation.md","signed-review"),
+            (config["runtime"]/"operations/receipts",""):("docs/foundation.md","run-receipts"),
+            (config["runtime"]/"operations/recovered-report-edits",""):("docs/foundation.md","recovered-report-edits")}
+    for key,anchor in [("map","business-map"),("fields","fields"),("sources","sources"),("tasks","tasks")]:
+        routes[index,"p="+key]=("docs/foundation.md",anchor)
+    return routes
+
 def note_links(text, repo_path, config, outward=True):
     base = (ROOT/repo_path).parent
     mounts = roots(config)
+    routes=shared_destinations(config)
     def change(match):
         target = match[1]
         u = urlsplit(target)
         if outward:
             if u.scheme != "file": return match[0]
             src = Path(unquote(u.path))
+            if (src,u.fragment) in routes:
+                dest,anchor=routes[src,u.fragment]
+                new=quote(os.path.relpath(ROOT/dest,base),safe="/.")+("#"+anchor if anchor else "")
+                return "]("+new+")"
             for prefix, live in mounts.items():
                 if src == live or live in src.parents:
                     dest = ROOT/prefix/src.relative_to(live)
@@ -47,6 +64,9 @@ def note_links(text, repo_path, config, outward=True):
         else:
             if u.scheme or target.startswith(("#","/")): return match[0]
             src=(base/unquote(u.path)).resolve()
+            for (dest,fragment),(route,anchor) in routes.items():
+                if src==ROOT/route and u.fragment==anchor:
+                    return "]("+dest.as_uri()+("#"+fragment if fragment else "")+")"
             for prefix,live in mounts.items():
                 branch=ROOT/prefix
                 if src == branch or branch in src.parents:

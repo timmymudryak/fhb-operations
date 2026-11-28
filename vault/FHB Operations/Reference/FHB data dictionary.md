@@ -7,7 +7,7 @@ outcome: "Definitions, source and timing for each record"
 
 56 definitions from the November 27 data foundation. Use these to identify the record, its owner, its date and the evidence that supports it.
 
-[Open the searchable foundation](../../../outputs/FHB%20Data%20Foundation/Start%20Here.html#p=fields) · [[Where to find the original]]
+[Open the searchable foundation](../../../docs/foundation.md#fields) · [[Where to find the original]]
 
 ## Company
 

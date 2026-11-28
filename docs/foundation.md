@@ -1,0 +1,35 @@
+# Business data foundation
+
+The desktop foundation joins source attribution, tasks and signed deals to operating controls, finance, and marketing. Its private report inputs are available through the encrypted checkpoint.
+
+## Business map
+
+The business runs from source and intake through underwriting, an executed agreement, dispositions, title, cash received and the accounting close. Each handoff needs a source record, time, accountable person and next action. See [the evidence map](../sources/playbook-evidence.md).
+
+## Fields
+
+The dictionary defines 56 concepts, including the authoritative source, owner, timing and evidence needed to verify a change. [Data dictionary](../vault/FHB%20Operations/Reference/FHB%20data%20dictionary.md)
+
+## Sources
+
+The source register distinguishes owner decisions, written agreements, CRM activity, marketing reports, paid receipts and dated research. [Operating evidence](../sources/operating-evidence.md)
+
+## Tasks
+
+The task report distinguishes overdue, ownerless, undated and generic reminders. It reconciles to the captured Leo census. [Task procedure](../vault/FHB%20Operations/Playbooks/Tasks%20and%20handoffs.md)
+
+## Overdue review
+
+The November 27 review recorded 16 case entries. For a current intervention, check the underlying file for later fulfillment and contact restrictions. [Dated verification](../sources/operating-evidence.md)
+
+## Signed review
+
+The signed-deal review covers assignments, next tasks and case-level recommendations. The recovery copy preserves the dated private detail. [Signed-file procedure](../vault/FHB%20Operations/Playbooks/Signed%20deal%20to%20closing.md)
+
+## Run receipts
+
+Individual run receipts show capture time, source mode and hashes. The GitHub Actions checks show which source revision passed recovery. [Actions history](https://github.com/timmymudryak/fhb-operations/actions)
+
+## Recovered report edits
+
+The local report publisher preserves a copy of manual edits to generated reports before rebuilding them. Those copies stay with the local runtime. Use a separate handoff note for a decision that needs an owner. [Handoff procedure](../vault/FHB%20Operations/Playbooks/Internal%20handoff%20intake.md)

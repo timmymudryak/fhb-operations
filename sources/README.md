@@ -1,6 +1,6 @@
 # What supports each operating rule?
 
-Start with [the 15-playbook evidence map](playbook-evidence.md). Each playbook links to its n8n definition, named SOPs, knowledge-base sections and relevant conversations. Use [the conflicts register](conflicts.md) when two sources disagree.
+Start with [the 15-playbook evidence map](playbook-evidence.md). Each playbook links to its n8n definition, named SOPs, knowledge-base sections and relevant conversations. Use [the conflicts register](conflicts.md) when two sources disagree. The [passage review](sop-passage-review.md) links directly to wording affected by current rules.
 
 | Source | What was checked | Where to look |
 | --- | --- | --- |

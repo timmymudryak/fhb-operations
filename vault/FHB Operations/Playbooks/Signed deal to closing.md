@@ -18,7 +18,7 @@ For buyer marketing, omit ARV, repair costs and asking price. Buyers submit best
 
 **If a deadline slips:** capture the contract date, proposed date, who has to agree, and whether the extension is signed. Route a changed economic term through [[Owner decisions]].
 
-[Signed-deal review, Nov 27](../../../outputs/FHB%20Data%20Foundation/Signed%20Deal%20Review.html) · [[Closing and cash]]
+[Signed-deal review, Nov 27](../../../docs/foundation.md#signed-review) · [[Closing and cash]]
 
 ## Sources and change history
 
