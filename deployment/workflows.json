@@ -1,0 +1,74 @@
+[
+  {
+    "id": "FHBDealDesk00001",
+    "name": "FHB · Signed deal handoffs",
+    "definition": "n8n/deals.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
+    "id": "FHBFinance000001",
+    "name": "FHB · Closing and finance controls",
+    "definition": "n8n/finance.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
+    "id": "FHBHandoff000001",
+    "name": "FHB · Internal handoff intake",
+    "definition": "n8n/handoffs.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
+    "id": "FHBHealth0000001",
+    "name": "FHB · Source coverage and freshness",
+    "definition": "n8n/health.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
+    "id": "FHBLocalAI000001",
+    "name": "FHB · Local AI drafting desk",
+    "definition": "n8n/ai.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
+    "id": "FHBMarketing0001",
+    "name": "FHB · Marketing source and spend",
+    "definition": "n8n/marketing.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
+    "id": "FHBOnboarding001",
+    "name": "FHB trial · Team onboarding",
+    "definition": "n8n/onboarding.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
+    "id": "FHBTaskDesk00001",
+    "name": "FHB · Task ownership and deadlines",
+    "definition": "n8n/tasks.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  }
+]

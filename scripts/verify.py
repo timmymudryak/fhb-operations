@@ -23,10 +23,11 @@ def main():
         if re.search(r"(?:^|/)(?:credentials?\.json|\.env|workspace\.json|node_modules|private)(?:/|$)",name,re.I):
             raise ValueError("Machine-only path in history: "+name)
     seen=set()
-    for f in sorted((ROOT/"n8n").glob("*.json")):
+    for f in sorted((ROOT/"n8n").rglob("*.json")):
         flow=json.loads(f.read_text()); wid=flow["id"]
-        if wid in seen:raise ValueError("Duplicate workflow ID: "+wid)
-        seen.add(wid)
+        if f.parent.name!="published":
+            if wid in seen:raise ValueError("Duplicate workflow ID: "+wid)
+            seen.add(wid)
         nodes=flow["nodes"]; names={n["name"] for n in nodes}
         if len(names)!=len(nodes) or len({n["id"] for n in nodes})!=len(nodes):raise ValueError("Duplicate workflow node: "+f.name)
         if flow.get("pinData") or flow.get("staticData") or any(n.get("credentials") for n in nodes):raise ValueError("Private runtime state in "+f.name)
@@ -40,6 +41,13 @@ def main():
             if node["type"].endswith(".readWriteFile"):
                 path=node["parameters"].get("fileSelector",node["parameters"].get("fileName",""))
                 if not path.startswith(EXCHANGE+"/"):raise ValueError("Unmapped n8n file path: "+f.name)
+    dep=ROOT/"deployment/workflows.json"
+    if dep.is_file():
+        inventory=json.loads(dep.read_text())
+        if {w["id"] for w in inventory}!=seen:raise ValueError("Deployment register differs from the workflow set")
+        for w in inventory:
+            for key in ("definition","published_definition"):
+                if w.get(key) and not (ROOT/w[key]).is_file():raise ValueError("Definition missing from deployment register")
     if not set(IDS)<=seen:raise ValueError("A baseline workflow is missing; review a retirement explicitly")
     print("Validated "+str(len(seen))+" workflow graphs and repository files.")
 

@@ -8,7 +8,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get("FHB_GIT_STATE", str(Path.home() / "Library/Application Support/FHB GitHub")))
-CONFIG = STATE / "machine.json"
+CONFIG = Path(os.environ.get("FHB_MACHINE_CONFIG", STATE / "machine.json"))
 STUDIO = "outputs/FHB Operations Studio"
 EXAMPLE = "outputs/External AI Tools"
 FOUNDATION = "outputs/FHB Data Foundation"
@@ -69,28 +69,8 @@ def document_paths(vault):
     return sorted(paths)
 
 def canonical_workflows(config):
-    dbfile=config["runtime"]/"n8n-data/.n8n/database.sqlite"
-    db=sqlite3.connect(dbfile.as_uri()+"?mode=ro",uri=True)
-    try:
-        db.row_factory=sqlite3.Row
-        results={}
-        for row in db.execute("select id,name,nodes,connections,settings,description,nodeGroups,isArchived from workflow_entity where isArchived=0 order by id"):
-            wid=row["id"]
-            if wid not in IDS and not row["name"].startswith(("FHB ·","FHB trial ·")): continue
-            if not re.fullmatch(r"[\w-]+",wid):raise ValueError("Unexpected workflow identifier")
-            nodes=json.loads(row["nodes"])
-            for node in nodes:
-                if node.get("credentials"):
-                    raise ValueError("A new credential binding needs a portable mapping in "+row["name"])
-            wf={"id":wid, "name":row["name"], "active":False, "nodes":nodes, "connections":json.loads(row["connections"]),
-                "settings":json.loads(row["settings"] or "{}"),"pinData":{}}
-            for key in ("description","nodeGroups"):
-                if row[key]:wf[key]=json.loads(row[key]) if key=="nodeGroups" else row[key]
-            s=json.dumps(wf,ensure_ascii=False,indent=2).replace(str(config["exchange"]),EXCHANGE)
-            results["n8n/"+IDS.get(wid,wid)+".json"]=s+"\n"
-        if not results:raise ValueError("No FHB workflows found in the selected database")
-        return results
-    finally: db.close()
+    from workflow_export import export
+    return export(config["runtime"]/"n8n-data/.n8n/database.sqlite",config["exchange"],EXCHANGE,IDS)
 
 def native_workflows(exchange):
     workflows=[]
