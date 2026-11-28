@@ -29,13 +29,13 @@ if (!reviewed) {
       eligible.push(task);
     }
     if (!eligible.length) continue;
-    const row = [label(eligible[0]),value(item.bucket),value(item.title),value(item.action),value(item.condition)];
+    const row = [label(eligible[0]),value(item.bucket),value(item.title),value(item.action),value(item.condition),pt(item.reviewedAt || reviewed.at)];
     if (['Tim','Cris'].includes(item.bucket)) decisions.push(row);
     if (item.bucket === 'Hold') holds.push(row);
   }
-  line('Detailed review '+pt(reviewed.at)+'. '+matched.size+' of '+overdue.length+' currently overdue tasks still match their reviewed file, task ID, wording, deadline and owners. '+(overdue.length-matched.size)+' overdue tasks need a fresh case review, including '+changed.size+' whose fields changed.');
+  line('Latest detailed review '+pt(reviewed.at)+'. '+matched.size+' of '+overdue.length+' currently overdue tasks still match their reviewed file, task ID, wording, deadline and owners. '+(overdue.length-matched.size)+' overdue tasks need a fresh case review, including '+changed.size+' whose fields changed.');
   line('A matching task preserves the earlier decision context. Check subsequent calls, documents and payments in Leo before treating the recommendation as open.');
-  const headers=['File','Reviewed route','Issue at review','Reviewed next step','When to intervene'];
+  const headers=['File','Reviewed route','Issue at review','Reviewed next step','When to intervene','File reviewed'];
   if (decisions.length) table(headers,decisions); else line('No matched task carried a Tim or Cris escalation at the dated review.');
   title('Holds recorded in the earlier review');
   if (holds.length) table(headers,holds); else line('No matched task carried a recorded hold at the dated review.');

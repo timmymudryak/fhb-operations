@@ -51,6 +51,8 @@ The restored snapshot includes the saved Leo census, report-specific financial a
 
 ## Live services
 
+When a recovered Mac takes over daily tracking, close the old Mac’s capture automation. From the clean, current GitHub checkout, run `python3 -B scripts/enroll.py --system "$HOME/FHB-recovered"` before editing the recovered vault or workflows. Enrollment compares the restored notes, settings and native workflows with GitHub and creates the new machine’s baseline. Any differences are listed for review. Use **Save changes to GitHub.command** in the recovered studio for immediate capture. Point the desktop hourly save at this recovered command when transferring the schedule. The fresh install also needs the GitHub CLI signed in and age available to seal new checkpoints.
+
 For fresh Leo reads, connect the new machine’s Codex app to Leo. A run with a saved source preserves its original date. The local drafting workflow also needs the inference runtime and model described in [local AI setup](local-ai.md). To run the model without the desktop interface, use the studio’s **Start local AI.command**. Existing report outputs and the on-demand GitHub recovery drill work independently of that service.
 
 ## Recovery key custody

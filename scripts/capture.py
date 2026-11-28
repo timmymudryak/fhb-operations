@@ -66,7 +66,9 @@ def capture(first,offline):
             verify_destination()
             git("fetch","--quiet","origin","main")
             if git("merge-base","--is-ancestor","origin/main","HEAD",check=False).returncode:
-                raise ValueError("GitHub has newer edits. Review and integrate them before capture.")
+                from pull_notes import fast_forward
+                fast_forward(git,cfg,base)
+                live=source(cfg)
             # A previous run can finish its push after network access returns.
             if git("rev-parse","HEAD").stdout != git("rev-parse","origin/main").stdout: git("push","origin","main")
     changes={}

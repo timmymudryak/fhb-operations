@@ -14,16 +14,17 @@ def configure(dest,binary):
                 foundation=dest/FOUNDATION,runtime=dest/"runtime-state",exchange=dest/"exchange",
                 history=dest/"private/historical-leo",binary=Path(binary).resolve(),repository=ROOT,source_studio=ROOT/STUDIO,source_onboarding=ROOT/EXAMPLE)
 
-def environment(cfg):
-    env=os.environ.copy()
-    env.update(FHB_VAULT=str(cfg["vault"]),FHB_RUNTIME=str(cfg["runtime"]),FHB_EXCHANGE=str(cfg["exchange"]),
+def installation_variables(cfg):
+    return dict(FHB_VAULT=str(cfg["vault"]),FHB_RUNTIME=str(cfg["runtime"]),FHB_EXCHANGE=str(cfg["exchange"]),
                FHB_FOUNDATION=str(cfg["foundation"]),FHB_N8N_BINARY=str(cfg["binary"]),
                FHB_MACHINE_CONFIG=str(cfg["runtime"].parent/"machine.json"),FHB_GIT_STATE=str(cfg["runtime"]/"github"),
                N8N_USER_FOLDER=str(cfg["runtime"]/"n8n-data"),N8N_RESTRICT_FILE_ACCESS_TO=str(cfg["exchange"]),
                N8N_LISTEN_ADDRESS="127.0.0.1",N8N_HOST="127.0.0.1",N8N_PORT="5783",
                N8N_DIAGNOSTICS_ENABLED="false",N8N_VERSION_NOTIFICATIONS_ENABLED="false",
                GENERIC_TIMEZONE="America/Los_Angeles")
-    return env
+
+def environment(cfg):
+    return {**os.environ, **installation_variables(cfg)}
 
 def restore(dest,binary,skip_import):
     dest=dest.resolve()
@@ -50,7 +51,7 @@ def restore(dest,binary,skip_import):
     src=dest/"import-workflows.json";src.write_text(json.dumps(wfs))
     (dest/"machine.json").write_text(json.dumps({k:str(v) for k,v in cfg.items()},indent=2)+"\n")
     env=environment(cfg)
-    envline="\n".join("export "+k+"="+shlex.quote(v) for k,v in env.items() if k.startswith(("FHB_","N8N_","GENERIC_TIMEZONE")))
+    envline="\n".join("export "+k+"="+shlex.quote(v) for k,v in installation_variables(cfg).items())
     for command in cfg["studio"].glob("*.command"):
         text=command.read_text().replace("#!/bin/zsh\n","#!/bin/zsh\n"+envline+"\n")
         command.write_text(text)

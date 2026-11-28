@@ -14,7 +14,7 @@ from capture import write
 
 def saved_inputs_stamp(cfg):
     paths=[cfg["foundation"]/"FHB.sqlite",cfg["foundation"]/"Verification.json",cfg["runtime"]/"operations/sources/leo.json"]
-    for directory,pattern in [(cfg["exchange"]/"input","*.json"),(cfg["vault"]/"FHB Operations/Reports","*.md"),(cfg["vault"]/"FHB Operations/Inbox","**/*.md"),(cfg["foundation"]/"captures","*/finance.json"),(cfg["foundation"]/"evidence","**/scope.json"),(cfg["foundation"]/"evidence/signed-deal-reviews","*.json"),(cfg["foundation"]/"evidence/task-reviews","*.json")]:
+    for directory,pattern in [(cfg["exchange"]/"input","*.json"),(cfg["vault"]/"FHB Operations/Reports","*.md"),(cfg["vault"]/"FHB Operations/Inbox","**/*.md"),(cfg["foundation"]/"captures","*/finance.json"),(cfg["foundation"]/"evidence","**/scope.json"),(cfg["foundation"]/"evidence/signed-deal-reviews","*.json"),(cfg["foundation"]/"evidence/task-reviews","*.json"),(cfg["foundation"]/"evidence/operations-task-updates","*.json")]:
         paths.extend(directory.glob(pattern))
     return [[str(p),p.stat().st_mtime_ns,p.stat().st_size] for p in sorted(paths)]
 

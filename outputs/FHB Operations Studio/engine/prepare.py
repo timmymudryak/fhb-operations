@@ -44,6 +44,31 @@ def parse_note(path):
         fields[k]=s.strip() if isinstance(s,str) else ''
     return fields,body
 
+def reviewed_tasks(foundation):
+    """A later review supersedes only the exact task IDs it checked."""
+    base=sorted((foundation/'evidence/task-reviews').glob('*.json'))
+    updates=sorted((foundation/'evidence/operations-task-updates').glob('*.json'))
+    paths=base[-1:]+updates
+    if not paths:return None
+    from datetime import datetime
+    documents=[json.loads(p.read_text()) for p in paths]
+    documents.sort(key=lambda d:datetime.fromisoformat(d['rechecked_at'].replace('Z','+00:00')),reverse=True)
+    seen=set()
+    cases=[]
+    for doc in documents:
+        for case in doc['cases']:
+            remaining=[]
+            for task in case['tasks']:
+                key=(case['lead_id'],task['id'])
+                if key not in seen:
+                    remaining.append({k:task.get(k) for k in ('id','title','owners','due_at')})
+                    seen.add(key)
+            if remaining:
+                cases.append(dict(lead_id=case['lead_id'],bucket=case['bucket'],title=case['title'],
+                                  action=case['action'],condition=case.get('condition',''),tasks=remaining,
+                                  reviewedAt=doc['rechecked_at']))
+    return dict(at=documents[0]['rechecked_at'],cases=cases)
+
 def packet(leo,batch,now,source_mode):
     if leo.get('schema')!=1 or leo.get('complete') is not True: raise ValueError('A complete Leo census is required')
     db=sqlite3.connect((FOUNDATION/'FHB.sqlite').resolve().as_uri()+'?mode=ro',uri=True)
@@ -85,15 +110,7 @@ def packet(leo,batch,now,source_mode):
         marketing=dict(periods=ads,campaigns=campaigns,scopeDate=scope['date'],matches=rows(db,'select result,count(*) as n from ppc_inquiries group by result order by n desc'))
         sr=max((FOUNDATION/'evidence/signed-deal-reviews').glob('*.json'),key=lambda p:p.name)
         reviewed=json.loads(sr.read_text());by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
-        task_reviews=sorted((FOUNDATION/'evidence/task-reviews').glob('*.json'))
-        task_review=None
-        if task_reviews:
-            tr=json.loads(task_reviews[-1].read_text())
-            task_review=dict(at=tr['rechecked_at'],cases=[{
-                'lead_id':case['lead_id'],'bucket':case['bucket'],'title':case['title'],
-                'action':case['action'],'condition':case.get('condition',''),
-                'tasks':[{k:task.get(k) for k in ('id','title','owners','due_at')} for task in case['tasks']]
-            } for case in tr['cases']])
+        task_review=reviewed_tasks(FOUNDATION)
         deals=[dict(row,review=by_id.get(row['id'])) for row in leo['deals']]
         by_addr={r['id']:r['address'] for r in deals}
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]

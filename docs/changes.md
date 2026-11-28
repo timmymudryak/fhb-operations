@@ -6,6 +6,8 @@ Edit a playbook in Obsidian and save it. For an n8n edit, save the workflow in t
 
 **Review a proposed change.** Create a branch on GitHub, edit the note or workflow definition, and open a pull request. Include the process rule, affected operations, source of the change, and an example of the expected result. GitHub runs a fresh n8n import, checks the workflow graphs, and executes the fictional handoff and onboarding tests.
 
+**Edit from another computer.** Save an approved playbook edit on GitHub’s main branch. At the next capture it appears in the live vault, with local launcher links restored for the Mac. A GitHub deletion of an unchanged tracked note preserves a recovery copy. A note edited independently in both places requires reconciliation. Program and workflow changes on GitHub require deployment review.
+
 **If GitHub and the Mac diverge.** The capture job stops before replacing either version. Review the incoming diff and the live version. To use a remote workflow, restore it into an empty test system first. Apply the approved change in the live editor and save. Fast-forward the checkout to the agreed commit when its working tree is clean. The next capture compares the app and repository to the last recorded baseline. The log in FHB GitHub shows the files when both changed.
 
 **Recover an older version.** On GitHub open a file, choose History, and select the last good revision. Use a new branch or a revert commit to record the correction. For a fresh restoration, select that revision before running the recovery instructions. Earlier versions remain in Git history.
