@@ -35,3 +35,7 @@ Records mentioning personal identifiers, account access or authentication are ex
 ## Restore on another computer
 
 Restore the operations studio, its n8n workflows, the vault and encrypted report inputs using [new-computer recovery](recovery.md). A saved capture can reproduce the last verified report. The authorized Leo connection is required for new evidence. Run the fresh check once, confirm its source time in the published report, then attach the twice-daily schedule to the restored project.
+
+The existing Mac uses its authorized Leo desktop connection. Another operations host can read the same ten Leo endpoints directly with an FHB key scoped to **read**. Keep the credential in a file owned by the service account and readable only by that account (mode 0600). Set `FHB_LEO_READ_KEY_FILE` to its absolute path in the service environment. The program sends the credential only to the fixed Leo API address, uses GET for every request, and checks every page. Credential errors stop the read and leave the prior capture visible. The GitHub recovery package contains no live Leo credential.
+
+After the first property-by-property pass, the reader checks messages and note edits since the start of that pass and calls placed during it. If a monitored record arrived or changed mid-read, the runner reads the affected property again and checks the changes once more. A file that continues to change stays in the evidence queue for another check. Other source types retain the individual read times within the published capture window.

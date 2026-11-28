@@ -16,7 +16,7 @@ export function signedSchedule(env=process.env){
   function run(force=false){
     if(!enabled||child)return state();
     const settings=Object.fromEntries(Object.entries(env).filter(([k])=>
-      ['HOME','PATH','TMPDIR','USER','LOGNAME','LANG','LC_ALL','FHB_RUNTIME','FHB_EXCHANGE','FHB_VAULT','FHB_FOUNDATION','FHB_N8N_BINARY'].includes(k)));
+      ['HOME','PATH','TMPDIR','USER','LOGNAME','LANG','LC_ALL','FHB_RUNTIME','FHB_EXCHANGE','FHB_VAULT','FHB_FOUNDATION','FHB_N8N_BINARY','FHB_LEO_READ_KEY_FILE'].includes(k)));
     child=spawn(env.FHB_NUCLEUS_PYTHON||'python3',['-B',script,...(force?['--now']:[])],{env:settings,stdio:'ignore'});
     error=null;
     child.once('error',()=>{error='The signed-deal runner could not start on this host.';});

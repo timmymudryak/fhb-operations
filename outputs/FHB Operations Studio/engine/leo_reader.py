@@ -1,5 +1,7 @@
 """Read the Leo operating census and source evidence through the authorized connector."""
+from contextlib import contextmanager
 import json
+import os
 import queue
 import shutil
 import subprocess
@@ -8,9 +10,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-def capture(details=None):
-    from deal_evidence import collect_all, read_decisions, READS
-    from paths import FOUNDATION
+@contextmanager
+def desktop_reader():
+    from deal_evidence import READS
     binary = shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
     p = subprocess.Popen([binary, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, text=True, bufsize=1)
@@ -64,54 +66,77 @@ def capture(details=None):
                 if not transient or attempt == 3:
                     raise RuntimeError(f"Leo could not complete {name}.")
                 time.sleep((10, 25, 45)[attempt])
-        started = datetime.now(timezone.utc).isoformat()
-        tasks, seen, cursors, cursor = [], set(), set(), None
-        while True:
-            args = {"status":"open","limit":200}
-            if cursor: args["cursor"] = cursor
-            page = fetch("leo_tasks_list",args)
-            for row in page["tasks"]:
-                if row["id"] in seen: raise RuntimeError("The paginated Leo task queue changed during the read. Refresh again.")
-                seen.add(row["id"])
-                if row.get("completed_at"): raise ValueError("Leo returned a completed task to the open queue")
-                tasks.append(dict(id=row["id"],lead_id=row.get("lead_id"),title=row["title"],
-                                  owners=[o["name"] for o in row.get("owners",[]) if o.get("name")],
-                                  due_at=row.get("due_at"),source=row.get("source")))
-            cursor = page.get("next_cursor")
-            if not cursor: break
-            if cursor in cursors: raise RuntimeError("Repeated Leo task cursor.")
-            cursors.add(cursor)
-        deals=[]
-        for row in fetch("leo_reports_active_deals",{})["deals"]:
-            deals.append(dict(id=row["lead_id"],address=row["address"],stage=row["stage"],parked=row["stuck"],
-                              dispo=(row.get("dispo_rep") or {}).get("name"),tc=(row.get("tc") or {}).get("name"),
-                              target=row.get("closing_date"),contract_date=row.get("contract_date"),exit=row.get("deal_type")))
-        if len(deals)!=len({r["id"] for r in deals}): raise ValueError("Duplicate deal on the desk")
-        if len({d["id"] for d in deals})!=len(deals):
-            raise ValueError("A signed deal appeared twice in the transaction census")
-        history = read_decisions(FOUNDATION/"evidence/signed-next-actions")
-        watched = {k for k,row in history.items() if row.get("monitoring")!="released"}
-        outside, fetched, failed = [], {}, {}
-        for key in sorted(watched-{d["id"] for d in deals}):
-            deal=dict(id=key,address=history[key].get("address") or "Previously reviewed Leo file",stage=None,
-                      parked=False,dispo=None,tc=None,target=None,contract_date=None,exit=None,outside_signed_desk=True)
-            try:
-                source=fetch("leo_lead_get",{"id":key})
-                if source.get("lead_id")!=key:raise ValueError("Leo returned a different file")
-                raw=source["lead"]
-                owners=source.get("owners") or {}
-                deal.update(address=source.get("property_address") or deal["address"],stage=(source.get("stage") or {}).get("name"),
-                            dispo=(owners.get("dispositions") or {}).get("name"),tc=(owners.get("transaction_coordinator") or {}).get("name"),
-                            contract_date=raw.get("contract_date"),target=raw.get("closing_date"))
-                fetched[key]=source
-            except (KeyError,ValueError,RuntimeError,TimeoutError):
-                failed[key]={"schema":1,"complete":False,"reason":"The previously reviewed file could not be verified in Leo."}
-            outside.append(deal)
-        evidence = collect_all(fetch, deals+[d for d in outside if d["id"] not in failed], tasks, details, watched, fetched)
-        evidence.update(failed)
-        return dict(schema=1, deal_evidence=evidence, source="Leo open tasks and active deals desk", started_at=started,
-                    captured_at=datetime.now(timezone.utc).isoformat(), complete=True,tasks=tasks,deals=deals,previously_reviewed_outside=outside)
+        yield fetch
     finally:
         p.terminate()
         try: p.wait(timeout=5)
         except subprocess.TimeoutExpired: p.kill(); p.wait()
+
+
+def census(fetch, details=None):
+    from deal_evidence import collect_all, read_decisions, reconcile_recent_activity
+    from paths import FOUNDATION
+    started = datetime.now(timezone.utc).isoformat()
+    tasks, seen, cursors, cursor = [], set(), set(), None
+    while True:
+        args = {"status":"open","limit":200}
+        if cursor: args["cursor"] = cursor
+        page = fetch("leo_tasks_list",args)
+        for row in page["tasks"]:
+            if row["id"] in seen: raise RuntimeError("The paginated Leo task queue changed during the read. Refresh again.")
+            seen.add(row["id"])
+            if row.get("completed_at"): raise ValueError("Leo returned a completed task to the open queue")
+            tasks.append(dict(id=row["id"],lead_id=row.get("lead_id"),title=row["title"],
+                              owners=[o["name"] for o in row.get("owners",[]) if o.get("name")],
+                              due_at=row.get("due_at"),source=row.get("source")))
+        cursor = page.get("next_cursor")
+        if not cursor: break
+        if cursor in cursors: raise RuntimeError("Repeated Leo task cursor.")
+        cursors.add(cursor)
+    deals=[]
+    for row in fetch("leo_reports_active_deals",{})["deals"]:
+        deals.append(dict(id=row["lead_id"],address=row["address"],stage=row["stage"],parked=row["stuck"],
+                          dispo=(row.get("dispo_rep") or {}).get("name"),tc=(row.get("tc") or {}).get("name"),
+                          target=row.get("closing_date"),contract_date=row.get("contract_date"),exit=row.get("deal_type")))
+    if len({d["id"] for d in deals})!=len(deals):
+        raise ValueError("A signed deal appeared twice in the transaction census")
+    history = read_decisions(FOUNDATION/"evidence/signed-next-actions")
+    watched = {k for k,row in history.items() if row.get("monitoring")!="released"}
+    outside, fetched, failed = [], {}, {}
+    for key in sorted(watched-{d["id"] for d in deals}):
+        deal=dict(id=key,address=history[key].get("address") or "Previously reviewed Leo file",stage=None,
+                  parked=False,dispo=None,tc=None,target=None,contract_date=None,exit=None,outside_signed_desk=True)
+        try:
+            source=fetch("leo_lead_get",{"id":key})
+            if source.get("lead_id")!=key:raise ValueError("Leo returned a different file")
+            raw=source["lead"]
+            owners=source.get("owners") or {}
+            deal.update(address=source.get("property_address") or deal["address"],stage=(source.get("stage") or {}).get("name"),
+                        dispo=(owners.get("dispositions") or {}).get("name"),tc=(owners.get("transaction_coordinator") or {}).get("name"),
+                        contract_date=raw.get("contract_date"),target=raw.get("closing_date"))
+            fetched[key]=source
+        except (KeyError,ValueError,RuntimeError,TimeoutError):
+            failed[key]={"schema":1,"complete":False,"reason":"The previously reviewed file could not be verified in Leo."}
+        outside.append(deal)
+    available=deals+[d for d in outside if d["id"] not in failed]
+    evidence = collect_all(fetch, available, tasks, details, watched, fetched)
+    activity=reconcile_recent_activity(fetch,available,tasks,details,evidence,started)
+    evidence.update(failed)
+    return dict(schema=1, deal_evidence=evidence, activity_check=activity, source="Leo open tasks and active deals desk", started_at=started,
+                captured_at=datetime.now(timezone.utc).isoformat(), complete=True,tasks=tasks,deals=deals,previously_reviewed_outside=outside)
+
+
+@contextmanager
+def reader():
+    keyfile=os.environ.get("FHB_LEO_READ_KEY_FILE")
+    if keyfile:
+        from leo_http import direct_reader
+        yield direct_reader(Path(keyfile))
+    else:
+        with desktop_reader() as fetch:
+            yield fetch
+
+
+def capture(details=None):
+    with reader() as fetch:
+        return census(fetch,details)

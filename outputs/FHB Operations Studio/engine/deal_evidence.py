@@ -177,3 +177,43 @@ def collect_all(fetch, deals, tasks, details=None, watched=(), fetched=None):
             except (KeyError, ValueError, RuntimeError, TimeoutError) as error:
                 output[deal["id"]] = {"schema":1,"complete":False,"reason":str(error)[:180]}
     return output
+
+
+def reconcile_recent_activity(fetch,deals,tasks,details,evidence,started):
+    """Catch a new message, note or call arriving after its property's first read."""
+    current={key for key,source in evidence.items() if source.get("complete")}
+    checked={"since":started,"reread":0,"still_changing":0}
+    if not current:return checked
+    by_id={deal["id"]:deal for deal in deals}
+    filters={"texts":{"updated_since":started,"include_logged":"true"},
+             "notes":{"updated_since":started},"calls":{"since":started}}
+    for attempt in range(2):
+        reread=set()
+        for feed,options in filters.items():
+            name,_,collection,fields=FEEDS[feed]
+            args={**options,"limit":100}
+            cursors=set()
+            while True:
+                page=fetch(name,args)
+                for row in page[collection]:
+                    lead=row.get("leadId") or row.get("lead_id")
+                    if lead not in current:continue
+                    before=evidence[lead]["record_index"][feed].get(row["id"])
+                    if before is None or any(before["fields"].get(k)!=fingerprint(row[k]) for k in fields if k!="id" and k in row):
+                        reread.add(lead)
+                cursor=page.get("next_cursor")
+                if not cursor:break
+                if cursor in cursors:raise RuntimeError("Repeated cursor while checking for new Leo activity.")
+                cursors.add(cursor)
+                args={**args,"cursor":cursor}
+        if not reread:break
+        if attempt==1:
+            for key in reread:
+                evidence[key]={"schema":1,"complete":False,"reason":"New Leo activity arrived during the second read. Retry this file."}
+                if details is not None:details.pop(key,None)
+            checked["still_changing"]=len(reread)
+            break
+        checked["reread"]=len(reread)
+        evidence.update(collect_all(fetch,[by_id[key] for key in sorted(reread)],tasks,details,watched=reread))
+        current={key for key in current if evidence[key].get("complete")}
+    return checked
