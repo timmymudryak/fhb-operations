@@ -1,0 +1,56 @@
+name: Verify or recover encrypted report inputs
+on:
+  workflow_dispatch:
+    inputs:
+      checkpoint:
+        description: 'Checkpoint release tag (from Releases)'
+        required: true
+        type: string
+      recipient:
+        description: 'Optional new-computer age public key for recovery'
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Download the named private checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKPOINT: ${{ inputs.checkpoint }}
+        run: |
+          [[ "$CHECKPOINT" =~ ^checkpoint-[0-9TZ-]+$ ]]
+          gh release download "$CHECKPOINT" -p report-inputs.tar.gz.age -D "$RUNNER_TEMP"
+          python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
+      - name: Verify every recovered input and report
+        env:
+          FHB_IDENTITY: ${{ secrets.FHB_RECOVERY_IDENTITY }}
+          RECIPIENT: ${{ inputs.recipient }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$FHB_IDENTITY" > "$RUNNER_TEMP/age-key"
+          unset FHB_IDENTITY
+          trap 'rm -rf "$RUNNER_TEMP/age-key" "$RUNNER_TEMP/plain.tgz" "$RUNNER_TEMP/checked"' EXIT
+          "$RUNNER_TEMP/age-tools/age" -d -i "$RUNNER_TEMP/age-key" -o "$RUNNER_TEMP/plain.tgz" "$RUNNER_TEMP/report-inputs.tar.gz.age"
+          python3 -B scripts/backup.py unpack "$RUNNER_TEMP/plain.tgz" "$RUNNER_TEMP/checked"
+          python3 -B tests/checkpoint.py "$RUNNER_TEMP/checked"
+          if [[ -n "$RECIPIENT" ]]; then
+            [[ "$RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]]
+            "$RUNNER_TEMP/age-tools/age" -r "$RECIPIENT" -o "$RUNNER_TEMP/recovery.age" "$RUNNER_TEMP/plain.tgz"
+          fi
+      - name: Deliver the copy encrypted to the new computer
+        if: inputs.recipient != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovered-inputs
+          path: ${{ runner.temp }}/recovery.age
+          retention-days: 1
+          if-no-files-found: error
