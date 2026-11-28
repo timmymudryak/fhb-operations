@@ -10,6 +10,7 @@ const reports = [
   {code:'marketing',label:'Marketing performance',file:'Marketing source and spend.md'},
   {code:'health',label:'Source coverage',file:'Source coverage and freshness.md'},
   {code:'training',label:'Training handoffs',file:'Training handoffs.md'},
+  {code:'sourceaudit',label:'Nucleus data reconciliation',file:'Nucleus source reconciliation.md'},
 ];
 
 export function allowedReports(user) {

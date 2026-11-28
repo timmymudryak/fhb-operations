@@ -1,0 +1,163 @@
+{
+  "id": "FHBSourceAudit01",
+  "name": "FHB · Nucleus source reconciliation",
+  "active": false,
+  "nodes": [
+    {
+      "id": "d4536eb6-54ef-5304-8885-05ed1ff9b675",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "677cfda5-c282-57b4-a414-ba399b893f62",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/sourceaudit.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "b09d8e65-e60d-5a91-987f-f1725ffb7340",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "9a81d4f2-332b-596f-b479-08e59bb92471",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst s = data.summary;\nconst matched = s.source_rows - s.missing_rows - s.different_rows;\nline('**'+matched.toLocaleString('en-US')+' of '+s.source_rows.toLocaleString('en-US')+' original business records reconciled.** '+s.fields.toLocaleString('en-US')+' comparable fields across '+s.tables+' exported tables.');\nline(s.missing_rows+' missing original records · '+s.additional_rows+' independent additions · '+s.different_rows+' records with changed fields, including '+s.different_rows_with_local_history+' with a recorded independent edit.');\nline(s.verified_map_routes+' geography settings resolve to verified local maps. '+s.credential_fields_separated+' retired credential field(s) were separated from the restored business data.');\ntitle('Sources and their dates');\ntable(['Source','What was verified','When'],[\n ['Base44 production table exports', s.tables+' tables; '+s.joined_accounts+' joined profiles and '+s.source_invitations+' source invitations',pt(data.imported)],\n ['Google Drive nightly backup',data.driveRows+' records across six knowledge tables',pt(data.driveAt)],\n ['Independent database',s.fields.toLocaleString('en-US')+' field comparisons; '+s.roster_fields+' source profile fields',pt(data.checked)],\n ['Original training bundle',data.trainingFiles+' files matched the original manifest',pt(data.lineageAt)]\n]);\ntitle('References that need context');\nline('The source had '+s.unmatched_references+' references to missing parent records or joined profiles. They represent distinct references, and the same parent can appear more than once.');\ntable(['Source field','Points to','Unmatched / checked','Treatment'],data.relationships.map(r=>[\n value(r.entity+'.'+r.field),value(r.parent),r.unmatched+' / '+r.references,\n ({Snippet:'Read the historical fragments and their original titles in the Obsidian Nucleus library.',\n ChangeLog:'Keep the original audit history, including events for documents later removed.',\n CopyEvent:'Keep the original copy event and its historical document ID.',\n OnboardingProgress:'Keep the dated completion record with its original resource ID.',\n OnboardingAssignment:'Open the current setup procedure from the assignment. The original setup document was deleted.',\n CallReview:'Keep the review on its original source ID. Verify identity before attributing it to a joined staff member.'})[r.entity]||'Review the source relationship before assigning an owner or restoring content.'\n]));\ntitle('Table inventory');\ntable(['Export','Original rows','Independent rows','Missing','Changed'],data.tables.map(t=>[\n value(t.name),t.export_rows.toLocaleString('en-US'),t.independent_rows.toLocaleString('en-US'),String(t.missing_count),String(t.rows_with_field_differences)\n]));\nline('');line('[Open the private Nucleus recovery releases](https://github.com/timmymudryak/fhb-operations/releases) · [Open the source register](https://github.com/timmymudryak/fhb-operations/tree/main/sources)');\nreturn finish('Nucleus source reconciliation','Audit completed '+pt(data.checked)+' · Report rendered '+pt(data.prepared)+'.');\n"
+      }
+    },
+    {
+      "id": "b3fbf333-343c-5cb0-bc94-70d0172ed7f6",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "sourceaudit.md"
+        }
+      }
+    },
+    {
+      "id": "be16ed2f-7a6c-5667-94cd-6f705f2ef922",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/sourceaudit.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

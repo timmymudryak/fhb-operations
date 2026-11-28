@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 from zoneinfo import ZoneInfo
 from datetime import timedelta
@@ -62,19 +63,33 @@ def revision(system):
         if not asset.is_file() or asset.is_symlink() or asset.stat().st_size != length:
             raise ValueError("A referenced recording is unavailable")
         media[key] = sha(asset)
-    source_files = {folder: digest(file_set(system / folder)) for folder in ("dist","server","handlers","maps")}
+    source_files = {folder: digest(file_set(system / folder)) for folder in ("dist","server","handlers","maps","source-archive","audits")}
     source_files.update({leaf: sha(system / leaf) for leaf in ("original-project.zip","roster.json","import-receipt.json","manage.py")})
     def subset(entities):
         return digest([[(e,h) for e,h in imports if e in entities], {e:seq.get(e) for e in entities}])
     return {"system":digest([imports, seq, extras, source_files]), "media":digest([index, media]),
+            "records":digest([imports,seq]),
             "knowledge":subset(KNOWLEDGE), "training":digest([subset(TRAINING), source_files["server"]])}
 
 
-def check_run(run_id):
-    result=json.loads(command("run","view",str(run_id),"--repo",REPO,"--json","status,conclusion,url"))
-    if result["status"]=="completed" and result["conclusion"]!="success":
-        raise ValueError("The hosted Nucleus recovery check needs attention: "+result["url"])
-    return result["status"]=="completed"
+def check_run(pending, pending_file, stage, current_revision):
+    run_id = str(pending["verification"])
+    run = json.loads(command("run", "view", run_id, "--repo", REPO, "--json", "status,conclusion,url,attempt"))
+    if run["status"] != "completed":
+        return "waiting"
+    if run["conclusion"] == "success":
+        return "verified"
+    if current_revision != pending["revision"]:
+        pending.update(superseded_reason="Hosted check failed and updated source is available", failed_run=run["url"])
+        write(pending_file, pending)
+        pending_file.replace(stage / "superseded.json")
+        return "superseded"
+    if int(run["attempt"]) == 1 and not pending.get("retried"):
+        command("run", "rerun", run_id, "--failed", "--repo", REPO)
+        pending["retried"] = True
+        write(pending_file, pending)
+        return "waiting"
+    raise ValueError("The hosted Nucleus recovery check needs attention: " + run["url"])
 
 
 def checkpoint_revision(system, cfg):
@@ -82,14 +97,38 @@ def checkpoint_revision(system, cfg):
     library = cfg["vault"] / "Nucleus library"
     pages = [(p.relative_to(library).as_posix(), sha(p)) for p in sorted(library.rglob("*"))
              if p.is_file() and (p.suffix == ".md" or p.name == ".nucleus-sync.json")]
-    source["system"] = digest([source["system"],pages])
+    reports = cfg["vault"] / "FHB Operations/Reports"
+    saved_reports = [(p.name, sha(p)) for p in sorted(reports.glob("*.md")) if p.is_file()]
+    verification = sha(REPOSITORY / "nucleus/verify_install.py")
+    source["system"] = digest([source["system"], pages, saved_reports, verification])
     return source
 
 
-def mirrored(system, cfg, state, rev, origin):
+def audit_and_report(system,cfg,state,rev,origin):
+    archive=system/"source-archive/original-business-exports.zip"
+    lineage=system/"source-archive/lineage.json"
+    if not archive.is_file() or not lineage.is_file():return
+    source=system/"original-exports"
+    audit_key=digest([rev["records"],sha(archive),sha(lineage),sha(REPOSITORY/"nucleus/audit_source.py")])
+    latest=system/"audits/import-fields-current.json"
+    if state.get("field_audit")!=audit_key or not latest.is_file():
+        from audit_source import compare
+        result=compare(system,source if source.is_dir() else archive)
+        write(latest,result)
+        state["field_audit"]=audit_key
+    engine=cfg["studio"]/"engine"
+    report_key=digest([sha(latest),sha(engine/"sourceaudit.js"),str(cfg["vault"])])
+    if state.get("source_report")!=report_key or not (cfg["vault"]/"FHB Operations/Reports/Nucleus source reconciliation.md").is_file():
+        sys.path.insert(0,str(engine))
+        from nucleus_desk import refresh
+        from run import lock
+        with lock():refresh(system,origin,"sourceaudit")
+        state["source_report"]=report_key
+
+
+def mirror_knowledge(system, cfg, state, rev, origin):
     # A destination includes the original source revision as well as the currently
     # installed rendering rules, so upgrades refresh existing vaults on the next pass.
-    engine = cfg["studio"] / "engine"
     key = digest([rev["knowledge"], str(cfg["vault"]), origin, sha(REPOSITORY/"nucleus/knowledge.py"),
                   sha(REPOSITORY/"sources/sop-passage-review.json")])
     library = cfg["vault"] / "Nucleus library"
@@ -98,6 +137,10 @@ def mirrored(system, cfg, state, rev, origin):
         if outcome["conflicts"]:
             raise ValueError(f'{len(outcome["conflicts"])} edited SOPs have source versions to review in the vault')
         state["knowledge"] = key
+
+
+def refresh_training(system, cfg, state, rev, origin):
+    engine = cfg["studio"] / "engine"
     training_key = digest([rev["training"], str(cfg["vault"]), origin, sha(engine/"nucleus_desk.py"), sha(engine/"training.js")])
     if state.get("training") != training_key or not (cfg["vault"]/"FHB Operations/Reports/Training handoffs.md").is_file():
         sys.path.insert(0, str(engine))
@@ -149,7 +192,10 @@ def checkpoint(system, cfg, state, rev, work, now):
         result=publish(system_asset,media_asset if pending["new_media"] else None,pending["previous"],tag)
         pending.update(result)
         write(pending_file,pending)
-    if not check_run(pending["verification"]):
+    verified = check_run(pending, pending_file, stage, rev)
+    if verified == "superseded":
+        return "new checkpoint needed"
+    if verified == "waiting":
         return "waiting for hosted recovery check " + pending["verification"]
     state.update(system=pending["revision"]["system"],media=pending["revision"]["media"],last_day=pending["day"],
                  verified_tag=tag,verification=pending["verification"])
@@ -170,12 +216,16 @@ def maintain(system, cfg, origin="http://127.0.0.1:5797"):
         state=read(work/"state.json")
         rev=revision(system)
         errors=[]
-        try:
-            mirrored(system,cfg,state,rev,origin)
-        except (OSError, RuntimeError, ValueError) as e:
-            errors.append(str(e))
+        for update in (mirror_knowledge, refresh_training, audit_and_report):
+            try:
+                update(system,cfg,state,rev,origin)
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
+                errors.append(str(e))
         write(work/"state.json",state)
-        result=checkpoint(system,cfg,state,checkpoint_revision(system,cfg),work,datetime.now(timezone.utc))
+        current = checkpoint_revision(system,cfg)
+        result=checkpoint(system,cfg,state,current,work,datetime.now(timezone.utc))
+        if result == "new checkpoint needed" or (result.startswith("verified ") and state["system"] != current["system"]):
+            result=checkpoint(system,cfg,state,current,work,datetime.now(timezone.utc))
         if errors:raise ValueError(" · ".join(errors))
         return result
 

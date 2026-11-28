@@ -181,3 +181,15 @@ Nucleus · [Training Video Library](nucleus/6a7fbc48fbfbc2c0f9f01800.md), [Acqui
 Transfer · [Sections 2,8,12](knowledge-base.md)
 
 Chat evidence · [ai tools](codex://threads/01a21f6d-d90e-7702-a575-535a0b4c88de), [neegy nucleus](codex://threads/01a0e90e-e256-7ee1-8ba2-92e24c338226)
+
+## Rep setup and access verification
+
+The assigned manager verifies the joined account, tool access and lead pool. The rep submits an access test in Nucleus. Leo holds the operational records and live calling requires separate competency approval.
+
+[Open playbook](../vault/FHB%20Operations/Playbooks/Rep%20setup%20and%20access%20verification.md) · [n8n definition](../n8n/training.json)
+
+Nucleus · [Working With Us](nucleus/6ac81878b3919bbd7affec7e.md), [Setting Expectations for Acquisitions](nucleus/6a7fafb22c464268c6fb0ab0.md)
+
+Transfer · [Sections 5,7,9,12](knowledge-base.md)
+
+Chat evidence · [neegy nucleus](codex://threads/01a0e90e-e256-7ee1-8ba2-92e24c338226), [ai tools](codex://threads/01a21f6d-d90e-7702-a575-535a0b4c88de), [all in all](codex://threads/01a1b36a-9b5e-7743-80b8-7387f5df834f)

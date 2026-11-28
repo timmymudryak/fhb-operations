@@ -12,6 +12,12 @@ function edits(file, replacements) {
 
 export function currentGuidance(base,app,home) {
   const directory = join(app,'src');
+  cpSync(join(base,'front/RepAccess.jsx'),join(directory,'pages/RepAccess.jsx'));
+  cpSync(join(base,'../vault/FHB Operations/Playbooks/Rep setup and access verification.md'),join(directory,'pages/RepAccess.md'));
+  edits(join(directory,'App.jsx'),[
+    ["import Onboarding from '@/pages/Onboarding';","import Onboarding from '@/pages/Onboarding';\nimport RepAccess from '@/pages/RepAccess';"],
+    ['<Route path="/onboarding"','<Route path="/onboarding/rep-access" element={<RepAccess />} />\n          <Route path="/onboarding"']
+  ]);
   cpSync(join(base,'front/CurrentInstructions.jsx'), join(directory,'components/CurrentInstructions.jsx'));
   const imports = "import CurrentInstructions, {guidanceText} from '@/components/CurrentInstructions';\nimport {api} from '@/api/base44Client';\n";
   edits(join(directory,'pages/DocumentView.jsx'),[
@@ -44,6 +50,8 @@ export function currentGuidance(base,app,home) {
     ['  function renderAction() {','  const instructions=currentInstructions[assignment.task_id] || assignment.instructions;\n  function renderAction() {'],
     ['{assignment.instructions && <p','{instructions && <p'],
     ['{assignment.instructions}</p>','{instructions}</p>']
+    ,['to={TASK_TO_SECTION[assignment.task_id] ?', 'to={assignment.resource_doc_id === "6ac427a1e21111fccad6866c" ? "/onboarding/rep-access" : TASK_TO_SECTION[assignment.task_id] ?']
+    ,['{TASK_TO_SECTION[assignment.task_id] ? "Read in Bible"', '{assignment.resource_doc_id === "6ac427a1e21111fccad6866c" ? "Rep setup and access verification" : TASK_TO_SECTION[assignment.task_id] ? "Read in Bible"']
   ]);
   edits(join(directory,'lib/selfReviewQuestions.js'),[
     ['How comfortable are you with the PandaDoc contract process?', 'How comfortable are you preparing and tracking a contract in Leo?']

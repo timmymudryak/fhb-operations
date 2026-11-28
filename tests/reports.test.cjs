@@ -11,6 +11,20 @@ function render(key, packet) {
   return run({first: () => ({json: {packet}})})[0].json.markdown;
 }
 const when = '2026-11-27T20:00:00Z';
+test('reconciliation shows the dated evidence, intentional conversions and recorded exceptions', () => {
+  const packet={batch:'example',prepared:when,checked:when,imported:when,driveAt:when,lineageAt:when,
+    driveRows:5,trainingFiles:2,summary:{source_rows:21,fields:105,tables:2,missing_rows:0,additional_rows:1,
+      different_rows:2,different_rows_with_local_history:1,verified_map_routes:3,credential_fields_separated:1,
+      joined_accounts:3,source_invitations:4,roster_fields:18,unmatched_references:1},
+    tables:[{name:'Document',export_rows:21,independent_rows:22,missing_count:0,rows_with_field_differences:2}],
+    relationships:[{entity:'Snippet',field:'document_id',parent:'Document',unmatched:1,references:10}]};
+  const report=render('sourceaudit',packet);
+  assert.match(report,/19 of 21 original business records reconciled/);
+  assert.match(report,/2 records with changed fields, including 1 with a recorded independent edit/);
+  assert.match(report,/3 geography settings/);
+  assert.match(report,/2 files matched the original manifest/);
+  assert.match(report,/historical fragments/);
+});
 function task(id, extra = {}) {
   return {id, lead_id: 'case-' + id, title: 'Check evidence ' + id, owners: ['Sample rep'], due_at: '2026-11-26T19:00:00Z', address: 'Sample ' + id, ...extra};
 }
@@ -62,6 +76,10 @@ test('signed deal decisions require current matching evidence and generic tasks'
   const both=render('deals',{...base,deals:[shared]});
   assert.match(both.split('## Tim’s decision queue')[1].split('## Cris’s intervention queue')[0],/Review the written JV/);
   assert.match(both.split('## Cris’s intervention queue')[1].split('## Tim decision')[0],/Resolve the access hold/);
+  const due={...d,actionReview:{...review,priority:'immediate',review_after:'2026-11-27T19:00:00Z'}};
+  assert.match(render('deals',{...base,deals:[due]}),/Checkpoints that need fresh confirmation/);
+  assert.doesNotMatch(render('deals',{...base,captured:'2026-11-27T18:59:59Z',deals:[due]}),/Checkpoints that need fresh confirmation/);
+  assert.match(render('deals',{...base,deals:[{...due,evidenceCheck:null}]}),/Previously reported immediate concerns awaiting verification/);
   for(const altered of [{...d,evidenceCheck:null},{...d,evidenceCheck:{...d.evidenceCheck,fingerprint:'later',feeds:{texts:{sha256:'v2'}}}},{...d,actionReview:null}]){
     const out=render('deals',{...base,deals:[altered]});
     assert.match(out,/1 needing evidence review/);assert.doesNotMatch(out,/## Tim decision/);

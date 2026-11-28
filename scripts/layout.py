@@ -18,6 +18,7 @@ IDS = {
     "FHBOnboarding001":"onboarding", "FHBTaskDesk00001":"tasks", "FHBDealDesk00001":"deals",
     "FHBFinance000001":"finance", "FHBMarketing0001":"marketing", "FHBHandoff000001":"handoffs",
     "FHBHealth0000001":"health", "FHBLocalAI000001":"ai", "FHBTraining00001":"training",
+    "FHBSourceAudit01":"sourceaudit",
 }
 NOTE_DIRS = ("Playbooks","Reference","Templates","Decisions")
 SETTINGS = ("app.json","appearance.json","core-plugins.json","templates.json","graph.json")

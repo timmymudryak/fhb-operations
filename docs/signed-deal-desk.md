@@ -16,6 +16,8 @@ The desktop check **Check signed deals for owner decisions** is scheduled daily 
 4. Apply the private decision through the signed-deal runner. It checks the property, evidence fingerprint, source record, date, route, required fields and duplicate references before rendering the report. Check the published note and run receipt for the same batch.
 5. A new commitment, change of terms, access restriction or safety report takes priority over an old generic reminder. A proposed decision stays conditional until its proof is in the file.
 
+Each reviewed file can have a dated internal evidence recheck. At the first capture after that time the file returns for review even if Leo has received no new activity. The report keeps the last supported owner and action visible and lists the proof to obtain. An immediate concern stays visible when a source read fails. A source change or passed checkpoint requires a fresh review before recording a new decision. Set the next internal recheck separately from a contractual closing date or a promised visit.
+
 ## Restore on another computer
 
 Restore the operations studio, its n8n workflows, the vault and encrypted report inputs using [new-computer recovery](recovery.md). A saved capture can reproduce the last verified report. The authorized Leo connection is required for new evidence. Run the fresh check once, confirm its source time in the published report, then attach the twice-daily schedule to the restored project.

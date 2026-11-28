@@ -16,6 +16,12 @@ Open **Open FHB Nucleus.command** in Operations Studio on the operations Mac. It
 
 ## Run and recover
 
+The November 28 field audit compared 444,082 original records and 9,311,072 comparable fields. All source IDs matched. Three geography settings now point to the local copies. The cities and topology files matched byte for byte and all decoded county-map values matched. One retired credential was separated. The private archive retains the 26 original table exports. Twenty-five match the exported bytes and the settings copy clears the retired credential.
+
+The dated Drive backup corroborated 713 records across six knowledge tables. Its export omitted the 35 snippets with missing parent records. The full source-table copy recovered those snippets and the source history identified all three original procedure titles. The same audit found the old new-rep management link pointed to a procedure deleted on October 6. The current assignment opens the [replacement setup playbook](../vault/FHB%20Operations/Playbooks/Rep%20setup%20and%20access%20verification.md).
+
+The encrypted source archive also contains the acquisition training ZIP and its original manifest. All 16 original resources matched their expected byte counts and hashes. The [source reconciliation workflow](../n8n/sourceaudit.json) reports the source dates, table counts and remaining historical references in Obsidian and the administrator’s Nucleus desk.
+
 The [private releases](https://github.com/timmymudryak/fhb-operations/releases) hold the encrypted recovery packages. The [Nucleus recovery workflow](https://github.com/timmymudryak/fhb-operations/actions/workflows/nucleus-recovery.yml) downloads a matched system and recording library, verifies both digests, starts the restored application and exercises the real operator screens’ underlying requests.
 
 ### On a replacement computer

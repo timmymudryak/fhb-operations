@@ -63,6 +63,15 @@
     "published_definition": null
   },
   {
+    "id": "FHBSourceAudit01",
+    "name": "FHB · Nucleus source reconciliation",
+    "definition": "n8n/sourceaudit.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
+  },
+  {
     "id": "FHBTaskDesk00001",
     "name": "FHB · Task ownership and deadlines",
     "definition": "n8n/tasks.json",

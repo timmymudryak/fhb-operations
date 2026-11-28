@@ -14,6 +14,7 @@
 | Which source is current enough for this decision? | [[Source coverage and freshness]] |
 | Which training assignment can move now, and who owns it? | [[Training handoffs]] |
 | Where are the complete SOPs, edited versions and scripts? | [[Nucleus knowledge library]] |
+| Did the Base44 records, fields and training resources transfer? | [[Nucleus source reconciliation]] |
 
 **Refresh operations** reads the live Leo open-task queue and transaction desk through the Mac’s existing authorized connection, reads the local finance and marketing foundation, and publishes six reports. A failed Leo read uses the last complete capture if available. Check its time and read mode in the source report. A new run does not update a bank reconciliation or re-evaluate a previously reviewed owner decision.
 
@@ -36,6 +37,7 @@ For an internal handoff, choose **New internal handoff**, fill in the Obsidian p
 | Local AI drafting | [Open workflow](http://127.0.0.1:5783/workflow/FHBLocalAI000001) |
 | Team onboarding example | [Open workflow](http://127.0.0.1:5783/workflow/FHBOnboarding001) |
 | Current rep training assignments | [Open workflow](http://127.0.0.1:5783/workflow/FHBTraining00001) · [Refresh from Nucleus](../../outputs/FHB%20Operations%20Studio/Refresh%20training.command) |
+| Nucleus export and source checks | [Open workflow](http://127.0.0.1:5783/workflow/FHBSourceAudit01) |
 
 The editor runs on this Mac. The vault actions also work when the editor is closed. Running an individual workflow in the editor uses its latest prepared input packet and saves a rendered note in the local exchange folder. The vault actions prepare inputs, run workflows, verify new output and publish the results here.
 

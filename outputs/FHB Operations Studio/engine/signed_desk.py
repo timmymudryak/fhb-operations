@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import uuid
 
-from deal_evidence import generic
+from deal_evidence import generic, read_decisions
 from leo_reader import capture
 from paths import EXCHANGE, FOUNDATION, STATE, atomic, vault
 from prepare import packet
@@ -20,17 +20,29 @@ ROUTES = {"Tim decision", "Cris intervention", "Prepare for decision", "Waiting 
 FIELDS = ("owner", "waiting_on", "action", "checkpoint", "proof", "escalation", "basis")
 DATES = ("editedAt", "createdAt", "startedAt", "created_at", "showing_at", "completed_at", "due_at",
          "updatedAt", "attemptedOn", "start_at", "starts_at", "startAt", "scheduled_at")
-STAMP_FIELDS = {"deal": (), "open_tasks": ("due_at",)}
 
 
 def reviewed():
-    records = {}
-    for file in sorted(DECISIONS.glob("*.json")):
-        for row in read_json(file)["decisions"]:
-            prev = records.get(row["lead_id"])
-            if prev is None or prev["reviewed_at"] < row["reviewed_at"]:
-                records[row["lead_id"]] = row
-    return records
+    return read_decisions(DECISIONS)
+
+
+def timestamp(value):
+    stamp=datetime.fromisoformat(value.replace("Z","+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("Include the time zone on an operational recheck")
+    return stamp.astimezone(timezone.utc)
+
+
+def timing(row):
+    priority=row.get("priority","normal")
+    if priority not in ("immediate","normal"):
+        raise ValueError("Priority must be immediate or normal")
+    after=row.get("review_after")
+    if after:
+        if timestamp(after)<=datetime.now(timezone.utc):
+            raise ValueError("Choose a future operational evidence recheck")
+        after=timestamp(after).isoformat()
+    return {"priority":priority,"review_after":after}
 
 
 def render_deals(census, mode):
@@ -62,7 +74,9 @@ def triage(census, history):
                        and previous.get("fingerprint") == source.get("fingerprint"))
         changed = [name for name, feed in source.get("feeds", {}).items()
                    if feed != previous.get("feeds", {}).get(name)]
-        decisions.append({"lead_id": key, "address": deal["address"], "verified": matches,
+        due=bool(matches and previous.get("review_after") and timestamp(census["captured_at"])>=timestamp(previous["review_after"]))
+        decisions.append({"lead_id": key, "address": deal["address"], "verified": matches and not due,
+                          "evidence_matches":matches,"checkpoint_due":due,
                           "source_complete": bool(source.get("complete")), "changed": changed,
                           "route": previous.get("route") if matches else "Evidence review",
                           "additional_routes": [a["route"] for a in previous.get("additional", [])] if matches else []})
@@ -137,7 +151,7 @@ def validate_draft(row, current, facts, previous):
             raise ValueError("An additional decision needs an accountable owner, action, checkpoint and proof")
         additional.append({k: action[k].strip() for k in ("route", *fields)})
         recorded_routes.add(action["route"])
-    return {**{k: row[k].strip() for k in FIELDS}, "schema": current["schema"], "lead_id": row["lead_id"],
+    return {**{k: row[k].strip() for k in FIELDS}, **timing(row), "schema": current["schema"], "lead_id": row["lead_id"],
             "route": row["route"], "fingerprint": current["fingerprint"], "feeds": current["feeds"],
             "references": clean, "additional": additional, "reviewed_at": datetime.now(timezone.utc).isoformat()}
 
@@ -171,6 +185,25 @@ def apply_decisions(draft):
     return result
 
 
+def set_checkpoints(draft):
+    census=read_json(STATE/"sources/leo.json")
+    history=reviewed()
+    matches={r["lead_id"] for r in triage(census,history) if r["evidence_matches"]}
+    seen=set()
+    changes=[]
+    for entry in read_json(draft)["checkpoints"]:
+        key=entry["lead_id"]
+        if key in seen or key not in matches or any(history[key][f]!=entry.get(f) for f in ("fingerprint","reviewed_at")):
+            raise ValueError("The selected evidence or review changed. Run a fresh check.")
+        seen.add(key)
+        changes.append({"lead_id":key,"fingerprint":entry["fingerprint"],"reviewed_at":entry["reviewed_at"],
+                        "set_at":utc(),**timing(entry)})
+    if not changes:raise ValueError("No operational rechecks supplied")
+    name=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")+"-"+uuid.uuid4().hex[:6]
+    save_json(DECISIONS/(name+".json"),{"schema":1,"decisions":[],"checkpoints":changes})
+    return {"updated":len(changes),"run":render_deals(census,"Saved Leo capture with updated operational rechecks")}
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     ap = argparse.ArgumentParser(description=__doc__)
@@ -178,7 +211,11 @@ if __name__ == "__main__":
     modes.add_parser("check")
     apply = modes.add_parser("apply")
     apply.add_argument("draft", type=Path)
+    checks=modes.add_parser("set-checkpoints")
+    checks.add_argument("draft",type=Path)
     args = ap.parse_args()
     with lock():
-        result = refresh() if args.action == "check" else apply_decisions(args.draft)
+        if args.action=="check":result=refresh()
+        elif args.action=="set-checkpoints":result=set_checkpoints(args.draft)
+        else:result=apply_decisions(args.draft)
     print(json.dumps(result, indent=2))

@@ -44,18 +44,35 @@ def training_packet(system, batch, origin):
             "origin": origin.rstrip("/"), "program": curriculum, "records": records}
 
 
-def refresh(system, origin):
+def audit_packet(system, batch):
+    candidates=sorted((system/"audits").glob("import-fields-*.json"),key=lambda p:p.stat().st_mtime_ns)
+    if not candidates:raise ValueError("Run the Nucleus import field audit before publishing its report")
+    audit=read_json(candidates[-1])
+    lineage=read_json(system/"source-archive/lineage.json")
+    return {"batch":batch,"prepared":utc(),"sourceImport":read_json(system/"import-receipt.json")["checked"],
+            "imported":read_json(system/"import-receipt.json")["checked"],"summary":audit["summary"],
+            "checked":audit["checked"],"driveAt":lineage["drive"]["exported_at"],"lineageAt":lineage["checked"],
+            "driveRows":sum(x["matched_rows"] for x in lineage["drive"]["tables"].values()),
+            "trainingFiles":len(lineage["training"]["files"]),
+            "relationships":[{k:r[k] for k in ("entity","field","parent","unmatched","references")}
+                             for r in audit["reference_coverage"] if r["unmatched"]],
+            "tables":[{"name":name,**{k:row[k] for k in ("export_rows","independent_rows","missing_count","rows_with_field_differences")}}
+                      for name,row in sorted(audit["tables"].items())]}
+
+
+def refresh(system, origin, mode="training"):
     batch = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
-    data = training_packet(system.resolve(), batch, origin)
-    save_json(EXCHANGE / "input/training.json", data)
+    data = training_packet(system.resolve(), batch, origin) if mode=="training" else audit_packet(system.resolve(),batch)
+    save_json(EXCHANGE / "input" / (mode+".json"), data)
     dest = vault() / "FHB Operations/Reports"
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
     (EXCHANGE / "out").mkdir(mode=0o700, parents=True, exist_ok=True)
-    report = render(["training"], batch, dest)
+    report = render([mode], batch, dest)
     save_json(STATE / "receipts" / (batch + ".json"), {"run": batch, "time": data["prepared"],
-              "action": "training", "source": "Independent Nucleus", "source_import": data["sourceImport"],
-              "reports": {"training": report["training"]}})
-    return dest / "Training handoffs.md"
+              "action": mode, "source": "Independent Nucleus", "source_import": data["sourceImport"],
+              "reports": {mode: report[mode]}})
+    from flows import FLOWS
+    return dest / (FLOWS[mode][2]+".md")
 
 
 if __name__ == "__main__":
@@ -63,6 +80,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", type=Path, default=Path(os.environ.get("FHB_NUCLEUS_SYSTEM", DEFAULT)))
     parser.add_argument("--origin", default=os.environ.get("FHB_NUCLEUS_ORIGIN", "http://127.0.0.1:5797"))
+    parser.add_argument("--report",choices=("training","sourceaudit"),default="training")
     args = parser.parse_args()
     with lock():
-        print(refresh(args.system, args.origin))
+        print(refresh(args.system, args.origin,args.report))

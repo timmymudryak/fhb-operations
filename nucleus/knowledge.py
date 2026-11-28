@@ -188,9 +188,17 @@ def pages(db, origin, sources=None):
     if unlinked:
         archived = ["# Fragments without a source procedure", "",
                     "These records have no matching parent document in the production export. Approval and current use need independent evidence.", ""]
-        for kind, item in unlinked:
-            archived += ["## " + (item.get("label") or item.get("section_label") or kind), "",
-                         kind + " " + item["id"] + " · Original parent " + str(item.get("document_id")), "", text(item.get("body")), ""]
+        parents=defaultdict(list)
+        for kind,item in unlinked:
+            parents[item.get("document_id")].append((kind,item))
+        for parent, parts in sorted(parents.items(),key=lambda pair:str(pair[0])):
+            names=sorted({h["document_title"] for h in history[parent] if h.get("document_title")})
+            archived += ["## " + (" / ".join(names) if names else "Unidentified source procedure"),"",
+                         "Original document ID `" + str(parent) + "`. "
+                         + ("The retained source change history records the title." if names else "The retained history provides no title."),""]
+            for kind,item in sorted(parts,key=lambda pair:(pair[1].get("order") or 0,pair[1]["id"])):
+                archived += ["### " + (item.get("label") or item.get("section_label") or kind), "",
+                             kind + " " + item["id"], "", text(item.get("body")), ""]
         result["Fragments without a source procedure.md"] = "\n".join(archived)
         landing += ["[Review " + str(len(unlinked)) + " fragments without a source procedure](Fragments%20without%20a%20source%20procedure.md)", ""]
     landing += ["[Playbook evidence map](" + evidence_base + "playbook-evidence.md) · [Knowledge-base sections](" + evidence_base + "knowledge-base.md) · [Leo project conversations](" + evidence_base + "chats.md)", ""]

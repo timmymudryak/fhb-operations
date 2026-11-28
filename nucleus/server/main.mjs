@@ -9,6 +9,7 @@ import { bindRequest, opaque, digest } from './sdk.mjs';
 import { mapName, saveMap } from './geography.mjs';
 import { adsInbox } from './ads.mjs';
 import { readReport } from './reports.mjs';
+import { trainingOriginals } from './training-originals.mjs';
 import { slackSearch } from './slack.mjs';
 import { googleLogin } from './google.mjs';
 
@@ -135,6 +136,15 @@ async function serve(req,res){
     }
     if(path==='/local/operations' && req.method==='GET'){
       send(res,200,readReport(process.env.FHB_NUCLEUS_REPORTS || join(system,'reports'),user,url.searchParams.get('desk')||'signed'));return;
+    }
+    if(path==='/local/original-training' && req.method==='GET'){
+      const id=url.searchParams.get('file');
+      if(id===null){send(res,200,trainingOriginals(system,user));return;}
+      const {bytes,name,type}=trainingOriginals(system,user,id);
+      const encoded=encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+      res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, no-store','Content-Length':bytes.length,
+        'Content-Disposition':"attachment; filename*=UTF-8''"+encoded});
+      res.end(bytes);return;
     }
     if(path==='/local/version' && req.method==='GET'){send(res,200,{version:store.db.prepare('SELECT coalesce(max(sequence),0) AS v FROM changes').get().v});return;}
     if(path.startsWith('/local/media/') && req.method==='GET'){streamMedia(req,res,mediaGrants.get(path.split('/').pop()),user);return;}

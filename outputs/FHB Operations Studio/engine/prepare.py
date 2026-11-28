@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from paths import FOUNDATION, vault
+from deal_evidence import read_decisions
 
 def rows(db, sql): return [dict(r) for r in db.execute(sql)]
 def cents(n): return int(Decimal(str(n)) * 100)
@@ -111,12 +112,7 @@ def packet(leo,batch,now,source_mode):
         sr=max((FOUNDATION/'evidence/signed-deal-reviews').glob('*.json'),key=lambda p:p.name)
         reviewed=json.loads(sr.read_text());by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
         task_review=reviewed_tasks(FOUNDATION)
-        action_records = {}
-        for file in sorted((FOUNDATION/'evidence/signed-next-actions').glob('*.json')):
-            for item in json.loads(file.read_text())['decisions']:
-                previous = action_records.get(item['lead_id'])
-                if previous is None or previous['reviewed_at'] < item['reviewed_at']:
-                    action_records[item['lead_id']] = item
+        action_records = read_decisions(FOUNDATION/'evidence/signed-next-actions')
         deals = [dict(row, review=by_id.get(row['id']),
                       actionReview=action_records.get(row['id']),
                       evidenceCheck=leo.get('deal_evidence', {}).get(row['id']))

@@ -87,6 +87,20 @@ def exercise(system, origin, media_hashes=None):
     check(0 < len(view_docs) < counts["Document"], "Viewer SOP scope mismatch")
     viewer.call("/local/operations", expected=403)
     check("Signed deal" in admin.call("/local/operations")["markdown"], "Missing signed-deal report")
+    if (system / "source-archive/acquisitions-onboarding/resources").is_dir():
+        viewer.call("/local/operations?desk=sourceaudit", expected=403)
+        viewer.call("/local/original-training", expected=403)
+        source_audit = admin.call("/local/operations?desk=sourceaudit")
+        check("Nucleus source reconciliation" in source_audit["markdown"], "Missing n8n source audit")
+        manifest = json.loads((system / "source-archive/acquisitions-onboarding/Source-Manifest.json").read_text())
+        files = admin.call("/local/original-training")
+        check({(f["name"],f["id"],f["bytes"]) for f in files} ==
+              {(m["path"],m["sha256"],m["bytes"]) for m in manifest}, "Original training index differs")
+        for file in files:
+            content = admin.call("/local/original-training?file="+file["id"], raw=True)
+            check(hashlib.sha256(content).hexdigest()==file["id"], "An original training download differed")
+        viewer.call("/local/original-training?file="+files[0]["id"], expected=403)
+        passed.append("Admin reconciliation report and all "+str(len(files))+" original training files by content hash")
     viewer.entity("AppSetting","list","id",100, status=200)
     check(not viewer.entity("AppSetting","filter",{"key":"ads_webhook_secret"}), "Viewer can see the Ads credential")
     admin.entity("User","delete",owner["id"],status=409)

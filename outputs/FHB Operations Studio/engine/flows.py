@@ -14,6 +14,7 @@ REPORTS = {
 FLOWS = {**REPORTS,
     'ai': ('Local AI drafting desk','FHBLocalAI000001','Local AI draft',[]),
     'training': ('Training handoffs','FHBTraining00001','Training handoffs',[]),
+    'sourceaudit': ('Nucleus source reconciliation','FHBSourceAudit01','Nucleus source reconciliation',[]),
 }
 ENGINE=ROOT/'engine'
 def workflow(key):

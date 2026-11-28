@@ -8,7 +8,7 @@ function cells(row) {
   return row.slice(1,-1).split(/(?<!\\)\|/).map(cell=>cell.trim());
 }
 
-function ReportText({text}) {
+export function ReportText({text}) {
   const lines=text.split('\n');
   const blocks=[];
   let prose=[];
@@ -37,6 +37,25 @@ function ReportText({text}) {
   return blocks;
 }
 
+function OriginalTraining(){
+  const [files,setFiles]=useState([]);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let current=true;
+    api('/local/original-training',{},'GET').then(rows=>{if(current)setFiles(rows);})
+      .catch(err=>{if(current)setError(err.message);});
+    return ()=>{current=false;};
+  },[]);
+  return <details className="rounded-lg border p-4">
+    <summary className="cursor-pointer font-semibold">Original acquisition training files{files.length?' ('+files.length+')':''}</summary>
+    {error&&<p role="status">{error}</p>}
+    <p className="my-2 text-sm">These files preserve the training material delivered to FHB. Use the current playbook when a procedure has changed.</p>
+    <ul className="list-disc space-y-1 pl-5">{files.map(file=><li key={file.name}>
+      <a className="underline" href={'/local/original-training?file='+encodeURIComponent(file.id)}>{file.name}</a>
+    </li>)}</ul>
+  </details>;
+}
+
 export default function Operations(){
   const [search]=useSearchParams();
   const desk=search.get('desk')||'signed';
@@ -61,6 +80,7 @@ export default function Operations(){
     </nav>
     {desk==='marketing'&&<Link className="mb-4 inline-block text-sm underline" to="/channel-performance?view=archive">Historical Monday channel report</Link>}
     <article className="doc-body mx-auto max-w-4xl space-y-4 pb-12">
+      {desk==='sourceaudit'&&<OriginalTraining/>}
       <ReportText text={split<0?clean:clean.slice(0,split)}/>
       {split>=0&&<details><summary className="cursor-pointer font-semibold">All active and parked files</summary><ReportText text={clean.slice(split)}/></details>}
     </article>

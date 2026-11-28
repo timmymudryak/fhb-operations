@@ -67,6 +67,10 @@ def stage_system(system, staged, reports, library=None):
             raise ValueError("Missing system component: " + folder)
         for item in files(system / folder):
             private_copy(item, staged / item.relative_to(system))
+    for folder in ("source-archive", "audits"):
+        if (system/folder).is_dir():
+            for item in files(system/folder):
+                private_copy(item,staged/item.relative_to(system))
     if reports:
         for item in reports.glob("*.md"):
             private_copy(item, staged / "reports" / item.name)

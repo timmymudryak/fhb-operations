@@ -1,5 +1,21 @@
 # FHB operations build and verification log
 
+## Saturday, November 28 operations rebuild
+
+The renewed work block began at 11:30 a.m. Pacific. Times below identify completed checks. The private reports contain case details and the public-facing tables in this log contain counts only.
+
+| Pacific time | Verified work |
+| --- | --- |
+| 11:38 a.m. | Reviewed the 15 signed deal files with generic reminders against their Leo activity. |
+| 11:46 a.m. | Independent import completed for the 26 production tables. Joined profiles and the pending invitations were retained separately. |
+| 12:07 p.m. | Rechecked a newly reported property safety issue and brought the immediate decision to the owners. |
+| 12:25 p.m. | Verified restoration from private GitHub and authenticated playback of all 32 original recording references on a clean machine. [Hosted restore](https://github.com/timmymudryak/fhb-operations/actions/runs/46186333546) |
+| 12:32 p.m. | Ran the native training workflow and checked the next assignment against the original curriculum and quiz prerequisites. |
+| 12:36 p.m. | Restored the system and recordings with a replacement computer's new key. [Recovery verification](https://github.com/timmymudryak/fhb-operations/actions/runs/46187274355) |
+| 12:51 p.m. | Compared 9,311,072 fields across 444,082 original records, verified all three map routes and recovered the titles of three removed scripts from the original change history. |
+| 12:54 p.m. | Rechecked all 15 signed files in Leo and recorded the next internal evidence checkpoints. |
+| 12:57 p.m. | Ran the source reconciliation through n8n and opened its Obsidian report. All 16 original acquisition training files matched the original manifest. |
+
 ## Where Tim and Cris can work
 
 Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.

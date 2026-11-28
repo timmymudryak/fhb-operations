@@ -21,19 +21,36 @@ function signedActions(cohort) {
     const review = d.actionReview, check = d.evidenceCheck;
     const changed = (check?.complete && review) ? Object.keys(labels).filter(k => check.feeds?.[k]?.sha256 !== review.feeds?.[k]?.sha256) : [];
     const valid = !!(review && check?.complete && check.schema === review.schema && check.fingerprint === review.fingerprint && !changed.length);
-    return {d, review, changed, valid};
+    const due = valid && review.review_after && Date.parse(data.captured) >= Date.parse(review.review_after);
+    return {d, review, changed, valid, due};
   });
   const n = route => rows.filter(r => r.valid && (r.review.route === route || (r.review.additional || []).some(a=>a.route===route))).length;
   const open = rows.filter(r => !r.valid).length;
   title('Signed files with only a generic reminder');
   line('Generic-reminder review: '+rows.length+' files · '+n('Tim decision')+' Tim decision · '+n('Cris intervention')+' Cris intervention · '+n('Prepare for decision')+' preparing terms · '+open+' needing evidence review.');
   line('The person doing routine coordination can also be the assigned transaction coordinator. An owner intervention is a separate decision or unresolved blocker. Checkpoint times below are operational follow-ups unless the source states a contractual deadline.');
+  const byPriority=(a,b)=>Number(b.review?.priority==='immediate')-Number(a.review?.priority==='immediate')
+    || String(a.review?.review_after||'9999').localeCompare(String(b.review?.review_after||'9999'));
+  rows.sort(byPriority);
+  const unresolved=rows.filter(r=>!r.valid && r.review?.priority==='immediate');
+  if(unresolved.length){
+    title('Previously reported immediate concerns awaiting verification');
+    table(['File','Last accountable person','Last instruction','Evidence to confirm'],
+      unresolved.map(({d,review})=>[leo(d.id,d.address),value(review.owner),value(review.action),value(review.proof)]));
+  }
+  const expired=rows.filter(r=>r.due);
+  if(expired.length){
+    title('Checkpoints that need fresh confirmation');
+    table(['File','Accountable','Recheck was due','Evidence to confirm'],expired.map(({d,review})=>
+      [leo(d.id,d.address),value(review.owner),pt(review.review_after),value(review.proof)]));
+  }
   for (const route of ['Tim decision','Cris intervention']) {
     const actions = [];
     for (const {d,review,valid} of rows) {
       if (!valid) continue;
       for (const action of [review, ...(review.additional || [])]) {
-        if (action.route === route) actions.push([leo(d.id,d.address),value(action.owner),value(action.action),value(action.checkpoint)]);
+        if (action.route === route) actions.push([leo(d.id,d.address),value(action.owner),
+          (action===review && review.priority==='immediate'?'**Immediate** ':'')+value(action.action),value(action.checkpoint)]);
       }
     }
     if (actions.length) {
@@ -59,6 +76,7 @@ function signedActions(cohort) {
         line('**Accountable** '+value(review.owner)+' · **Waiting on** '+value(review.waiting_on)+'.');
         line('**Next action** '+value(review.action));
         line('**Checkpoint** '+value(review.checkpoint));
+        if(review.review_after) line('**Internal evidence recheck** '+pt(review.review_after)+'.');
         line('**Completion evidence** '+value(review.proof));
         for (const a of review.additional || []) {
           line('**Additional decision for '+value(a.owner)+'** '+value(a.action));

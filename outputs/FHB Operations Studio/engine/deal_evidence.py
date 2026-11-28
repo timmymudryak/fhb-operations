@@ -19,6 +19,22 @@ FEEDS = {
 READS = {spec[0] for spec in FEEDS.values()} | {"leo_lead_get"}
 
 
+def read_decisions(directory):
+    records, checkpoints = {}, []
+    for file in sorted(directory.glob("*.json")):
+        batch=json.loads(file.read_text())
+        for row in batch["decisions"]:
+            previous=records.get(row["lead_id"])
+            if previous is None or row["reviewed_at"]>previous["reviewed_at"]:
+                records[row["lead_id"]]=row
+        checkpoints.extend(batch.get("checkpoints",[]))
+    for mark in sorted(checkpoints,key=lambda item:item["set_at"]):
+        row=records.get(mark["lead_id"])
+        if row and all(row[k]==mark[k] for k in ("fingerprint","reviewed_at")):
+            row.update(review_after=mark["review_after"],priority=mark["priority"])
+    return records
+
+
 def fingerprint(value):
     canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
