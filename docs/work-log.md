@@ -16,6 +16,10 @@ Open the [operations desk](desk.md) for playbooks, source records and the latest
 
 ## Overnight observation
 
+After the build, a second clean clone recovered the November 28 checkpoint with a new recipient, enrolled the replacement installation after checking 73 tracked items, and completed a capture with zero changes. All six reports then ran through native n8n using the recovered inputs. The rebuilt overdue report matched 33 of 33 tasks. The GitHub run summary publishes the counts and the original Leo capture time. [Replacement-computer recovery](https://github.com/timmymudryak/fhb-operations/actions/runs/46181097606) · [Hosted counts](https://github.com/timmymudryak/fhb-operations/actions/runs/46181063174)
+
+### Local availability
+
 Tim requested a ten-hour block from Friday November 27 at 11:43 p.m. to Saturday November 28 at 9:43 a.m. Pacific. The local observer recorded four checks inside that window and one after it. Each observed check found eight workflows, 15 playbooks and matching GitHub and local revisions.
 
 | Pacific time | Time since prior observation |
