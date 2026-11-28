@@ -43,6 +43,16 @@ def assemble(cfg,stage):
     for name in [Path("captures")/capture/"finance.json",Path("evidence/2026-11-27/scope.json"),
                  sorted((f/"evidence/signed-deal-reviews").glob("*.json"))[-1].relative_to(f)]:
         copy(f/name,out/name)
+    reviews=sorted((f/"evidence/task-reviews").glob("*.json"))
+    if reviews:
+        task_source=reviews[-1]
+        review=json.loads(task_source.read_text())
+        limited={"rechecked_at":review["rechecked_at"],"cases":[
+            {"lead_id":case["lead_id"],"bucket":case["bucket"],"title":case["title"],"action":case["action"],
+             "condition":case.get("condition",""),"tasks":[{k:t.get(k) for k in ("id","title","owners","due_at")} for t in case["tasks"]]}
+            for case in review["cases"]]}
+        target=out/task_source.relative_to(f);target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_text(json.dumps(limited,ensure_ascii=False,indent=2))
     copy(leo,stage/"runtime/sources/leo.json")
     for p in (cfg["exchange"]/"input").glob("*.json"):copy(p,stage/"exchange/input"/p.name)
     for sub in ["Reports","Inbox"]:

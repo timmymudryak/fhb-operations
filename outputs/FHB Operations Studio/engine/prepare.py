@@ -85,11 +85,20 @@ def packet(leo,batch,now,source_mode):
         marketing=dict(periods=ads,campaigns=campaigns,scopeDate=scope['date'],matches=rows(db,'select result,count(*) as n from ppc_inquiries group by result order by n desc'))
         sr=max((FOUNDATION/'evidence/signed-deal-reviews').glob('*.json'),key=lambda p:p.name)
         reviewed=json.loads(sr.read_text());by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
+        task_reviews=sorted((FOUNDATION/'evidence/task-reviews').glob('*.json'))
+        task_review=None
+        if task_reviews:
+            tr=json.loads(task_reviews[-1].read_text())
+            task_review=dict(at=tr['rechecked_at'],cases=[{
+                'lead_id':case['lead_id'],'bucket':case['bucket'],'title':case['title'],
+                'action':case['action'],'condition':case.get('condition',''),
+                'tasks':[{k:task.get(k) for k in ('id','title','owners','due_at')} for task in case['tasks']]
+            } for case in tr['cases']])
         deals=[dict(row,review=by_id.get(row['id'])) for row in leo['deals']]
         by_addr={r['id']:r['address'] for r in deals}
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]
         return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],sourceMode=source_mode,
-                    reviewAt=reviewed['rechecked_at'],tasks=tasks,deals=deals,finance=finance,marketing=marketing,
+                    reviewAt=reviewed['rechecked_at'],taskReview=task_review,tasks=tasks,deals=deals,finance=finance,marketing=marketing,
                     intake=intake_records(v),gaps=rows(db,'select topic,coverage,next_evidence from gaps'),
                     foundation=(FOUNDATION/'Start Here.html').as_uri())
     finally:
