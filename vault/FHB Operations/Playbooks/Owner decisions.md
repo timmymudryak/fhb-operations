@@ -21,6 +21,8 @@ outcome: "A decision with a source and next action"
 
 Use [[Decision template]] for a reusable policy or system decision. Save a deal-specific answer against its property in Leo.
 
+If a reviewed task changes owner, wording or due time, reopen the Leo file before carrying its prior decision forward.
+
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#owner-decisions) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Owner%20decisions.md)
