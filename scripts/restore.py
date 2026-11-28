@@ -18,6 +18,7 @@ def environment(cfg):
     env=os.environ.copy()
     env.update(FHB_VAULT=str(cfg["vault"]),FHB_RUNTIME=str(cfg["runtime"]),FHB_EXCHANGE=str(cfg["exchange"]),
                FHB_FOUNDATION=str(cfg["foundation"]),FHB_N8N_BINARY=str(cfg["binary"]),
+               FHB_MACHINE_CONFIG=str(cfg["runtime"].parent/"machine.json"),FHB_GIT_STATE=str(cfg["runtime"]/"github"),
                N8N_USER_FOLDER=str(cfg["runtime"]/"n8n-data"),N8N_RESTRICT_FILE_ACCESS_TO=str(cfg["exchange"]),
                N8N_LISTEN_ADDRESS="127.0.0.1",N8N_HOST="127.0.0.1",N8N_PORT="5783",
                N8N_DIAGNOSTICS_ENABLED="false",N8N_VERSION_NOTIFICATIONS_ENABLED="false",
@@ -51,6 +52,8 @@ def restore(dest,binary,skip_import):
         command.write_text(text)
     opener=cfg["onboarding"]/"Open n8n.command"
     opener.write_text("#!/bin/zsh\n"+envline+'\nexec "$FHB_N8N_BINARY" start --open\n')
+    copilot=cfg["onboarding"]/"Open playbook with Copilot.command"
+    copilot.write_text("#!/bin/zsh\nset -eu\n"+envline+'\nexport PATH="$HOME/.local/bin:$PATH"\ncd -- "$FHB_VAULT"\nexec copilot\n')
     if not skip_import:
         subprocess.run([str(cfg["binary"]),"import:workflow","--input="+str(src)],env=env,check=True)
     print("Restored "+str(len(wfs))+" definitions to "+str(dest))

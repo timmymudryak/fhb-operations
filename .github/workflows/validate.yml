@@ -4,6 +4,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -18,6 +21,7 @@ jobs:
         with:
           node-version: '24.22.3'
       - run: python3 -B scripts/verify.py
+      - run: python3 -B -m unittest discover -s tests -p "test_*.py"
       - run: node --test 'outputs/External AI Tools/onboarding.test.cjs'
       - run: npm ci --prefix runtime --no-audit --no-fund
       - run: python3 -B tests/smoke.py

@@ -13,7 +13,21 @@ def activate(source,dest):
     if sentinel.exists():raise ValueError("Choose a fresh restore to preserve existing source records.")
     for incoming,out in [("foundation",cfg["foundation"]),("exchange",cfg["exchange"]),("runtime",cfg["runtime"]/"operations"),("vault",cfg["vault"])]:
         shutil.copytree(source/incoming,out,dirs_exist_ok=True)
+    # Keep the verified source package intact. Relocate only the installed working copies.
+    source_urls=set()
+    packets=cfg["exchange"]/"input"
+    foundation_url=(cfg["foundation"]/"Start Here.html").as_uri()
+    for path in packets.glob("*.json"):
+        packet=json.loads(path.read_text())
+        if isinstance(packet.get("foundation"),str) and packet["foundation"].startswith("file:"):
+            source_urls.add(packet["foundation"])
+            packet["foundation"]=foundation_url
+            path.write_text(json.dumps(packet,ensure_ascii=False,indent=2)+"\n")
     reports=cfg["vault"]/"FHB Operations/Reports"
+    for path in reports.glob("*.md"):
+        previous=path.read_text();updated=previous
+        for url in source_urls:updated=updated.replace(url,foundation_url)
+        if previous!=updated:path.write_text(updated)
     mapping={"Overdue Task Review.html":"Task ownership and deadlines","Signed Deal Review.html":"Signed deal handoff report"}
     for target,title in mapping.items():
         (cfg["foundation"]/target).write_text("<meta charset=utf-8><pre>"+escape((reports/(title+".md")).read_text())+"</pre>")

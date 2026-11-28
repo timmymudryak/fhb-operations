@@ -13,7 +13,13 @@ python3 -B scripts/restore.py --to "$HOME/FHB-recovered"
 ```
 
 3. In Obsidian, open `$HOME/FHB-recovered/YIMMY FHB3M` as a vault. Open **FHB Home**. The restoration localizes the desk links, creates a new n8n database, imports all saved workflows as inactive and installs the real working notes.
-4. On macOS use the studio’s launchers. On Linux use the runner with the settings in the generated machine.json. Use **Open n8n.command** for the editor. The first editor login belongs to the person setting up the new instance.
+4. On macOS use the studio’s launchers. On Linux or macOS use the command below to rebuild all six operational reports from the recovered inputs.
+
+```sh
+python3 -B scripts/run_recovered.py --system "$HOME/FHB-recovered" desk --saved
+```
+
+ Use **Open n8n.command** for the editor. The first editor login belongs to the person setting up the new instance.
 
 ## Recover the report inputs without the original Mac
 
