@@ -33,6 +33,10 @@ python3 nucleus/manage.py open --system "$HOME/FHB-restored/Nucleus"
 
 ## Production handoff
 
+### Training handoffs
+
+Run **Refresh training.command** in Operations Studio. The Training handoffs report in Obsidian and the administrator’s Nucleus operations desk reads each joined rep’s current assignments, recorded submissions, passing knowledge checks and approved script selection. Links open the assignment in the training workspace. The assignment’s recorded status, program version and required earlier stages determine who acts next. Older program assignments remain visible for reconciliation. The report includes the original import time and the time of any later independent training edit.
+
 The current custom domain still serves the Base44 production app. The independent system listens on the operations Mac. Shared team access requires a continuously running HTTPS host and approved sign-in configuration. Pending invitations need their own enrollment decisions. Slack delivery and search, Google Drive publication and the Google Ads sender each need their production connection rebound and tested before the original can be retired.
 
 Retain the source system during the comparison. Check the newest updates since the export by original ID, including changes and deletions. Confirm the roster, owner desk, SOP edits, rep training, authorized recording playback, Ads delivery and reporting against the intended host. Verify a complete new recovery checkpoint before changing the production domain.

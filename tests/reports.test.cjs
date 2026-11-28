@@ -58,6 +58,10 @@ test('signed deal decisions require current matching evidence and generic tasks'
   const d={id:'a',address:'Practice file',parked:false,tc:'Cris',dispo:'Cris',stage:'In escrow',actionReview:review,evidenceCheck:{schema:1,complete:true,fingerprint:'original',feeds}};
   const base={batch:'demo',captured:when,reviewAt:when,deals:[d],tasks:[{id:'t',lead_id:'a',title:'Follow up with seller/agent'}]};
   assert.match(render('deals',base),/1 files · 1 Tim decision/);
+  const shared={...d,actionReview:{...review,additional:[{owner:'Cris',route:'Cris intervention',action:'Resolve the access hold',checkpoint:'Before the visit'}]}};
+  const both=render('deals',{...base,deals:[shared]});
+  assert.match(both.split('## Tim’s decision queue')[1].split('## Cris’s intervention queue')[0],/Review the written JV/);
+  assert.match(both.split('## Cris’s intervention queue')[1].split('## Tim decision')[0],/Resolve the access hold/);
   for(const altered of [{...d,evidenceCheck:null},{...d,evidenceCheck:{...d.evidenceCheck,fingerprint:'later',feeds:{texts:{sha256:'v2'}}}},{...d,actionReview:null}]){
     const out=render('deals',{...base,deals:[altered]});
     assert.match(out,/1 needing evidence review/);assert.doesNotMatch(out,/## Tim decision/);
@@ -65,4 +69,26 @@ test('signed deal decisions require current matching evidence and generic tasks'
   for(const packet of [{...base,deals:[{...d,parked:true}]},{...base,tasks:[]},{...base,tasks:[...base.tasks,{id:'t2',lead_id:'a',title:'Obtain written lender clearance'}]}]){
     assert.match(render('deals',packet),/Generic-reminder review: 0 files/);
   }
+});
+
+test('training hands an eligible submission to its manager and preserves a prior required knowledge check', () => {
+  const program={version:'v1',stages:[{id:'first',order:0},{id:'next',order:1}],
+    tasks:[{id:'read',title:'Learn the procedure',stage:'first',order:0,required:true,prerequisites:[]},
+      {id:'submit',title:'Submit the exercise',stage:'next',order:0,required:true,prerequisites:['read']}],quizTaskIds:['read']};
+  const enrollment={id:'path',rep_id:'rep',rep_name:'Practice rep',manager_id:'mgr',program_version:'v1'};
+  const a=(id,status,kind)=>({id,rep_onboarding_id:'path',rep_id:'rep',task_id:id,task_title:program.tasks.find(t=>t.id===id).title,status,
+    responsible_person:'rep',completion_type:kind});
+  const records={User:[{id:'rep',full_name:'Practice rep'},{id:'mgr',full_name:'Practice manager'}],RepOnboarding:[enrollment],
+    OnboardingAssignment:[a('read','Reviewed','read'),a('submit','Submitted','submit')],QuizAttempt:[],ScriptSelection:[]};
+  const packet={batch:'test',prepared:when,sourceImport:when,origin:'http://127.0.0.1:5797',program,records};
+  let result=render('training',packet);
+  assert.match(result,/Practice rep \| \[Learn the procedure/);
+  assert.match(result,/0 of 2 complete/);
+  assert.doesNotMatch(result,/Review the submitted evidence/);
+  records.QuizAttempt.push({rep_id:'rep',task_id:'read',passed:true});
+  result=render('training',packet);
+  assert.match(result,/Practice manager \| \[Submit the exercise/);
+  assert.match(result,/Review the submitted evidence/);
+  records.User[0].status_pending_deletion=true;
+  assert.doesNotMatch(render('training',packet),/Review the submitted evidence/);
 });

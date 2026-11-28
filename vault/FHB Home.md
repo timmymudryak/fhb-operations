@@ -10,6 +10,8 @@
 | Decide whether Tim or Cris needs to step in | [[Owner decisions]] |
 | Understand a field, number, or date | [[FHB data dictionary]] |
 | Build or test an internal system | [[Systems workshop]] |
+| Look up a company SOP, script section or named snippet | [[Nucleus knowledge library]] |
+| See who owns the next training assignment | [[Training handoffs]] |
 
 ## Operating playbooks
 

@@ -70,5 +70,14 @@
     "active": false,
     "credential_bindings": [],
     "published_definition": null
+  },
+  {
+    "id": "FHBTraining00001",
+    "name": "FHB · Training handoffs",
+    "definition": "n8n/training.json",
+    "archived": false,
+    "active": false,
+    "credential_bindings": [],
+    "published_definition": null
   }
 ]

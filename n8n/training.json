@@ -1,0 +1,163 @@
+{
+  "id": "FHBTraining00001",
+  "name": "FHB · Training handoffs",
+  "active": false,
+  "nodes": [
+    {
+      "id": "f0ec09b0-9290-5be2-8ab3-cb34d97460b7",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e266e658-e15e-50fb-8a81-88f66a403e7e",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/training.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "4da318a2-96a7-5181-a4dc-64efc07731bf",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "0001277c-e1f1-502d-a79d-9e96899edc0e",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst {program, records} = data;\nconst definitions = new Map(program.tasks.map(task => [task.id, task]));\nconst stages = new Map(program.stages.map(stage => [stage.id, stage]));\nconst quizzes = new Set(program.quizTaskIds);\nconst people = new Map(records.User.filter(person => !person.status_pending_deletion).map(person => [person.id, person]));\nconst byStage = task => stages.get(task.stage)?.order ?? Number.MAX_SAFE_INTEGER;\nconst compare = (a,b) => byStage(a)-byStage(b) || a.order-b.order || a.id.localeCompare(b.id);\nconst required = program.tasks.filter(task => task.required).sort(compare);\nconst approvedScript = records.ScriptSelection.some(row => row.script_doc_id === '6ac5811db0fc1ffcd3f1d78b' && row.approved_variant);\nconst enrollments = records.RepOnboarding.filter(row => !row.legacy_onboarding && row.program_status !== 'Post-Program');\nconst enrollmentIds = new Set(records.RepOnboarding.map(row => row.id));\n\nline('Current path from the independent Nucleus. Original import '+pt(data.sourceImport)+'. Latest local training edit '+(data.lastEdit ? pt(data.lastEdit) : 'none recorded')+'.');\nline('Each row links to the rep’s assignment. A submitted exercise stays with its manager until the manager records the outcome.');\nfor (const enrollment of enrollments) {\n  const rep = people.get(enrollment.rep_id);\n  const manager = people.get(enrollment.manager_id);\n  const repName = enrollment.rep_name || rep?.full_name || 'Unidentified rep';\n  const path = data.origin+'/onboarding?rep='+encodeURIComponent(enrollment.id);\n  title(value(repName));\n  if (!rep || !manager) {\n    line('**Roster check** '+(!rep ? 'Match the enrollment to an eligible joined rep.' : 'Assign an eligible joined manager in Nucleus.')+' [Open training record]('+path+')');\n    if (!rep) continue;\n  }\n  const tasks = records.OnboardingAssignment.filter(row => row.rep_onboarding_id === enrollment.id && row.rep_id === enrollment.rep_id);\n  const passed = new Set(records.QuizAttempt.filter(row => row.rep_id === enrollment.rep_id && row.passed === true).map(row => row.task_id));\n  const grouped = new Map();\n  for (const row of tasks) {\n    const group=grouped.get(row.task_id)||[];\n    group.push(row);\n    grouped.set(row.task_id,group);\n  }\n  const complete = id => grouped.get(id)?.length === 1 && grouped.get(id)[0].status === 'Reviewed' && (!quizzes.has(id) || passed.has(id));\n  const links = task => '['+value(task.task_title)+']('+path+'&assignment='+encodeURIComponent(task.id)+')';\n  const requiredDone = required.filter(task => complete(task.id)).length;\n  line('**Assigned manager** '+value(manager?.full_name || 'Unassigned')+' · **Current required curriculum** '+requiredDone+' of '+required.length+' complete.');\n  const unknown = tasks.filter(task => !definitions.has(task.task_id));\n  const duplicate = [...grouped.entries()].filter(([,rows]) => rows.length > 1);\n  const missing = required.filter(task => !grouped.has(task.id));\n  if (duplicate.length) line('**Record reconciliation** Duplicate assignments for '+duplicate.map(([id])=>value(definitions.get(id)?.title || id)).join(', ')+'. The manager must resolve which record carries the evidence.');\n  if (missing.length) line('**Missing assignments** '+missing.map(task=>value(task.title)).join(', ')+'. The manager should restore the missing current assignments before relying on the completion count.');\n  if (enrollment.program_version !== program.version) line('**Program version check** The enrollment names '+value(enrollment.program_version || 'no version')+' and the current published curriculum is '+value(program.version)+'. Verify the correct path before approving advancement.');\n  const ready = [], held = [], optional = [];\n  for (const task of program.tasks.toSorted(compare)) {\n    const rows = grouped.get(task.id);\n    if (!rows || rows.length !== 1 || complete(task.id)) continue;\n    const a = rows[0];\n    const prior = [...(task.prerequisites || []), ...required.filter(other => byStage(other)<byStage(task)).map(other=>other.id)];\n    const first = prior.find(id=>!complete(id));\n    if (first) { held.push([task.id,first]); continue; }\n    let owner = a.responsible_person === 'manager' ? manager?.full_name : repName;\n    let next;\n    if (a.status === 'Blocked') {\n      owner = manager?.full_name;\n      next = 'Review the recorded blocker with the rep and record who can clear it.';\n    } else if (a.status === 'Needs Practice') {\n      owner = repName;\n      next = 'Complete the manager’s assigned practice and resubmit the evidence.';\n    } else if (quizzes.has(task.id) && !passed.has(task.id)) {\n      owner = repName;\n      next = 'Pass this assignment’s knowledge check. A passing attempt is required for the next stage.';\n    } else if (a.task_id === 'chk-live-calling-approval' && !approvedScript) {\n      owner = manager?.full_name;\n      next = 'Select the approved inbound script version, then review the live-calling checkpoint.';\n    } else if (a.status === 'Submitted' || a.completion_type === 'assessment') {\n      owner = manager?.full_name;\n      next = a.status === 'Submitted' ? 'Review the submitted evidence and record approval or the next practice exercise.' : 'Assess the rep against the checkpoint and record the outcome.';\n    } else if (a.completion_type === 'submit') {\n      owner = repName;\n      next = 'Submit the requested work and its evidence for manager review.';\n    } else {\n      next = 'Complete the exercise and record completion on the assignment.';\n    }\n    const row=[value(owner || 'Administrator to assign'),links(a),next,value(a.status)];\n    (task.required ? ready : optional).push(row);\n  }\n  if (ready.length) {\n    line('');line('**Ready now**');line('');\n    table(['Owner','Assignment','Next step','Recorded status'],ready);\n  } else if (requiredDone===required.length) line('All current required assignments have completion evidence.');\n  else line('No current required assignment can advance from this evidence. Review the missing records or blockers above.');\n  if (held.length) {\n    const blockers=new Map();\n    for (const [id,first] of held) if (definitions.get(id)?.required) blockers.set(first,(blockers.get(first)||0)+1);\n    for (const [id,count] of blockers) line('- '+count+' later required '+(count===1?'assignment waits':'assignments wait')+' first on '+value(definitions.get(id)?.title || id)+'.');\n  }\n  if (optional.length) {\n    line('');line('**Optional work available**');line('');\n    table(['Owner','Assignment','Next step','Recorded status'],optional);\n  }\n  if (unknown.length) {\n    const oldBlocked=unknown.filter(a=>a.status==='Blocked');\n    line('');line('**Earlier program** '+unknown.length+' preserved assignments fall outside the current curriculum. '+oldBlocked.length+' carry a blocked status.');\n    if(oldBlocked.length)line(oldBlocked.map(links).join(' · '));\n  }\n}\nif(!enrollments.length)line('No current onboarding enrollments in the source.');\nconst archived=records.RepOnboarding.length-enrollments.length;\nconst unmatched=records.OnboardingAssignment.filter(a=>!enrollmentIds.has(a.rep_onboarding_id)).length;\nline('');line('**Coverage** '+enrollments.length+' current enrollment(s), '+archived+' historical or post-program, '+records.OnboardingAssignment.length+' assignments, '+records.QuizAttempt.length+' knowledge-check attempts, '+unmatched+' assignments without a matching enrollment.');\nreturn finish('Training handoffs','Read '+pt(data.prepared)+' · [Open training in Nucleus]('+data.origin+'/onboarding)');\n"
+      }
+    },
+    {
+      "id": "fbba9e64-5c37-5db2-8e50-4465face6bd5",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "training.md"
+        }
+      }
+    },
+    {
+      "id": "3aa3b18b-7518-55bc-b061-89545cceb822",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/training.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

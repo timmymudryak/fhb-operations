@@ -28,9 +28,18 @@ function signedActions(cohort) {
   title('Signed files with only a generic reminder');
   line('Generic-reminder review: '+rows.length+' files · '+n('Tim decision')+' Tim decision · '+n('Cris intervention')+' Cris intervention · '+n('Prepare for decision')+' preparing terms · '+open+' needing evidence review.');
   line('The person doing routine coordination can also be the assigned transaction coordinator. An owner intervention is a separate decision or unresolved blocker. Checkpoint times below are operational follow-ups unless the source states a contractual deadline.');
-  const shared = rows.filter(r => r.valid && r.review.additional?.length);
-  for (const {d,review} of shared) {
-    line('**Multiple owners on '+value(d.address)+'** '+value(review.owner)+' owns the immediate action. '+review.additional.map(a=>value(a.owner)+' owns this decision: '+value(a.action)).join(' '));
+  for (const route of ['Tim decision','Cris intervention']) {
+    const actions = [];
+    for (const {d,review,valid} of rows) {
+      if (!valid) continue;
+      for (const action of [review, ...(review.additional || [])]) {
+        if (action.route === route) actions.push([leo(d.id,d.address),value(action.owner),value(action.action),value(action.checkpoint)]);
+      }
+    }
+    if (actions.length) {
+      title(route === 'Tim decision' ? 'Tim’s decision queue' : 'Cris’s intervention queue');
+      table(['File','Owner','What to do','When'],actions);
+    }
   }
   const labelsInOrder = ['Tim decision','Cris intervention','Prepare for decision','Waiting on third party','Scheduled checkpoint','Routine execution','Evidence review'];
   for (const route of labelsInOrder) {

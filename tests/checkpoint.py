@@ -24,16 +24,14 @@ def check(snapshot, summary=None):
     os.environ["FHB_FOUNDATION"] = str(snapshot / "foundation")
     os.environ["FHB_VAULT"] = str(snapshot / "vault")
     from prepare import packet
-    from flows import FLOWS
+    from flows import REPORTS
     from checkpoint_summary import render
 
     leo = json.loads((snapshot / "runtime/sources/leo.json").read_text())
     checked = datetime.now(timezone.utc).isoformat(timespec="seconds")
     data = packet(leo, "recovery", checked, "Recovered saved capture")
     reports = {}
-    for key, (_, _, title, _) in FLOWS.items():
-        if key == "ai":
-            continue
+    for key, (_, _, title, _) in REPORTS.items():
         workflow = json.loads((ROOT / "n8n" / (key + ".json")).read_text())
         node = next(n for n in workflow["nodes"] if n["type"].endswith(".code"))
         result = subprocess.run(["node", "-e", RENDER], text=True, capture_output=True, check=True,

@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.request
 import uuid
-from flows import FLOWS
+from flows import FLOWS, REPORTS
 from leo_reader import capture
 from paths import ROOT, RUNTIME, STATE, EXCHANGE, vault, atomic
 from prepare import packet, ai_input
@@ -146,7 +146,7 @@ def main():
                         print(source+'. Original capture: '+leo['captured_at']+'. '+str(err)[:160],flush=True)
                     else:save_json(sourcefile,leo)
                 master=packet(leo,batch,now,source)
-                keys=[k for k in FLOWS if k!='ai']
+                keys=list(REPORTS)
                 for key in keys:
                     fields=FLOWS[key][3]
                     save_json(EXCHANGE/'input'/(key+'.json'),{**{k:master[k] for k in fields},'batch':batch,'prepared':now,'sourceMode':source})

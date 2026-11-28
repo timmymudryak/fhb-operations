@@ -52,7 +52,7 @@ def serve(system,port,origin):
         node=Path(found)
     env={**os.environ,"FHB_NUCLEUS_SYSTEM":str(system),"FHB_NUCLEUS_PORT":str(port),"FHB_NUCLEUS_ORIGIN":origin}
     state=Path(os.environ.get("FHB_MACHINE_CONFIG",Path.home()/"Library/Application Support/FHB GitHub/machine.json"))
-    if state.is_file() and "FHB_NUCLEUS_REPORTS" not in env:
+    if system == DEFAULT.resolve() and state.is_file() and "FHB_NUCLEUS_REPORTS" not in env:
         env["FHB_NUCLEUS_REPORTS"]=str(Path(json.loads(state.read_text())["vault"])/"FHB Operations/Reports")
     with (system/"server.log").open("a") as log:
         child=subprocess.Popen([str(node),str(system/"server/main.mjs")],cwd=system,env=env,stdout=log,stderr=log,start_new_session=True)

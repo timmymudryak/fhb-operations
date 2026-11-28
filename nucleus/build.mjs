@@ -1,6 +1,6 @@
 import { cpSync, readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, renameSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 
@@ -16,6 +16,18 @@ const front=join(base,'front');
 for(const [name,path] of Object.entries({'AuthContext.jsx':'lib/AuthContext.jsx','base44Client.js':'api/base44Client.js','Login.jsx':'pages/Login.jsx','Operations.jsx':'pages/Operations.jsx'}))cpSync(join(front,name),join(app,'src',path));
 for(const name of ['Register','ResetPassword','ForgotPassword','Mfa','OAuthConsent'])writeFileSync(join(app,'src/pages',name+'.jsx'),"export {default} from './Login';\n");
 const appFile=join(app,'src/App.jsx');
+const onboardingPage=join(app,'src/pages/Onboarding.jsx');
+const repSelection='const [selectedRepId, setSelectedRepId] = useState(null);';
+let page=readFileSync(onboardingPage,'utf8');
+if(!page.includes(repSelection))throw Error('Expected training rep selector was missing.');
+writeFileSync(onboardingPage,page.replace(repSelection,"const [selectedRepId, setSelectedRepId] = useState(() => new URLSearchParams(window.location.search).get('rep'));"));
+const trainingView=join(app,'src/components/onboarding/OnboardingWorkspace.jsx');
+let workspace=readFileSync(trainingView,'utf8');
+const pick='const [selected, setSelected] = useState(null);';
+const focus='const [focusId, setFocusId] = useState(null);';
+if(!workspace.includes(pick)||!workspace.includes(focus))throw Error('Expected training task selector was missing.');
+workspace=workspace.replace(pick,"const linkedTask = assignments.find(row => row.id === new URLSearchParams(window.location.search).get('assignment'));\n  const [selected, setSelected] = useState(linkedTask && STAGES.some(s => s.id === linkedTask.stage) ? linkedTask.stage : null);");
+writeFileSync(trainingView,workspace.replace(focus,'const [focusId, setFocusId] = useState(linkedTask?.task_id || null);'));
 let routing=readFileSync(appFile,'utf8').replace("import { useEffect }", "import Operations from '@/pages/Operations';\nimport { useEffect }");
 const workRoute='<Route path="/work"';
 if(!routing.includes(workRoute))throw Error('Expected My Work route was missing.');
@@ -63,6 +75,13 @@ await esbuild.build({entryPoints:entries,outdir:out,outExtension:{'.js':'.mjs'},
     b.onResolve({filter:/^base44:runtime$/},()=>({path:'../server/sdk.mjs',external:true}));
   }}]});
 cpSync(join(base,'server'),join(home,'server'),{recursive:true});
+const shared=join(original,'base44/shared');
+const program=await import(pathToFileURL(join(shared,'onboardingProgram.ts')).href);
+const quizzes=await import(pathToFileURL(join(shared,'quizContent.ts')).href);
+const curriculum={version:program.PROGRAM_VERSION,stages:program.STAGES.map(({id,title,order})=>({id,title,order})),
+  tasks:program.TASKS.map(({id,stage,title,required,prerequisites,order})=>({id,stage,title,required,prerequisites,order})),
+  quizTaskIds:quizzes.QUIZ_TASK_IDS};
+writeFileSync(join(home,'server','training-program.json'),JSON.stringify(curriculum));
 await esbuild.build({entryPoints:[join(base,'server/google.mjs')],outfile:join(home,'server/google.mjs'),
   bundle:true,platform:'node',target:'node24',format:'esm',external:['./sdk.mjs','./data.mjs']});
 cpSync(join(base,'manage.py'),join(home,'manage.py'));
