@@ -18,6 +18,19 @@ Open **Open FHB Nucleus.command** in Operations Studio on the operations Mac. It
 
 The [private releases](https://github.com/timmymudryak/fhb-operations/releases) hold the encrypted recovery packages. The [Nucleus recovery workflow](https://github.com/timmymudryak/fhb-operations/actions/workflows/nucleus-recovery.yml) downloads a matched system and recording library, verifies both digests, starts the restored application and exercises the real operator screens’ underlying requests.
 
+### On a replacement computer
+
+Sign in to the GitHub CLI as the repository owner, clone the private repository, and select the Nucleus release you want. Run the following command with its release tag and a new destination folder. It requests both packages encrypted to a temporary key created on the new computer. GitHub verifies the restoration before delivering them. The destination appears after both packages pass local verification.
+
+```sh
+python3 nucleus/remote_restore.py --tag "$NUCLEUS_RELEASE_TAG" --to "$HOME/FHB-restored/Nucleus"
+python3 nucleus/manage.py open --system "$HOME/FHB-restored/Nucleus"
+```
+
+With an existing authorized age identity, add `--identity-file "$FHB_RECOVERY_IDENTITY_FILE"` to the first command to download and verify the sealed releases directly. Node 24 runs the restored application. The helper installs the pinned age tools when needed.
+
+### Manual recovery
+
 1. On the destination use Node 24, Python 3 and age. Clone the private repository. Download the system asset and receipt from the selected Nucleus release. The receipt identifies the release containing its matching recording asset.
 2. Restore both packages into new directories using the authorized recovery identity. Attach the verified recordings to the system. The following example assumes the encrypted assets are in the current folder and `FHB_RECOVERY_IDENTITY_FILE` points to the authorized identity file.
 

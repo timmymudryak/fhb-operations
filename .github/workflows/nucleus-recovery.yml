@@ -6,6 +6,10 @@ on:
         description: Private Nucleus system release tag
         required: false
         type: string
+      recipient:
+        description: Optional new computer age public key
+        required: false
+        type: string
   schedule:
     - cron: "39 10 * * *"
 permissions:
@@ -54,6 +58,7 @@ jobs:
       - name: Restore the system and run the operator checks
         env:
           FHB_IDENTITY: ${{ secrets.FHB_RECOVERY_IDENTITY }}
+          RECIPIENT: ${{ inputs.recipient }}
         run: |
           set -euo pipefail
           umask 077
@@ -62,3 +67,20 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/identity" "$RUNNER_TEMP/nucleus-system.tar.gz.age" "$RUNNER_TEMP/nucleus-recordings.tar.gz.age"' EXIT
           export PATH="$RUNNER_TEMP/age-tools:$PATH"
           python3 -B nucleus/verify_install.py "$RUNNER_TEMP/nucleus-system.tar.gz.age" "$RUNNER_TEMP/identity" --media "$RUNNER_TEMP/nucleus-recordings.tar.gz.age" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$RECIPIENT" ]]; then
+            [[ "$RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]]
+            mkdir -m 700 "$RUNNER_TEMP/recipient-copy"
+            for asset in nucleus-system.tar.gz.age nucleus-recordings.tar.gz.age; do
+              age -d -i "$RUNNER_TEMP/identity" "$RUNNER_TEMP/$asset" | age -r "$RECIPIENT" -o "$RUNNER_TEMP/recipient-copy/$asset"
+            done
+            (cd "$RUNNER_TEMP/recipient-copy" && sha256sum *.age > SHA256SUMS)
+          fi
+      - name: Deliver the encrypted system and recordings to the new computer
+        if: inputs.recipient != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovered-nucleus
+          path: ${{ runner.temp }}/recipient-copy/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
