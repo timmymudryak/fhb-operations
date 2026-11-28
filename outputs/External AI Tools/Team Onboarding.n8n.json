@@ -10,7 +10,9 @@
         0
       ],
       "id": "c4ba87bb-96fa-4571-8a09-4bc0a5208987",
-      "name": "Run the example"
+      "name": "Run the example",
+      "notes": "Fictional training run. Check the missing trainer, the five remaining tasks and their weekday due dates before adopting a playbook change.",
+      "notesInFlow": true
     },
     {
       "parameters": {
