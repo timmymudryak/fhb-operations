@@ -4,6 +4,8 @@ Open **Open FHB Nucleus.command** in Operations Studio on the operations Mac. It
 
 ## What the replacement contains
 
+The signed-in Base44 app directory for Timothy’s Workspace showed one app, **THE NUCLEUS**, on November 28. Its exported project contains 37 backend functions, five workflow definitions and 26 business tables plus the joined user roster.
+
 | Area | Working copy and evidence |
 | --- | --- |
 | Knowledge | 91 procedures, including 50 live, 12 draft and 29 archived. The library has 150 script sections, 130 snippets and 363 source change records. Obsidian keeps 35 fragments with missing parents in a separate note. The evidence links point to the formatted originals, current operating rules and prior Leo project conversations. |
@@ -21,6 +23,20 @@ The November 28 field audit compared 444,082 original records and 9,311,072 comp
 The dated Drive backup corroborated 713 records across six knowledge tables. Its export omitted the 35 snippets with missing parent records. The full source-table copy recovered those snippets and the source history identified all three original procedure titles. The same audit found the old new-rep management link pointed to a procedure deleted on October 6. The current assignment opens the [replacement setup playbook](../vault/FHB%20Operations/Playbooks/Rep%20setup%20and%20access%20verification.md).
 
 The encrypted source archive also contains the acquisition training ZIP and its original manifest. All 16 original resources matched their expected byte counts and hashes. The [source reconciliation workflow](../n8n/sourceaudit.json) reports the source dates, table counts and remaining historical references in Obsidian and the administrator’s Nucleus desk.
+
+Open **Nucleus data reconciliation → Original acquisition training files** to retrieve an individual original. Each download checks the original file's content hash. The current operating playbooks include subsequent instructions and decisions.
+
+### Catch up changes made while the original app is still in use
+
+Collect a fresh export for each business table, the table counts displayed in Base44 and the date and time of that capture. The [reconciliation tool](../nucleus/reconcile_exports.py) compares those files with the original encrypted source archive and current Nucleus records. The first pass produces a private list of changes, with the affected record, fields and reason.
+
+```sh
+python3 -B nucleus/reconcile_exports.py --system "$FHB_NUCLEUS_SYSTEM" \
+  --exports "$FHB_FRESH_EXPORTS" --counts "$FHB_OBSERVED_COUNTS" \
+  --captured-at "$FHB_CAPTURE_TIME" --receipt "$FHB_PRIVATE_PLAN"
+```
+
+For the actual transfer, repeat with the selected receipt’s digest in `--apply-plan`. It checks the inputs and current records again and saves eligible changes together. Separate edits to different fields can merge. A changed field with competing edits, removed record, unbound recording or changed integration setting goes to review. The original roster and invitations have their own access review. Repeating an accepted transfer returns its receipt. The November 28 rehearsal covered all 444,082 records and found zero source changes against the original capture.
 
 The [private releases](https://github.com/timmymudryak/fhb-operations/releases) hold the encrypted recovery packages. The [Nucleus recovery workflow](https://github.com/timmymudryak/fhb-operations/actions/workflows/nucleus-recovery.yml) downloads a matched system and recording library, verifies both digests, starts the restored application and exercises the real operator screens’ underlying requests.
 

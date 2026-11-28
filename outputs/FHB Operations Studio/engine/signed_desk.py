@@ -134,7 +134,7 @@ def validate_draft(row, current, facts, previous):
             raise ValueError("Reference is duplicated or does not belong to this file")
         allowed = {v for k, v in candidates[0].items() if k in DATES and isinstance(v, str)}
         when = next((v for v in allowed if v == at), None)
-        if at and not when:
+        if (allowed and not when) or (not allowed and at not in (None,"","Undated in source")):
             raise ValueError("Reference date differs from the actual source record")
         seen.add((feed, ident))
         matched_live = True

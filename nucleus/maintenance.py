@@ -51,7 +51,8 @@ def revision(system):
         extras = {}
         for table, query in (("invites", "SELECT * FROM invites ORDER BY email"),
                              ("integrations", "SELECT * FROM integrations ORDER BY name"),
-                             ("ads_inbox", "SELECT id,status,attempts,completed_at FROM ads_inbox ORDER BY id")):
+                             ("ads_inbox", "SELECT id,status,attempts,completed_at FROM ads_inbox ORDER BY id"),
+                             ("source_sync_receipts", "SELECT plan,snapshot FROM source_sync_receipts ORDER BY plan")):
             if table in names:
                 extras[table] = digest(list(db.execute(query)))
     media = {}

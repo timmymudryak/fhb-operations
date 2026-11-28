@@ -20,8 +20,8 @@ class SignedCheckpoints(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "history.json"
             source.write_text(json.dumps({"decisions": [row], "checkpoints": [
-                mark, {**mark, "set_at": "2026-11-29", "fingerprint": "older", "review_after": None},
-                {**mark, "set_at": "2026-11-30", "reviewed_at": "2026-11-25", "review_after": None}]}))
+                mark, {**mark, "set_at": "2026-11-29T00:00:00Z", "fingerprint": "older", "review_after": None},
+                {**mark, "set_at": "2026-11-30T00:00:00Z", "reviewed_at": "2026-11-25T00:00:00Z", "review_after": None}]}))
             decisions = read_decisions(source.parent)
         proof = {"complete": True, "schema": 1, "fingerprint": "current", "feeds": row["feeds"]}
         census = {"deals": [{"id": "sample", "address": "Example", "parked": False}],
