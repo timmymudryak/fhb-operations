@@ -10,6 +10,15 @@ table(['Source','What was verified','When'],[
  ['Independent database',s.fields.toLocaleString('en-US')+' field comparisons; '+s.roster_fields+' source profile fields',pt(data.checked)],
  ['Original training bundle',data.trainingFiles+' files matched the original manifest',pt(data.lineageAt)]
 ]);
+const markdown=data['drive-procedures'], formatted=data['formatted-procedures'];
+if(markdown||formatted){
+  title('Procedure copies');
+  const sources=[];
+  if(markdown)sources.push(['Drive procedure backups',(markdown.counts.exact||0)+' of '+markdown.files+' Markdown files matched the original procedure export byte for byte. '+markdown.extras.length+' additional filenames.',pt(markdown.checked)]);
+  if(formatted)sources.push(['Linked formatted Google Docs',formatted.matched.toLocaleString('en-US')+' of '+formatted.spans.toLocaleString('en-US')+' source passages found across '+formatted.files+' archived Word copies. '+formatted.embedded_files+' embedded files retained.',pt(formatted.checked)]);
+  table(['Procedure source','Content check','Checked'],sources);
+  line('The wording check compares normalized text in each procedure, summary, script section and snippet. The archived Word files retain their formatting and embedded files.');
+}
 title('References that need context');
 line('The source had '+s.unmatched_references+' references to missing parent records or joined profiles. They represent distinct references, and the same parent can appear more than once.');
 table(['Source field','Points to','Unmatched / checked','Treatment'],data.relationships.map(r=>[

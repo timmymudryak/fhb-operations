@@ -18,6 +18,8 @@ The desktop check **Check signed deals for owner decisions** is scheduled daily 
 
 Each reviewed file can have a dated internal evidence recheck. At the first capture after that time the file returns for review even if Leo has received no new activity. The report keeps the last supported owner and action visible and lists the proof to obtain. An immediate concern stays visible when a source read fails. A source change or passed checkpoint requires a fresh review before recording a new decision. Set the next internal recheck separately from a contractual closing date or a promised visit.
 
+A previously reviewed case stays on the desk when its reminder is replaced, its tasks disappear, or it leaves the signed transaction list. The next read checks the current Leo file and shows its stage, task, and assigned person. Release the case after recording the proof that its owner interventions have ended. New active files with generic reminders enter the same review automatically.
+
 ## Restore on another computer
 
 Restore the operations studio, its n8n workflows, the vault and encrypted report inputs using [new-computer recovery](recovery.md). A saved capture can reproduce the last verified report. The authorized Leo connection is required for new evidence. Run the fresh check once, confirm its source time in the published report, then attach the twice-daily schedule to the restored project.

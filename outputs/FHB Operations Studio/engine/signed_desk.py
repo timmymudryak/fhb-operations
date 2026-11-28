@@ -19,7 +19,7 @@ ROUTES = {"Tim decision", "Cris intervention", "Prepare for decision", "Waiting 
           "Scheduled checkpoint", "Routine execution"}
 FIELDS = ("owner", "waiting_on", "action", "checkpoint", "proof", "escalation", "basis")
 DATES = ("editedAt", "createdAt", "startedAt", "created_at", "showing_at", "completed_at", "due_at",
-         "updatedAt", "attemptedOn", "start_at", "starts_at", "startAt", "scheduled_at")
+         "updatedAt", "attemptedOn", "start_at", "starts_at", "startAt", "scheduled_at","archived_at","stage_entered_at")
 
 
 def reviewed():
@@ -49,7 +49,7 @@ def render_deals(census, mode):
     now = utc()
     batch = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
     source = packet(census, batch, now, mode)
-    data = {k: source[k] for k in ("captured", "reviewAt", "tasks", "deals")}
+    data = {k: source[k] for k in ("captured", "reviewAt", "tasks", "deals","outsideDeals")}
     data.update(batch=batch, prepared=now, sourceMode=mode)
     save_json(EXCHANGE / "input/deals.json", data)
     (EXCHANGE / "out").mkdir(parents=True, exist_ok=True)
@@ -64,18 +64,20 @@ def render_deals(census, mode):
 
 def triage(census, history):
     decisions = []
-    for deal in census["deals"]:
-        if not generic(deal, census["tasks"]):
-            continue
+    for deal in [*census["deals"], *census.get("previously_reviewed_outside",[])]:
         key = deal["id"]
         previous = history.get(key, {})
+        is_generic = not deal.get("outside_signed_desk") and generic(deal,census["tasks"])
+        if not is_generic and (not previous or previous.get("monitoring")=="released"):
+            continue
         source = census["deal_evidence"].get(key, {})
-        matches = bool(source.get("complete") and previous.get("schema") == source.get("schema")
+        matches = bool(source.get("complete") and previous.get("monitoring")!="released" and previous.get("schema") == source.get("schema")
                        and previous.get("fingerprint") == source.get("fingerprint"))
         changed = [name for name, feed in source.get("feeds", {}).items()
                    if feed != previous.get("feeds", {}).get(name)]
         due=bool(matches and previous.get("review_after") and timestamp(census["captured_at"])>=timestamp(previous["review_after"]))
         decisions.append({"lead_id": key, "address": deal["address"], "verified": matches and not due,
+                          "generic":is_generic,"outside_signed_desk":bool(deal.get("outside_signed_desk")),
                           "evidence_matches":matches,"checkpoint_due":due,
                           "source_complete": bool(source.get("complete")), "changed": changed,
                           "route": previous.get("route") if matches else "Evidence review",
@@ -151,7 +153,16 @@ def validate_draft(row, current, facts, previous):
             raise ValueError("An additional decision needs an accountable owner, action, checkpoint and proof")
         additional.append({k: action[k].strip() for k in ("route", *fields)})
         recorded_routes.add(action["route"])
+    monitoring=row.get("monitoring","continue")
+    if monitoring not in ("continue","released"):
+        raise ValueError("Choose whether this file still needs monitoring")
+    if monitoring=="released":
+        reason=row.get("release_reason")
+        if not isinstance(reason,str) or not reason.strip() or len(reason)>1200 or row["route"] in {"Tim decision","Cris intervention"} or additional:
+            raise ValueError("Releasing a case needs proof that its outstanding owner interventions are resolved")
     return {**{k: row[k].strip() for k in FIELDS}, **timing(row), "schema": current["schema"], "lead_id": row["lead_id"],
+            "address":facts.get("deal",{}).get("address"),"monitoring":monitoring,
+            "release_reason":row.get("release_reason","").strip() if monitoring=="released" else None,
             "route": row["route"], "fingerprint": current["fingerprint"], "feeds": current["feeds"],
             "references": clean, "additional": additional, "reviewed_at": datetime.now(timezone.utc).isoformat()}
 
@@ -171,6 +182,8 @@ def apply_decisions(draft):
         key = row.get("lead_id")
         if key in confirmed or key not in current or key not in pending["cases"]:
             raise ValueError("Draft case is duplicated, already current, or missing source details")
+        if row.get("monitoring")=="released" and current[key]["generic"]:
+            raise ValueError("This active file still has only a generic reminder. Record its next evidence checkpoint.")
         confirmed[key] = validate_draft(row, census["deal_evidence"][key], pending["cases"][key], history.get(key, {}))
     name = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S") + "-" + uuid.uuid4().hex[:6]
     save_json(DECISIONS / (name + ".json"), {"schema": 1, "decisions": list(confirmed.values())})

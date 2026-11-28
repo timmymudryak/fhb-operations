@@ -113,14 +113,15 @@ def packet(leo,batch,now,source_mode):
         reviewed=json.loads(sr.read_text());by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
         task_review=reviewed_tasks(FOUNDATION)
         action_records = read_decisions(FOUNDATION/'evidence/signed-next-actions')
-        deals = [dict(row, review=by_id.get(row['id']),
-                      actionReview=action_records.get(row['id']),
-                      evidenceCheck=leo.get('deal_evidence', {}).get(row['id']))
-                 for row in leo['deals']]
+        def with_evidence(row):
+            return dict(row,review=by_id.get(row['id']),actionReview=action_records.get(row['id']),
+                        evidenceCheck=leo.get('deal_evidence',{}).get(row['id']))
+        deals = [with_evidence(row) for row in leo['deals']]
+        outside = [with_evidence(row) for row in leo.get('previously_reviewed_outside',[])]
         by_addr={r['id']:r['address'] for r in deals}
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]
         return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],sourceMode=source_mode,
-                    reviewAt=reviewed['rechecked_at'],taskReview=task_review,tasks=tasks,deals=deals,finance=finance,marketing=marketing,
+                    reviewAt=reviewed['rechecked_at'],taskReview=task_review,tasks=tasks,deals=deals,outsideDeals=outside,finance=finance,marketing=marketing,
                     intake=intake_records(v),gaps=rows(db,'select topic,coverage,next_evidence from gaps'),
                     foundation=(FOUNDATION/'Start Here.html').as_uri())
     finally:

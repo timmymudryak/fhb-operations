@@ -118,7 +118,9 @@ def audit_and_report(system,cfg,state,rev,origin):
         write(latest,result)
         state["field_audit"]=audit_key
     engine=cfg["studio"]/"engine"
-    report_key=digest([sha(latest),sha(engine/"sourceaudit.js"),str(cfg["vault"])])
+    source_checks = [(f.name,sha(f)) for pattern in ("drive-procedures-*.json","formatted-procedures-*.json")
+                     for f in sorted((system/"audits").glob(pattern))]
+    report_key=digest([sha(latest),source_checks,sha(engine/"sourceaudit.js"),str(cfg["vault"])])
     if state.get("source_report")!=report_key or not (cfg["vault"]/"FHB Operations/Reports/Nucleus source reconciliation.md").is_file():
         sys.path.insert(0,str(engine))
         from nucleus_desk import refresh

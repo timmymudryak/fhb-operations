@@ -1,5 +1,5 @@
 // All business decisions are dated, property-specific records from the private evidence package.
-function signedActions(cohort) {
+function signedActions(cohort,activeGenericIds) {
   const labels = {
     deal: 'deal terms or assignment', open_tasks: 'open task', notes: 'Leo note',
     texts: 'text conversation', calls: 'call or transcript', files: 'file list',
@@ -20,14 +20,24 @@ function signedActions(cohort) {
   const rows = cohort.map(d => {
     const review = d.actionReview, check = d.evidenceCheck;
     const changed = (check?.complete && review) ? Object.keys(labels).filter(k => check.feeds?.[k]?.sha256 !== review.feeds?.[k]?.sha256) : [];
-    const valid = !!(review && check?.complete && check.schema === review.schema && check.fingerprint === review.fingerprint && !changed.length);
+    const valid = !!(review && review.monitoring!=='released' && check?.complete && check.schema === review.schema && check.fingerprint === review.fingerprint && !changed.length);
     const due = valid && review.review_after && Date.parse(data.captured) >= Date.parse(review.review_after);
     return {d, review, changed, valid, due};
   });
   const n = route => rows.filter(r => r.valid && (r.review.route === route || (r.review.additional || []).some(a=>a.route===route))).length;
   const open = rows.filter(r => !r.valid).length;
   title('Signed files with only a generic reminder');
-  line('Generic-reminder review: '+rows.length+' files · '+n('Tim decision')+' Tim decision · '+n('Cris intervention')+' Cris intervention · '+n('Prepare for decision')+' preparing terms · '+open+' needing evidence review.');
+  line('Generic-reminder review: '+activeGenericIds.size+' files · '+n('Tim decision')+' Tim decision · '+n('Cris intervention')+' Cris intervention · '+n('Prepare for decision')+' preparing terms · '+open+' needing evidence review.');
+  const continued=rows.filter(r=>!activeGenericIds.has(r.d.id));
+  if(continued.length){
+    line(continued.length+' previously reviewed files also remain under review. Owner totals include these files.');
+    title('Previously reviewed files whose status or tasks changed');
+    table(['File','Current position','Current task and accountable person'],continued.map(({d})=>{
+      const tasks=data.tasks.filter(t=>t.lead_id===d.id);
+      return [leo(d.id,d.address),value(d.outside_signed_desk?'Outside the signed transaction list · '+(d.stage||'stage unverified'):d.parked?'Parked in Leo':d.stage||'Active'),
+        value(tasks.length?tasks.map(t=>t.title+' · '+(t.owners||[]).join(', ')+(t.due_at?' · '+pt(t.due_at):'')).join(' / '):'No open task')];
+    }));
+  }
   line('The person doing routine coordination can also be the assigned transaction coordinator. An owner intervention is a separate decision or unresolved blocker. Checkpoint times below are operational follow-ups unless the source states a contractual deadline.');
   const byPriority=(a,b)=>Number(b.review?.priority==='immediate')-Number(a.review?.priority==='immediate')
     || String(a.review?.review_after||'9999').localeCompare(String(b.review?.review_after||'9999'));

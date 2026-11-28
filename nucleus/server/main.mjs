@@ -10,6 +10,8 @@ import { mapName, saveMap } from './geography.mjs';
 import { adsInbox } from './ads.mjs';
 import { readReport } from './reports.mjs';
 import { trainingOriginals } from './training-originals.mjs';
+import { procedureSources } from './procedure-sources.mjs';
+import { checkEdit, saveDailyEntry } from './edits.mjs';
 import { slackSearch } from './slack.mjs';
 import { googleLogin } from './google.mjs';
 
@@ -42,6 +44,12 @@ function signedIn(req){
 }
 function cookie(val,seconds){return 'fhb_session='+val+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+seconds+(base.protocol==='https:'?'; Secure':'');}
 function send(res,status,body){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(body));}
+function download(res,{bytes,name,type}){
+  const encoded=encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+  res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, no-store','Content-Length':bytes.length,
+    'Content-Disposition':"attachment; filename*=UTF-8''"+encoded});
+  res.end(bytes);
+}
 async function body(req,max=5_000_000){const parts=[];let len=0;for await(const p of req){len+=p.length;if(len>max)throw new HttpError(413,'Payload too large.');parts.push(p);}try{return JSON.parse(Buffer.concat(parts).toString()||'{}');}catch{throw new HttpError(400,'Invalid JSON.');}}
 function mediaUrl(uri,user){
   const row=store.db.prepare('SELECT disk_key FROM media WHERE uri=?').get(uri);
@@ -53,6 +61,8 @@ function mediaUrl(uri,user){
 async function original(name,input,user){
   if(!/^[A-Za-z0-9-]+$/.test(name))throw new HttpError(404,'Unknown function.');
   if(administrative.has(name)&&user.role!=='admin')throw new HttpError(403,'Administrator required.');
+  if(name==='saveDailyEntry')return saveDailyEntry(store,user,input);
+  checkEdit(name,input,user,store);
   if(name==='syncToDrive' && !process.env.FHB_NUCLEUS_DRIVE_ACCESS_TOKEN)throw new HttpError(503,'A Google Drive connection is required to update the external copy.');
   if(name==='postKpiToSlack' && !process.env.FHB_NUCLEUS_SLACK_BOT_TOKEN)throw new HttpError(503,'Connect the original Slack bot to post this entry.');
   if(name==='slackSearch')throw new HttpError(403,'Slack searches must come from the signed Slack request endpoint.');
@@ -140,13 +150,15 @@ async function serve(req,res){
     if(path==='/local/original-training' && req.method==='GET'){
       const id=url.searchParams.get('file');
       if(id===null){send(res,200,trainingOriginals(system,user));return;}
-      const {bytes,name,type}=trainingOriginals(system,user,id);
-      const encoded=encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
-      res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, no-store','Content-Length':bytes.length,
-        'Content-Disposition':"attachment; filename*=UTF-8''"+encoded});
-      res.end(bytes);return;
+      download(res,trainingOriginals(system,user,id));return;
     }
-    if(path==='/local/version' && req.method==='GET'){send(res,200,{version:store.db.prepare('SELECT coalesce(max(sequence),0) AS v FROM changes').get().v});return;}
+    if(path==='/local/procedure-sources' && req.method==='GET'){
+      const format=url.searchParams.get('format');
+      const item=procedureSources(system,user,url.searchParams.get('record'),format);
+      if(format)download(res,item);else send(res,200,item);
+      return;
+    }
+    if(path==='/local/version' && req.method==='GET'){send(res,200,{version:store.db.prepare('SELECT coalesce(max(sequence),0) AS v FROM changes').get().v,guardedEdits:true});return;}
     if(path.startsWith('/local/media/') && req.method==='GET'){streamMedia(req,res,mediaGrants.get(path.split('/').pop()),user);return;}
     if(req.method!=='POST')throw new HttpError(405,'Unsupported method.');
     if(path==='/local/logout'){

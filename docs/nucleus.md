@@ -26,6 +26,8 @@ The encrypted source archive also contains the acquisition training ZIP and its 
 
 Open **Nucleus data reconciliation → Original acquisition training files** to retrieve an individual original. Each download checks the original file's content hash. The current operating playbooks include subsequent instructions and decisions.
 
+The procedure archive also contains all 91 linked formatted Google Docs as Word files and all 91 original Drive Markdown backups. The Word files retain 98 embedded assets across the collection. The dated source export reproduced every Markdown file byte for byte. All 6,121 normalized passages from summaries, procedure bodies, script sections and snippets appeared in their corresponding formatted copies. The downloads are available on each administrator-facing procedure and in **Nucleus data reconciliation → Original procedure copies**.
+
 ### Catch up changes made while the original app is still in use
 
 Collect a fresh export for each business table, the table counts displayed in Base44 and the date and time of that capture. The [reconciliation tool](../nucleus/reconcile_exports.py) compares those files with the original encrypted source archive and current Nucleus records. The first pass produces a private list of changes, with the affected record, fields and reason.

@@ -15,6 +15,11 @@ The renewed work block began at 11:30 a.m. Pacific. Times below identify complet
 | 12:51 p.m. | Compared 9,311,072 fields across 444,082 original records, verified all three map routes and recovered the titles of three removed scripts from the original change history. |
 | 12:54 p.m. | Rechecked all 15 signed files in Leo and recorded the next internal evidence checkpoints. |
 | 12:57 p.m. | Ran the source reconciliation through n8n and opened its Obsidian report. All 16 original acquisition training files matched the original manifest. |
+| 1:04 p.m. | Published the recovery edition with the sanitized original exports, onboarding originals, dated Drive backup and field checks. [Hosted restore](https://github.com/timmymudryak/fhb-operations/actions/runs/46189668265) |
+| 1:08 p.m. | Rehearsed the final transfer against the retained original capture. All 26 tables were present and the 444,082 rows required zero source changes. Separate exercises verified concurrent edits, missing relationships, source removals and repeat delivery. |
+| 1:12 p.m. | Restored on a new key, then compared all 26 recovered table exports with the recovered database. All 9,311,072 comparable fields reconciled. [Restoration on new key](https://github.com/timmymudryak/fhb-operations/actions/runs/46189976883) |
+| 1:18 p.m. | Matched the actual bytes of all 91 files in the Drive procedure backup to the dated source export. |
+| 1:24 p.m. | Checked 6,121 source passages against all 91 formatted Google Docs, verified 182 administrator-facing source downloads, and rechecked all 15 signed files in Leo. |
 
 ## Where Tim and Cris can work
 

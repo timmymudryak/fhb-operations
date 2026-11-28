@@ -78,6 +78,7 @@ def exercise(system, origin, media_hashes=None):
         sessions[key] = s
     owner = next(u for u in users if u["role"] == "admin")
     admin = sessions[owner["id"]]
+    guarded_edits = admin.call("/local/version").get("guardedEdits",False)
     passed.append("Joined accounts, one-time sign-in and session identity")
     assignment = next(a for a in assigns if a["rep_id"] in sessions and staff[a["rep_id"]]["role"] != "admin")
     viewer = sessions[assignment["rep_id"]]
@@ -101,10 +102,25 @@ def exercise(system, origin, media_hashes=None):
             check(hashlib.sha256(content).hexdigest()==file["id"], "An original training download differed")
         viewer.call("/local/original-training?file="+files[0]["id"], expected=403)
         passed.append("Admin reconciliation report and all "+str(len(files))+" original training files by content hash")
+    source_index=system/"source-archive/procedure-source-index.json"
+    if source_index.is_file():
+        viewer.call("/local/procedure-sources",expected=403)
+        saved=json.loads(source_index.read_text())["records"]
+        available={r["record"]:r for r in admin.call("/local/procedure-sources")}
+        check(set(available)=={r["record"] for r in saved},"Procedure archive index differs")
+        count=0
+        for row in saved:
+            check(set(available[row["record"]]["formats"])=={c["format"] for c in row["copies"]},"Source formats differ")
+            for item in row["copies"]:
+                data=admin.call("/local/procedure-sources?record="+row["record"]+"&format="+item["format"],raw=True)
+                check(len(data)==item["bytes"] and hashlib.sha256(data).hexdigest()==item["sha256"],"Restored procedure copy differs")
+                count+=1
+        passed.append(f"All {count} original-format procedure downloads matched their private checksums")
     viewer.entity("AppSetting","list","id",100, status=200)
     check(not viewer.entity("AppSetting","filter",{"key":"ads_webhook_secret"}), "Viewer can see the Ads credential")
-    admin.entity("User","delete",owner["id"],status=409)
-    admin.entity("User","update",owner["id"],{"role":"viewer"},status=409)
+    if sum(u["role"]=="admin" for u in staff.values())==1:
+        admin.entity("User","delete",owner["id"],status=409)
+        admin.entity("User","update",owner["id"],{"role":"viewer"},status=409)
     passed.append("Department visibility, owner desk access and last administrator protection")
     original_doc = admin.entity("Document","list","id",1)[0]
     draft = {"title":"Recovery drill procedure","category":original_doc["category"],"doc_type":"SOP",
@@ -131,26 +147,35 @@ def exercise(system, origin, media_hashes=None):
     e1=viewer.function("saveDailyEntry",{"entry_date":date.today().isoformat(),"dials":12})
     e2=viewer.function("saveDailyEntry",{"entry_date":date.today().isoformat(),"dials":13})
     check(e1["entry"]["id"]==e2["entry"]["id"] and e2["entry"]["dials"]==13,"Daily KPI retry created a duplicate")
+    if guarded_edits:
+        rep=staff[assignment["rep_id"]]
+        amended=admin.function("saveDailyEntry",{"entry_date":date.today().isoformat(),"user_id":rep["id"],"dials":15,"talk_time_minutes":2.5})["entry"]
+        check(amended["id"]==e1["entry"]["id"] and amended["user_name"]==(rep.get("full_name") or rep["email"])
+              and amended["talk_time_minutes"]==2.5,"Manager correction lost the rep identity or duration")
     passed.append("Rep queue, independent manager approval, quiz ownership and daily KPI upsert")
     library=admin.function("listRecordedCalls",{})["leads"]
-    check(len(library)==counts["RecordedCallLead"], "Missing call group")
-    check(sum(len(l["parts"]) for l in library)==counts["RecordedCall"], "Missing call segment")
+    with sqlite3.connect(system/"nucleus.sqlite") as db:
+        all_groups={key:json.loads(raw) for key,raw in db.execute("SELECT id,body FROM records WHERE entity='RecordedCallLead'")}
+        all_parts={key:json.loads(raw) for key,raw in db.execute("SELECT id,body FROM records WHERE entity='RecordedCall'")}
+    visible_groups={key for key,r in all_groups.items() if r.get("status")!="Archived"}
+    visible_parts={key for key,r in all_parts.items() if r.get("status")!="Archived" and r.get("lead_id") in visible_groups}
+    check({row["id"] for row in library}==visible_groups, "Missing active recording group")
+    check({p["id"] for row in library for p in row["parts"]}==visible_parts, "Missing active call segment")
     if media_hashes:
         checked = 0
         total = 0
         with sqlite3.connect(system/"nucleus.sqlite") as db:
-            for lead in library:
-                for part in lead["parts"]:
-                    source=db.execute("SELECT m.disk_key,m.byte_count FROM media m JOIN records r ON m.uri=json_extract(r.body,'$.file_uri') WHERE r.entity='RecordedCall' AND r.id=?",(part["id"],)).fetchone()
-                    check(source is not None,"Restored recording missing from file index")
-                    url=admin.function("getRecordingMediaUrl",{"recordingId":part["id"]})["signed_url"]
-                    with admin.client.open(origin+url,timeout=30) as stream:
-                        h=hashlib.sha256()
-                        byte_count=0
-                        for chunk in iter(lambda:stream.read(1048576),b""):
-                            h.update(chunk);byte_count+=len(chunk)
-                    check(byte_count==source[1] and h.hexdigest()==media_hashes.get("media/"+source[0]),"Authenticated recording bytes differ")
-                    checked+=1;total+=byte_count
+            for part in all_parts.values():
+                source=db.execute("SELECT disk_key,byte_count FROM media WHERE uri=?",(part.get("file_uri"),)).fetchone()
+                check(source is not None,"Restored recording missing from file index")
+                url=admin.function("getRecordingMediaUrl",{"recordingId":part["id"]})["signed_url"]
+                with admin.client.open(origin+url,timeout=30) as stream:
+                    h=hashlib.sha256()
+                    byte_count=0
+                    for chunk in iter(lambda:stream.read(1048576),b""):
+                        h.update(chunk);byte_count+=len(chunk)
+                check(byte_count==source[1] and h.hexdigest()==media_hashes.get("media/"+source[0]),"Authenticated recording bytes differ")
+                checked+=1;total+=byte_count
         passed.append(f"All {checked} recovered original recordings streamed through their intended records ({total} bytes)")
     sample=b"ID3"+bytes(range(128))
     upload=admin.call("/local/upload",sample,headers={"Content-Type":"audio/mpeg","X-Upload-Name":"drill.mp3"})
@@ -159,6 +184,17 @@ def exercise(system, origin, media_hashes=None):
     url=admin.function("getRecordingMediaUrl",{"recordingId":group["part"]["id"]})["signed_url"]
     check(admin.call(url,headers={"Range":"bytes=0-7"},expected=206,raw=True)==sample[:8],"Playback range mismatch")
     viewer.call(url,expected=403)
+    if guarded_edits:
+        part = group["part"]
+        added = admin.function("manageCallGroup",{"action":"add_part","lead_id":group["lead"]["id"],
+            "part":{"file_uri":upload["file_uri"],"file_format":"mp3","part_title":"Second segment","status":"Draft"}})["part"]
+        admin.function("manageCallGroup",{"action":"reorder_parts","part_orders":[
+            {"part_id":added["id"],"part_order":0},{"part_id":part["id"],"part_order":1}]})
+        admin.function("manageCallGroup",{"action":"update_part","part_id":part["id"],
+                       "data":{"part_title":"Reviewed segment","notes":"Isolated recovery drill"}})
+        reordered=next(row for row in admin.function("listRecordedCalls",{})["leads"] if row["id"]==group["lead"]["id"])
+        check([p["id"] for p in reordered["parts"]]==[added["id"],part["id"]],"Saved recording order differs")
+        check(reordered["parts"][1]["part_title"]=="Reviewed segment","Recording edit was not retained")
     passed.append("Call group and part counts, draft permissions, upload and authenticated audio seeking")
     for key,name in (("getGeoTopologyUrl","topology.json"),("getCountiesHrUrl","counties.json")):
         route=admin.function(key,{})["url"]

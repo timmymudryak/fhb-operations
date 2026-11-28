@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 def capture(details=None):
-    from deal_evidence import collect_all, READS
+    from deal_evidence import collect_all, read_decisions, READS
+    from paths import FOUNDATION
     binary = shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
     p = subprocess.Popen([binary, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, text=True, bufsize=1)
@@ -86,9 +87,30 @@ def capture(details=None):
                               dispo=(row.get("dispo_rep") or {}).get("name"),tc=(row.get("tc") or {}).get("name"),
                               target=row.get("closing_date"),contract_date=row.get("contract_date"),exit=row.get("deal_type")))
         if len(deals)!=len({r["id"] for r in deals}): raise ValueError("Duplicate deal on the desk")
-        evidence = collect_all(fetch, deals, tasks, details)
+        if len({d["id"] for d in deals})!=len(deals):
+            raise ValueError("A signed deal appeared twice in the transaction census")
+        history = read_decisions(FOUNDATION/"evidence/signed-next-actions")
+        watched = {k for k,row in history.items() if row.get("monitoring")!="released"}
+        outside, fetched, failed = [], {}, {}
+        for key in sorted(watched-{d["id"] for d in deals}):
+            deal=dict(id=key,address=history[key].get("address") or "Previously reviewed Leo file",stage=None,
+                      parked=False,dispo=None,tc=None,target=None,contract_date=None,exit=None,outside_signed_desk=True)
+            try:
+                source=fetch("leo_lead_get",{"id":key})
+                if source.get("lead_id")!=key:raise ValueError("Leo returned a different file")
+                raw=source["lead"]
+                owners=source.get("owners") or {}
+                deal.update(address=source.get("property_address") or deal["address"],stage=(source.get("stage") or {}).get("name"),
+                            dispo=(owners.get("dispositions") or {}).get("name"),tc=(owners.get("transaction_coordinator") or {}).get("name"),
+                            contract_date=raw.get("contract_date"),target=raw.get("closing_date"))
+                fetched[key]=source
+            except (KeyError,ValueError,RuntimeError,TimeoutError):
+                failed[key]={"schema":1,"complete":False,"reason":"The previously reviewed file could not be verified in Leo."}
+            outside.append(deal)
+        evidence = collect_all(fetch, deals+[d for d in outside if d["id"] not in failed], tasks, details, watched, fetched)
+        evidence.update(failed)
         return dict(schema=1, deal_evidence=evidence, source="Leo open tasks and active deals desk", started_at=started,
-                    captured_at=datetime.now(timezone.utc).isoformat(), complete=True,tasks=tasks,deals=deals)
+                    captured_at=datetime.now(timezone.utc).isoformat(), complete=True,tasks=tasks,deals=deals,previously_reviewed_outside=outside)
     finally:
         p.terminate()
         try: p.wait(timeout=5)

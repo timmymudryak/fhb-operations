@@ -3,6 +3,7 @@ import {Link, useSearchParams} from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import {api} from '@/api/base44Client';
 import Page from '@/components/shell/Page';
+import ProcedureSources from '@/components/ProcedureSources';
 
 function cells(row) {
   return row.slice(1,-1).split(/(?<!\\)\|/).map(cell=>cell.trim());
@@ -80,7 +81,7 @@ export default function Operations(){
     </nav>
     {desk==='marketing'&&<Link className="mb-4 inline-block text-sm underline" to="/channel-performance?view=archive">Historical Monday channel report</Link>}
     <article className="doc-body mx-auto max-w-4xl space-y-4 pb-12">
-      {desk==='sourceaudit'&&<OriginalTraining/>}
+      {desk==='sourceaudit'&&<><ProcedureSources/><OriginalTraining/></>}
       <ReportText text={split<0?clean:clean.slice(0,split)}/>
       {split>=0&&<details><summary className="cursor-pointer font-semibold">All active and parked files</summary><ReportText text={clean.slice(split)}/></details>}
     </article>

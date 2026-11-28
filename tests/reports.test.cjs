@@ -24,6 +24,11 @@ test('reconciliation shows the dated evidence, intentional conversions and recor
   assert.match(report,/3 geography settings/);
   assert.match(report,/2 files matched the original manifest/);
   assert.match(report,/historical fragments/);
+  packet['drive-procedures']={files:2,counts:{exact:2},extras:[],checked:when};
+  packet['formatted-procedures']={matched:15,spans:16,files:2,embedded_files:1,checked:when};
+  const sources=render('sourceaudit',packet);
+  assert.match(sources,/2 of 2 Markdown files/);
+  assert.match(sources,/15 of 16 source passages/);
 });
 function task(id, extra = {}) {
   return {id, lead_id: 'case-' + id, title: 'Check evidence ' + id, owners: ['Sample rep'], due_at: '2026-11-26T19:00:00Z', address: 'Sample ' + id, ...extra};
@@ -80,6 +85,11 @@ test('signed deal decisions require current matching evidence and generic tasks'
   assert.match(render('deals',{...base,deals:[due]}),/Checkpoints that need fresh confirmation/);
   assert.doesNotMatch(render('deals',{...base,captured:'2026-11-27T18:59:59Z',deals:[due]}),/Checkpoints that need fresh confirmation/);
   assert.match(render('deals',{...base,deals:[{...due,evidenceCheck:null}]}),/Previously reported immediate concerns awaiting verification/);
+  const left=render('deals',{...base,deals:[],outsideDeals:[{...due,outside_signed_desk:true,stage:'Current stage',evidenceCheck:null}]});
+  assert.match(left,/Generic-reminder review: 0 files/);
+  assert.match(left,/Previously reviewed files whose status or tasks changed/);
+  assert.match(left,/Previously reported immediate concerns awaiting verification/);
+  assert.match(left,/Outside the signed transaction list/);
   for(const altered of [{...d,evidenceCheck:null},{...d,evidenceCheck:{...d.evidenceCheck,fingerprint:'later',feeds:{texts:{sha256:'v2'}}}},{...d,actionReview:null}]){
     const out=render('deals',{...base,deals:[altered]});
     assert.match(out,/1 needing evidence review/);assert.doesNotMatch(out,/## Tim decision/);

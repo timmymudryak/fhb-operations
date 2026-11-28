@@ -49,7 +49,7 @@ def audit_packet(system, batch):
     if not candidates:raise ValueError("Run the Nucleus import field audit before publishing its report")
     audit=read_json(candidates[-1])
     lineage=read_json(system/"source-archive/lineage.json")
-    return {"batch":batch,"prepared":utc(),"sourceImport":read_json(system/"import-receipt.json")["checked"],
+    packet = {"batch":batch,"prepared":utc(),"sourceImport":read_json(system/"import-receipt.json")["checked"],
             "imported":read_json(system/"import-receipt.json")["checked"],"summary":audit["summary"],
             "checked":audit["checked"],"driveAt":lineage["drive"]["exported_at"],"lineageAt":lineage["checked"],
             "driveRows":sum(x["matched_rows"] for x in lineage["drive"]["tables"].values()),
@@ -58,6 +58,13 @@ def audit_packet(system, batch):
                              for r in audit["reference_coverage"] if r["unmatched"]],
             "tables":[{"name":name,**{k:row[k] for k in ("export_rows","independent_rows","missing_count","rows_with_field_differences")}}
                       for name,row in sorted(audit["tables"].items())]}
+    for name,fields in (("drive-procedures",("checked","files","counts","extras","driveSnapshot")),
+                        ("formatted-procedures",("checked","files","title_matches","embedded_files","all_spans_present","spans","matched"))):
+        saved=sorted((system/"audits").glob(name+"-*.json"),key=lambda f:f.stat().st_mtime_ns)
+        if saved:
+            report=read_json(saved[-1])
+            packet[name]={field:report[field] for field in fields}
+    return packet
 
 
 def refresh(system, origin, mode="training"):

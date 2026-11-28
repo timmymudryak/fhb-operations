@@ -62,6 +62,25 @@ const functions=join(original,'base44/functions');
 const entries=Object.fromEntries(readdirSync(functions).map(n=>[n,join(functions,n,'entry.ts')]));
 await esbuild.build({entryPoints:entries,outdir:out,outExtension:{'.js':'.mjs'},bundle:true,platform:'node',target:'node24',format:'esm',
   plugins:[{name:'independent-runtime',setup(b){
+    b.onLoad({filter:/\/functions\/syncToDrive\/entry\.ts$/},args=>{
+      const source=readFileSync(args.path,'utf8');
+      if(!source.includes('function docToMarkdown(')||!source.includes('function slugify('))throw Error('The source procedure formatter changed.');
+      return {contents:source+'\nexport {docToMarkdown,slugify};',loader:'ts',resolveDir:dirname(args.path)};
+    });
+    b.onLoad({filter:/(?:\/shared\/exportBuilder\.ts|\/functions\/listRecordedCalls\/entry\.ts)$/},args=>{
+      const isExport=args.path.endsWith('/shared/exportBuilder.ts');
+      let source=readFileSync(args.path,'utf8');
+      const limited=/(base44(?:\.asServiceRole)?\.entities\.\w+)\.list\(("[\w-]+"), 500\)/g;
+      if([...source.matchAll(limited)].length!==(isExport?6:2))throw Error('Expected source collection reads changed.');
+      source="import {allRows} from '../server/all-rows.mjs';\n"+source.replace(limited,'allRows($1,$2)');
+      if(isExport){
+        const cap=/return payload\.documents\.length === 500[^;]*;/;
+        if(!cap.test(source))throw Error('Expected source limit warning changed.');
+        source=source.replace(cap,'return false;');
+      }
+      return {contents:source,loader:'ts',resolveDir:dirname(args.path)};
+    });
+    b.onResolve({filter:/^\.\.\/server\/all-rows\.mjs$/},args=>({path:args.path,external:true}));
     b.onLoad({filter:/\/functions\/(?:ingestAdsReport|geocodeCities)\/entry\.ts$/},args=>{
       let source=readFileSync(args.path,'utf8');
       if(!source.includes('await fetch(url)'))throw Error('Expected geography lookup changed.');

@@ -19,19 +19,20 @@ export function currentGuidance(base,app,home) {
     ['<Route path="/onboarding"','<Route path="/onboarding/rep-access" element={<RepAccess />} />\n          <Route path="/onboarding"']
   ]);
   cpSync(join(base,'front/CurrentInstructions.jsx'), join(directory,'components/CurrentInstructions.jsx'));
-  const imports = "import CurrentInstructions, {guidanceText} from '@/components/CurrentInstructions';\nimport {api} from '@/api/base44Client';\n";
+  cpSync(join(base,'front/ProcedureSources.jsx'),join(directory,'components/ProcedureSources.jsx'));
+  const imports = "import CurrentInstructions, {guidanceText} from '@/components/CurrentInstructions';\nimport ProcedureSources from '@/components/ProcedureSources';\nimport {api} from '@/api/base44Client';\n";
   edits(join(directory,'pages/DocumentView.jsx'),[
     ['import { useEffect',imports+'import { useEffect'],
     ['const [doc, setDoc]','const [currentGuidance, setCurrentGuidance] = useState([]);\n  const [doc, setDoc]'],
     ['    ]).then(([d, s, secs]) => {', "      api('/local/document-guidance?id='+encodeURIComponent(id),{},'GET').catch(()=>null),\n    ]).then(([d, s, secs, guidance]) => {"],
     ['      setDoc(d);','      setDoc(d);\n      setCurrentGuidance(guidance);'],
     ['    let text = doc.title','    let text = guidanceText(currentGuidance) + doc.title'],
-    ['        <DocHeader doc={doc} reviewDue={reviewDue} />','        <DocHeader doc={doc} reviewDue={reviewDue} />\n        <CurrentInstructions entries={currentGuidance} />'],
-    ['      <CallScriptReader\n','      <CallScriptReader\n        currentGuidance={currentGuidance}\n']
+    ['        <DocHeader doc={doc} reviewDue={reviewDue} />','        <DocHeader doc={doc} reviewDue={reviewDue} />\n        <CurrentInstructions entries={currentGuidance} />\n        {access.isAdmin&&<ProcedureSources record={doc.id}/>}'],
+    ['      <CallScriptReader\n','      <CallScriptReader\n        sourceCopies={access.isAdmin?<ProcedureSources record={doc.id}/>:null}\n        currentGuidance={currentGuidance}\n']
   ]);
   edits(join(directory,'components/callscript/CallScriptReader.jsx'),[
-    ['export default function CallScriptReader({',"import CurrentInstructions from '@/components/CurrentInstructions';\n\nexport default function CallScriptReader({currentGuidance,"],
-    ['        <CallScriptNav','        <CurrentInstructions entries={currentGuidance} />\n        <CallScriptNav']
+    ['export default function CallScriptReader({',"import CurrentInstructions from '@/components/CurrentInstructions';\n\nexport default function CallScriptReader({currentGuidance,sourceCopies,"],
+    ['        <CallScriptNav','        <CurrentInstructions entries={currentGuidance} />\n        {sourceCopies}\n        <CallScriptNav']
   ]);
   const rules = JSON.parse(readFileSync(join(base,'../sources/sop-passage-review.json'),'utf8'));
   const guidance={};

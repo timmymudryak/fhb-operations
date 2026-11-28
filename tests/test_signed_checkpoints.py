@@ -39,3 +39,15 @@ class SignedCheckpoints(unittest.TestCase):
         self.assertFalse(changed["checkpoint_due"])
         self.assertFalse(changed["verified"])
         self.assertEqual(changed["route"], "Evidence review")
+
+        census["tasks"]=[{"lead_id":"sample","title":"Obtain dated clearance from the responsible professional"}]
+        row_after_task_change=triage(census,decisions)[0]
+        self.assertFalse(row_after_task_change["generic"])
+        self.assertFalse(row_after_task_change["verified"])
+        moved={**census["deals"][0],"outside_signed_desk":True}
+        census.update(deals=[],previously_reviewed_outside=[moved])
+        outside=triage(census,decisions)[0]
+        self.assertTrue(outside["outside_signed_desk"])
+        self.assertFalse(outside["generic"])
+        decisions["sample"]["monitoring"]="released"
+        self.assertEqual(triage(census,decisions),[])

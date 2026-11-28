@@ -80,9 +80,9 @@ def records(fetch, lead_id, spec):
         args = dict(args, cursor=cursor)
 
 
-def collect(fetch, deal, tasks, details=None):
+def collect(fetch, deal, tasks, details=None, lead=None):
     wid = deal["id"]
-    lead = fetch("leo_lead_get", {"id":wid})
+    lead = lead or fetch("leo_lead_get", {"id":wid})
     if lead["lead_id"] != wid:
         raise ValueError("Mismatched Leo file")
     # Exclude download links, temporary call URLs, transport timestamps and personal identifiers.
@@ -90,6 +90,9 @@ def collect(fetch, deal, tasks, details=None):
     summary = {"terms":terms, "dispo":deal["dispo"],"tc":deal["tc"],"exit":deal["exit"],"stage":deal["stage"],
         "target":deal["target"],"contract_date":deal["contract_date"],"address":deal["address"]}
     data = {"deal":summary, "open_tasks":sorted([t for t in tasks if t["lead_id"]==wid],key=lambda t:t["id"])}
+    if deal.get("outside_signed_desk") or deal.get("parked"):
+        summary.update(outside_signed_desk=bool(deal.get("outside_signed_desk")),parked=bool(deal.get("parked")),
+                       archived_at=lead["lead"].get("archived_at"),stage_entered_at=lead["lead"].get("stage_entered_at"))
     data.update({k:records(fetch,wid,spec) for k,spec in FEEDS.items()})
     if details is not None:
         details[wid] = data
@@ -97,12 +100,12 @@ def collect(fetch, deal, tasks, details=None):
     return {"schema":1,"since":SINCE,"complete":True,"fingerprint":fingerprint(feeds),"feeds":feeds}
 
 
-def collect_all(fetch, deals, tasks, details=None):
+def collect_all(fetch, deals, tasks, details=None, watched=(), fetched=None):
     output = {}
     for deal in deals:
-        if generic(deal, tasks):
+        if generic(deal, tasks) or deal["id"] in watched:
             try:
-                output[deal["id"]] = collect(fetch,deal,tasks,details)
+                output[deal["id"]] = collect(fetch,deal,tasks,details,(fetched or {}).get(deal["id"]))
             except (KeyError, ValueError, RuntimeError, TimeoutError) as error:
                 output[deal["id"]] = {"schema":1,"complete":False,"reason":str(error)[:180]}
     return output
