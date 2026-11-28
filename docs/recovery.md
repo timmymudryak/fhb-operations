@@ -56,3 +56,7 @@ For fresh Leo reads, connect the new machine’s Codex app to Leo. A run with a 
 ## Recovery key custody
 
 Each checkpoint is encrypted on the uploading machine with age before it reaches GitHub. The repository holds only the public recipient. The private recovery identity is stored as a GitHub Actions secret and also under the original Mac user’s protected FHB GitHub folder. Repository administrators who can change trusted workflows have the ability to use that secret. The on-demand job accepts only the owner on main and delivers an encrypted artifact. [GitHub Actions secrets](https://docs.github.com/en/actions/concepts/security/secrets)
+
+## Hosted verification
+
+GitHub verifies the latest encrypted checkpoint at 02:17 and 14:17 UTC each day and after a new checkpoint is uploaded. The run summary gives the underlying Leo capture time and its age. The check also works on demand by leaving both inputs blank. [Hosted recovery checks](https://github.com/timmymudryak/fhb-operations/actions/workflows/recovery.yml)

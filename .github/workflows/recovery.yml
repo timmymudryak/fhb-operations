@@ -1,10 +1,12 @@
 name: Verify or recover encrypted report inputs
 on:
+  schedule:
+    - cron: "17 2,14 * * *"
   workflow_dispatch:
     inputs:
       checkpoint:
-        description: 'Checkpoint release tag (from Releases)'
-        required: true
+        description: 'Checkpoint release tag; leave blank to verify the latest'
+        required: false
         type: string
       recipient:
         description: 'Optional new-computer age public key for recovery'
@@ -14,7 +16,7 @@ permissions:
   contents: read
 jobs:
   recover:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,7 +28,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CHECKPOINT: ${{ inputs.checkpoint }}
         run: |
+          set -euo pipefail
+          [[ "$(gh repo view --json visibility --jq .visibility)" == PRIVATE ]]
+          if [[ -z "$CHECKPOINT" ]]; then
+            CHECKPOINT="$(gh release list --limit 100 --json tagName,isDraft --jq '[.[] | select(.isDraft == false and (.tagName | test("^checkpoint-[0-9TZ-]+$"))) | .tagName] | sort | reverse | .[0] // empty')"
+          fi
           [[ "$CHECKPOINT" =~ ^checkpoint-[0-9TZ-]+$ ]]
+          echo "Checkpoint: \`$CHECKPOINT\`" >> "$GITHUB_STEP_SUMMARY"
           gh release download "$CHECKPOINT" -p report-inputs.tar.gz.age -D "$RUNNER_TEMP"
           python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
       - name: Verify every recovered input and report
@@ -42,6 +50,18 @@ jobs:
           "$RUNNER_TEMP/age-tools/age" -d -i "$RUNNER_TEMP/age-key" -o "$RUNNER_TEMP/plain.tgz" "$RUNNER_TEMP/report-inputs.tar.gz.age"
           python3 -B scripts/backup.py unpack "$RUNNER_TEMP/plain.tgz" "$RUNNER_TEMP/checked"
           python3 -B tests/checkpoint.py "$RUNNER_TEMP/checked"
+          python3 - "$RUNNER_TEMP/checked/manifest.json" "$GITHUB_STEP_SUMMARY" <<'PYCODE'
+          import json,sys
+          from datetime import datetime,timezone
+          from pathlib import Path
+          m=json.loads(Path(sys.argv[1]).read_text())
+          stamp=datetime.fromisoformat(m["leo_at"].replace("Z","+00:00"))
+          hours=(datetime.now(timezone.utc)-stamp).total_seconds()/3600
+          with Path(sys.argv[2]).open("a") as out:
+              print(f"Verified {len(m['files'])} source files. Six reports rebuilt.",file=out)
+              print(f"Leo capture time: {stamp.isoformat()}. Age at verification: {hours:.1f} hours.",file=out)
+              if hours>24: print("The checkpoint is over 24 hours old. Use a new Leo read for current owner decisions.",file=out)
+          PYCODE
           if [[ -n "$RECIPIENT" ]]; then
             [[ "$RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]]
             "$RUNNER_TEMP/age-tools/age" -r "$RECIPIENT" -o "$RUNNER_TEMP/recovery.age" "$RUNNER_TEMP/plain.tgz"
