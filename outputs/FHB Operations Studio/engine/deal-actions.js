@@ -23,11 +23,15 @@ function signedActions(cohort) {
     const valid = !!(review && check?.complete && check.schema === review.schema && check.fingerprint === review.fingerprint && !changed.length);
     return {d, review, changed, valid};
   });
-  const n = route => rows.filter(r => r.valid && r.review.route === route).length;
+  const n = route => rows.filter(r => r.valid && (r.review.route === route || (r.review.additional || []).some(a=>a.route===route))).length;
   const open = rows.filter(r => !r.valid).length;
   title('Signed files with only a generic reminder');
   line('Generic-reminder review: '+rows.length+' files · '+n('Tim decision')+' Tim decision · '+n('Cris intervention')+' Cris intervention · '+n('Prepare for decision')+' preparing terms · '+open+' needing evidence review.');
   line('The person doing routine coordination can also be the assigned transaction coordinator. An owner intervention is a separate decision or unresolved blocker. Checkpoint times below are operational follow-ups unless the source states a contractual deadline.');
+  const shared = rows.filter(r => r.valid && r.review.additional?.length);
+  for (const {d,review} of shared) {
+    line('**Multiple owners on '+value(d.address)+'** '+value(review.owner)+' owns the immediate action. '+review.additional.map(a=>value(a.owner)+' owns this decision: '+value(a.action)).join(' '));
+  }
   const labelsInOrder = ['Tim decision','Cris intervention','Prepare for decision','Waiting on third party','Scheduled checkpoint','Routine execution','Evidence review'];
   for (const route of labelsInOrder) {
     const group = rows.filter(r => r.valid ? r.review.route === route : route === 'Evidence review');
@@ -47,6 +51,10 @@ function signedActions(cohort) {
         line('**Next action** '+value(review.action));
         line('**Checkpoint** '+value(review.checkpoint));
         line('**Completion evidence** '+value(review.proof));
+        for (const a of review.additional || []) {
+          line('**Additional decision for '+value(a.owner)+'** '+value(a.action));
+          line('**Decision checkpoint and proof** '+value(a.checkpoint)+' · '+value(a.proof));
+        }
         line('**When an owner steps in** '+value(review.escalation));
         line('**Basis** '+value(review.basis));
         const refs = review.references.map(r => value(r.type)+' '+value(r.at)+' · '+value(r.id)).join(' / ');

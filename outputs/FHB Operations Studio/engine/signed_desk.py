@@ -1,0 +1,184 @@
+"""Refresh the signed-deal desk from Leo and verify new evidence-backed decisions."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import uuid
+
+from deal_evidence import generic
+from leo_reader import capture
+from paths import EXCHANGE, FOUNDATION, STATE, atomic, vault
+from prepare import packet
+from run import lock, read_json, render, save_json, utc
+
+WORK = STATE / "signed-desk"
+DECISIONS = FOUNDATION / "evidence/signed-next-actions"
+ROUTES = {"Tim decision", "Cris intervention", "Prepare for decision", "Waiting on third party",
+          "Scheduled checkpoint", "Routine execution"}
+FIELDS = ("owner", "waiting_on", "action", "checkpoint", "proof", "escalation", "basis")
+DATES = ("editedAt", "createdAt", "startedAt", "created_at", "showing_at", "completed_at", "due_at",
+         "updatedAt", "attemptedOn", "start_at", "starts_at", "startAt", "scheduled_at")
+STAMP_FIELDS = {"deal": (), "open_tasks": ("due_at",)}
+
+
+def reviewed():
+    records = {}
+    for file in sorted(DECISIONS.glob("*.json")):
+        for row in read_json(file)["decisions"]:
+            prev = records.get(row["lead_id"])
+            if prev is None or prev["reviewed_at"] < row["reviewed_at"]:
+                records[row["lead_id"]] = row
+    return records
+
+
+def render_deals(census, mode):
+    now = utc()
+    batch = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
+    source = packet(census, batch, now, mode)
+    data = {k: source[k] for k in ("captured", "reviewAt", "tasks", "deals")}
+    data.update(batch=batch, prepared=now, sourceMode=mode)
+    save_json(EXCHANGE / "input/deals.json", data)
+    (EXCHANGE / "out").mkdir(parents=True, exist_ok=True)
+    dest = vault() / "FHB Operations/Reports"
+    dest.mkdir(parents=True, exist_ok=True)
+    hashes = render(["deals"], batch, dest)
+    save_json(STATE / "receipts" / (batch + ".json"), {
+        "run": batch, "time": now, "action": "signed-desk", "source": mode,
+        "leo_at": census["captured_at"], "reports": {"deals": hashes["deals"]}})
+    return batch
+
+
+def triage(census, history):
+    decisions = []
+    for deal in census["deals"]:
+        if not generic(deal, census["tasks"]):
+            continue
+        key = deal["id"]
+        previous = history.get(key, {})
+        source = census["deal_evidence"].get(key, {})
+        matches = bool(source.get("complete") and previous.get("schema") == source.get("schema")
+                       and previous.get("fingerprint") == source.get("fingerprint"))
+        changed = [name for name, feed in source.get("feeds", {}).items()
+                   if feed != previous.get("feeds", {}).get(name)]
+        decisions.append({"lead_id": key, "address": deal["address"], "verified": matches,
+                          "source_complete": bool(source.get("complete")), "changed": changed,
+                          "route": previous.get("route") if matches else "Evidence review",
+                          "additional_routes": [a["route"] for a in previous.get("additional", [])] if matches else []})
+    return decisions
+
+
+def refresh():
+    private = {}
+    census = capture(private)
+    history = reviewed()
+    rows = triage(census, history)
+    pending = {r["lead_id"]: r for r in rows if not r["verified"]}
+    # The working copy is restricted to cases requiring a new reading. Each successful
+    # refresh replaces the prior packet and keeps raw correspondence out of recovery releases.
+    facts = {k: private[k] for k in pending if k in private}
+    save_json(WORK / "review-input.json", {"captured_at": census["captured_at"], "cases": facts})
+    save_json(STATE / "sources/leo.json", census)
+    batch = render_deals(census, "Fresh Leo read")
+    result = {"run": batch, "captured_at": census["captured_at"], "checked": len(rows),
+              "verified": len(rows) - len(pending), "needs_review": list(pending.values()),
+              "routes": {route: sum(r["route"] == route or route in r["additional_routes"] for r in rows) for route in sorted(ROUTES)}}
+    save_json(WORK / "last-check.json", result)
+    return result
+
+
+def validate_draft(row, current, facts, previous):
+    if row.get("fingerprint") != current.get("fingerprint") or not current.get("complete"):
+        raise ValueError("This draft needs the current complete Leo evidence fingerprint")
+    if row.get("route") not in ROUTES:
+        raise ValueError("Unrecognized decision route")
+    for field in FIELDS:
+        val = row.get(field)
+        if not isinstance(val, str) or not val.strip() or len(val) > 1800:
+            raise ValueError("Missing or invalid field: " + field)
+    if re.fullmatch(r"follow[ -]?up(?: with seller/agent)?[.!]?", row["action"].strip(), re.I):
+        raise ValueError("A generic reminder cannot be the next action")
+    refs = row.get("references")
+    if not isinstance(refs, list) or not refs:
+        raise ValueError("Each decision needs a current Leo record")
+    seen = set()
+    clean = []
+    matched_live = False
+    for ref in refs:
+        feed, ident, at = (ref.get(k) for k in ("type", "id", "at"))
+        if feed not in facts and ref in previous.get("references", []) and (feed, ident) not in seen:
+            seen.add((feed, ident))
+            clean.append({"type": feed, "id": ident, "at": at})
+            continue
+        if feed == "deal" and ident == row["lead_id"]:
+            candidates = [facts.get("deal", {})]
+        else:
+            pool = facts.get(feed)
+            candidates = [r for r in pool if r.get("id") == ident] if isinstance(pool, list) else []
+        if not candidates or (feed, ident) in seen:
+            raise ValueError("Reference is duplicated or does not belong to this file")
+        allowed = {v for k, v in candidates[0].items() if k in DATES and isinstance(v, str)}
+        when = next((v for v in allowed if v == at), None)
+        if at and not when:
+            raise ValueError("Reference date differs from the actual source record")
+        seen.add((feed, ident))
+        matched_live = True
+        clean.append({"type": feed, "id": ident, "at": when or "Undated in source"})
+    if not matched_live:
+        raise ValueError("At least one reference must match this fresh Leo capture")
+    additional = []
+    recorded_routes = {row["route"]}
+    for action in row.get("additional", []):
+        if action.get("route") not in {"Tim decision", "Cris intervention"} or action["route"] in recorded_routes:
+            raise ValueError("Use separate owners for independent decisions")
+        fields = ("owner", "action", "checkpoint", "proof")
+        if not all(isinstance(action.get(k), str) and 0 < len(action[k].strip()) <= 1200 for k in fields):
+            raise ValueError("An additional decision needs an accountable owner, action, checkpoint and proof")
+        additional.append({k: action[k].strip() for k in ("route", *fields)})
+        recorded_routes.add(action["route"])
+    return {**{k: row[k].strip() for k in FIELDS}, "schema": current["schema"], "lead_id": row["lead_id"],
+            "route": row["route"], "fingerprint": current["fingerprint"], "feeds": current["feeds"],
+            "references": clean, "additional": additional, "reviewed_at": datetime.now(timezone.utc).isoformat()}
+
+
+def apply_decisions(draft):
+    census = read_json(STATE / "sources/leo.json")
+    pending = read_json(WORK / "review-input.json")
+    if pending["captured_at"] != census["captured_at"]:
+        raise ValueError("Run the signed-deal check again before applying this draft")
+    rows = read_json(draft)["decisions"]
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("The draft contains no decisions")
+    history = reviewed()
+    current = {r["lead_id"]: r for r in triage(census, history) if not r["verified"]}
+    confirmed = {}
+    for row in rows:
+        key = row.get("lead_id")
+        if key in confirmed or key not in current or key not in pending["cases"]:
+            raise ValueError("Draft case is duplicated, already current, or missing source details")
+        confirmed[key] = validate_draft(row, census["deal_evidence"][key], pending["cases"][key], history.get(key, {}))
+    name = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S") + "-" + uuid.uuid4().hex[:6]
+    save_json(DECISIONS / (name + ".json"), {"schema": 1, "decisions": list(confirmed.values())})
+    batch = render_deals(census, "Leo capture with evidence-backed decision update")
+    pending["cases"] = {k: v for k, v in pending["cases"].items() if k not in confirmed}
+    save_json(WORK / "review-input.json", pending)
+    rows = triage(census, reviewed())
+    result = {"run": batch, "captured_at": census["captured_at"], "checked": len(rows),
+              "verified": sum(r["verified"] for r in rows), "needs_review": [r for r in rows if not r["verified"]],
+              "routes": {route: sum(r["route"] == route or route in r["additional_routes"] for r in rows) for route in sorted(ROUTES)}}
+    save_json(WORK / "last-check.json", result)
+    return result
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    ap = argparse.ArgumentParser(description=__doc__)
+    modes = ap.add_subparsers(dest="action", required=True)
+    modes.add_parser("check")
+    apply = modes.add_parser("apply")
+    apply.add_argument("draft", type=Path)
+    args = ap.parse_args()
+    with lock():
+        result = refresh() if args.action == "check" else apply_decisions(args.draft)
+    print(json.dumps(result, indent=2))
