@@ -33,6 +33,14 @@ The renewed work block began at 11:30 a.m. Pacific. Times below identify complet
 
 ## Where Tim and Cris can work
 
+### Sunday, November 29 checks
+
+The local signed desk resumed at 12:02 a.m. Pacific. Its preceding published signed report was at 2:26 p.m. Saturday. The 4 p.m. single-file checkpoint was missed. This interval is excluded from the hands-on workload.
+
+At 9:55 a.m. Pacific the signed-deal capture found five files needing review. Two buyers’ offer versions, a listing file, the dated access conversation, and the two due case checkpoints were reviewed. All 15 handoffs were published again, with one Tim intervention and seven Cris interventions across seven properties. The private owner report holds the changed cases.
+
+A disposable operations installation ran the signed workflow and its administrator form through a mobile-width browser. A fictional case was routed to two separate owners, with the original source selection, signed-in reviewer, completion criteria, publication receipt and retry verified. The restored desk also completed this exercise without a finance database or a live Leo connection.
+
 Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.
 
 | What was checked | Observed result |

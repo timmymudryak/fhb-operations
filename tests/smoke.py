@@ -41,3 +41,5 @@ with tempfile.TemporaryDirectory() as tmp:
     report=(cfg["exchange"]/"out/handoffs.md").read_text()
     assert "Cris decision · 1" in report and "Confirm practice" in report and "fhb-generated test" in report
     print("Fresh n8n import, onboarding execution and Cris handoff passed.")
+    from signed_operation_drill import exercise
+    exercise(cfg,env)

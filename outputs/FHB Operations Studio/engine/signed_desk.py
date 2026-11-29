@@ -7,10 +7,10 @@ from pathlib import Path
 import re
 import uuid
 
-from deal_evidence import changes_since_review, generic, read_decisions, reconstruct_previous_index
+from deal_evidence import changes_since_review, fingerprint, generic, read_decisions, reconstruct_previous_index
 from leo_reader import capture
 from paths import EXCHANGE, FOUNDATION, STATE, atomic, vault
-from prepare import packet
+from prepare import signed_packet
 from run import lock, read_json, render, save_json, utc
 
 WORK = STATE / "signed-desk"
@@ -48,8 +48,7 @@ def timing(row):
 def render_deals(census, mode):
     now = utc()
     batch = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
-    source = packet(census, batch, now, mode)
-    data = {k: source[k] for k in ("captured", "captureStarted", "reviewAt", "tasks", "deals","outsideDeals")}
+    data = signed_packet(census)
     data.update(batch=batch, prepared=now, sourceMode=mode)
     save_json(EXCHANGE / "input/deals.json", data)
     (EXCHANGE / "out").mkdir(parents=True, exist_ok=True)
@@ -182,14 +181,28 @@ def validate_draft(row, current, facts, previous):
             "references": clean, "additional": additional, "reviewed_at": datetime.now(timezone.utc).isoformat()}
 
 
-def apply_decisions(draft):
+def apply_decisions(draft, *, operator=None, request_id=None):
     census = read_json(STATE / "sources/leo.json")
     pending = read_json(WORK / "review-input.json")
     if pending["captured_at"] != census["captured_at"]:
         raise ValueError("Run the signed-deal check again before applying this draft")
-    rows = read_json(draft)["decisions"]
+    rows = (read_json(draft) if isinstance(draft,Path) else draft)["decisions"]
     if not isinstance(rows, list) or not rows:
         raise ValueError("The draft contains no decisions")
+    receipt_file=None
+    result_file=None
+    if request_id:
+        receipt_file=DECISIONS/("operator-"+str(uuid.UUID(request_id))+".json")
+        result_file=WORK/"operator-results"/(str(uuid.UUID(request_id))+".json")
+        digest=fingerprint({"rows":rows,"operator":operator})
+        if receipt_file.exists():
+            saved=read_json(receipt_file)
+            if saved.get("request_digest")!=digest:
+                raise ValueError("This submission ID already belongs to a different decision.")
+            if result_file.exists():return read_json(result_file)
+            result=finish_review(census,pending)
+            save_json(result_file,result)
+            return result
     history = reviewed()
     current = {r["lead_id"]: r for r in triage(census, history) if not r["verified"]}
     confirmed = {}
@@ -200,12 +213,23 @@ def apply_decisions(draft):
         if row.get("monitoring")=="released" and current[key]["generic"]:
             raise ValueError("This active file still has only a generic reminder. Record its next evidence checkpoint.")
         confirmed[key] = validate_draft(row, census["deal_evidence"][key], pending["cases"][key], history.get(key, {}))
+        if operator:confirmed[key]["reviewed_by"]=operator
     name = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S") + "-" + uuid.uuid4().hex[:6]
-    save_json(DECISIONS / (name + ".json"), {"schema": 1, "decisions": list(confirmed.values())})
+    record={"schema":1,"decisions":list(confirmed.values())}
+    if receipt_file:record["request_digest"]=digest
+    save_json(receipt_file or DECISIONS / (name + ".json"),record)
+    result=finish_review(census,pending)
+    if result_file:save_json(result_file,result)
+    return result
+
+
+def finish_review(census,pending):
+    rows=triage(census,reviewed())
+    remaining={r["lead_id"] for r in rows if not r["verified"]}
     batch = render_deals(census, "Leo capture with evidence-backed decision update")
-    pending["cases"] = {k: v for k, v in pending["cases"].items() if k not in confirmed}
+    pending["cases"] = {k:v for k,v in pending["cases"].items() if k in remaining}
+    pending["changes"] = {k:v for k,v in pending.get("changes",{}).items() if k in remaining}
     save_json(WORK / "review-input.json", pending)
-    rows = triage(census, reviewed())
     result = {"run": batch, "captured_at": census["captured_at"], "checked": len(rows),
               "verified": sum(r["verified"] for r in rows), "needs_review": [r for r in rows if not r["verified"]],
               "routes": {route: sum(r["verified"] and (r["route"] == route or route in r["additional_routes"]) for r in rows) for route in sorted(ROUTES)}}

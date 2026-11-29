@@ -113,7 +113,7 @@ function signedActions(cohort,activeGenericIds) {
       route:a.route,owner:a.owner,action:a.action,checkpoint:a.checkpoint,proof:a.proof
     }));
     return {id:d.id,address:d.address,stage:d.stage,coordinator:d.tc||d.dispo||null,generic:activeGenericIds.has(d.id),state,
-      immediate:review?.priority==='immediate',reviewed:review?.reviewed_at||null,recheck:review?.review_after||null,
+      immediate:review?.priority==='immediate',reviewed:review?.reviewed_at||null,reviewer:review?.reviewed_by?.name||null,recheck:review?.review_after||null,
       waiting:review?.waiting_on||null,basis:review?.basis||null,escalation:review?.escalation||null,actions,
       changed:changed.map(k=>labels[k]),references:(review?.references||[]).map(({type,id,at})=>({type,id,at}))};
   });

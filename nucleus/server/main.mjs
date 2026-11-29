@@ -158,6 +158,15 @@ async function serve(req,res){
   if(path.startsWith('/local/')){
     const user=signedIn(req);if(!user)throw new HttpError(401,'Sign in to Nucleus.');
     if(path==='/local/me' && req.method==='GET'){send(res,200,user);return;}
+    if(path==='/local/signed-review'&&['GET','POST'].includes(req.method)){
+      if(user.role!=='admin')throw new HttpError(403,'Administrator required to review and record deal decisions.');
+      let message={mode:'read',lead_id:url.searchParams.get('lead')};
+      if(req.method==='POST'){
+        const input=await body(req,100000);
+        message={mode:'save',decision:input.decision,request_id:input.request_id,operator:{id:user.id,name:user.full_name||user.email}};
+      }
+      send(res,200,await signed.review(message));return;
+    }
     if(path==='/local/signed-schedule'&&['GET','POST'].includes(req.method)){
       if(!allowedReports(user).some(r=>r.code==='signed'))throw new HttpError(403,'An assigned operating role is required.');
       if(req.method==='POST'&&user.role!=='admin')throw new HttpError(403,'An administrator can start an additional live read.');

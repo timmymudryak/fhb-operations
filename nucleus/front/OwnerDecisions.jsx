@@ -20,7 +20,7 @@ function Evidence({file}){
       {file.basis&&<p>{file.basis}</p>}
       {file.waiting&&<p><strong>Waiting on</strong> {file.waiting}</p>}
       {file.escalation&&<p><strong>When to escalate</strong> {file.escalation}</p>}
-      {file.reviewed&&<p>Reviewed {time(file.reviewed)}.</p>}
+      {file.reviewed&&<p>Reviewed {time(file.reviewed)}{file.reviewer?' by '+file.reviewer:''}.</p>}
       {!!file.references.length&&<ul className="space-y-1">{file.references.map(r=><li className="break-words" key={r.type+r.id}>{r.type} · {r.at} · {r.id}</li>)}</ul>}
     </div>
   </details>;

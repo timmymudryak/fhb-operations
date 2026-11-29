@@ -104,6 +104,10 @@ def exercise(system, origin, media_hashes=None):
         viewer.call("/local/signed-schedule",{},403)
         check(not admin.call("/local/signed-schedule")["enabled"], "The isolated recovery reached a live Leo runner")
         admin.call("/local/signed-schedule",{},409)
+        if "canReview" in admin.call("/local/signed-schedule"):
+            viewer.call("/local/signed-review",expected=403)
+            viewer.call("/local/signed-review",{},403)
+            admin.call("/local/signed-review",expected=409)
         passed.append("Recovered signed-deal desk and isolated live-reader controls")
     if (system/"source-archive/drive-publisher-baseline.json").is_file() and (system/"server/drive-job.mjs").is_file():
         viewer.call("/local/drive-status",expected=403)

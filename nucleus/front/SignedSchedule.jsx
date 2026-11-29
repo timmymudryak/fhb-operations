@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {api} from '@/api/base44Client';
+import SignedReview from '@/components/SignedReview';
 
 const time=value=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 export default function SignedSchedule({onReport}){
@@ -21,6 +22,12 @@ export default function SignedSchedule({onReport}){
     catch(err){setError(err.message);}
     finally{setStarting(false);}
   }
+  async function afterReview(){
+    try{
+      onReport(await api('/local/operations?desk=signed',{},'GET'));
+      setInfo(await api('/local/signed-schedule',{},'GET'));
+    }catch(err){setError(err.message);}
+  }
   const r=info?.receipt;
   return <section aria-label="Live Leo checks" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm">
     <div>{info?.enabled?<><p className="font-semibold">Live Leo checks</p>
@@ -31,5 +38,6 @@ export default function SignedSchedule({onReport}){
       {r?.draftIssue&&<p role="status">{r.draftIssue}</p>}</>:info&&<p>This host displays the saved reports. The authorized Leo runner is available on the operations host.</p>}
       {(error||info?.error)&&<p role="status">{error||info.error}</p>}</div>
     {info?.enabled&&info.canRefresh&&<button disabled={starting||info.running} onClick={check} className="rounded border px-3 py-2">Check Leo now</button>}
+    {info?.canReview&&info.canRefresh&&<div className="w-full"><SignedReview onSaved={afterReview}/></div>}
   </section>;
 }

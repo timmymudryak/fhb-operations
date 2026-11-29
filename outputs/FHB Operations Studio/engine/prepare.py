@@ -70,6 +70,24 @@ def reviewed_tasks(foundation):
                                   reviewedAt=doc['rechecked_at']))
     return dict(at=documents[0]['rechecked_at'],cases=cases)
 
+def signed_packet(leo):
+    if leo.get('schema')!=1 or leo.get('complete') is not True:raise ValueError('A complete Leo census is required')
+    sr=max((FOUNDATION/'evidence/signed-deal-reviews').glob('*.json'),key=lambda p:p.name,default=None)
+    reviewed=json.loads(sr.read_text()) if sr else {'cases':[],'rechecked_at':None}
+    by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
+    action_records = read_decisions(FOUNDATION/'evidence/signed-next-actions')
+    def with_evidence(row):
+        prior=action_records.get(row['id'])
+        checked=leo.get('deal_evidence',{}).get(row['id'])
+        return dict(row,review=by_id.get(row['id']),
+                    actionReview={k:v for k,v in prior.items() if k!='record_index'} if prior else None,
+                    evidenceCheck={k:v for k,v in checked.items() if k!='record_index'} if checked else None,
+                    changedRecords=changes_since_review(prior or {},checked or {}))
+    deals = [with_evidence(row) for row in leo['deals']]
+    outside = [with_evidence(row) for row in leo.get('previously_reviewed_outside',[])]
+    return dict(captured=leo['captured_at'],captureStarted=leo.get('started_at'),reviewAt=reviewed['rechecked_at'],
+                tasks=leo['tasks'],deals=deals,outsideDeals=outside)
+
 def packet(leo,batch,now,source_mode):
     if leo.get('schema')!=1 or leo.get('complete') is not True: raise ValueError('A complete Leo census is required')
     db=sqlite3.connect((FOUNDATION/'FHB.sqlite').resolve().as_uri()+'?mode=ro',uri=True)
@@ -109,23 +127,13 @@ def packet(leo,batch,now,source_mode):
             for field in ['cost_cents','conversion_hundredths']:
                 if not detail or abs(sum(x[field] for x in detail)-window[field])>max(1,len(detail)/2): raise ValueError('Campaign detail differs from source window: '+field)
         marketing=dict(periods=ads,campaigns=campaigns,scopeDate=scope['date'],matches=rows(db,'select result,count(*) as n from ppc_inquiries group by result order by n desc'))
-        sr=max((FOUNDATION/'evidence/signed-deal-reviews').glob('*.json'),key=lambda p:p.name)
-        reviewed=json.loads(sr.read_text());by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
+        signed=signed_packet(leo)
+        deals=signed['deals']
         task_review=reviewed_tasks(FOUNDATION)
-        action_records = read_decisions(FOUNDATION/'evidence/signed-next-actions')
-        def with_evidence(row):
-            prior=action_records.get(row['id'])
-            checked=leo.get('deal_evidence',{}).get(row['id'])
-            return dict(row,review=by_id.get(row['id']),
-                        actionReview={k:v for k,v in prior.items() if k!='record_index'} if prior else None,
-                        evidenceCheck={k:v for k,v in checked.items() if k!='record_index'} if checked else None,
-                        changedRecords=changes_since_review(prior or {},checked or {}))
-        deals = [with_evidence(row) for row in leo['deals']]
-        outside = [with_evidence(row) for row in leo.get('previously_reviewed_outside',[])]
         by_addr={r['id']:r['address'] for r in deals}
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]
         return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],captureStarted=leo.get('started_at'),sourceMode=source_mode,
-                    reviewAt=reviewed['rechecked_at'],taskReview=task_review,tasks=tasks,deals=deals,outsideDeals=outside,finance=finance,marketing=marketing,
+                    reviewAt=signed['reviewAt'],taskReview=task_review,tasks=tasks,deals=deals,outsideDeals=signed['outsideDeals'],finance=finance,marketing=marketing,
                     intake=intake_records(v),gaps=rows(db,'select topic,coverage,next_evidence from gaps'),
                     foundation=(FOUNDATION/'Start Here.html').as_uri())
     finally:
