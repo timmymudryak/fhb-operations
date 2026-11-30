@@ -37,7 +37,10 @@ def check(snapshot, summary=None):
         match=re.match(r"^<!-- fhb-inventory ([0-9TZ-]+) -->",note)
         if not match:raise ValueError("The private business inventory is missing its capture identifier")
         capture=snapshot/"foundation/evidence/business-inventory"/(match[1]+".json")
-        if render_inventory(capture)!=note:raise ValueError("The recovered business inventory differs from its evidence")
+        second_line=note.splitlines()[1] if len(note.splitlines())>1 else ""
+        edition_match=re.fullmatch(r"<!-- inventory-edition (\d+) -->",second_line)
+        edition=int(edition_match[1]) if edition_match else 1
+        if render_inventory(capture,edition=edition)!=note:raise ValueError("The recovered business inventory differs from its evidence")
     data = packet(leo, "recovery", checked, "Recovered saved capture")
     reports = {}
     for key, (_, _, title, _) in REPORTS.items():

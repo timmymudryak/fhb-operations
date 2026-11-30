@@ -11,7 +11,77 @@ def pt(stamp):
     return datetime.fromisoformat(stamp.replace("Z","+00:00")).astimezone(ZoneInfo("America/Los_Angeles")).strftime("%b %d, %Y %I:%M %p PT")
 
 
-def render(base):
+def source_to_cash(attribution, commercial, boards):
+    """Tie individual deal profiles to the dated ledger and inquiry populations."""
+    rows = attribution["rows"]
+    groups = {name: [r for r in rows if r["board"] == name] for name in ("Under Contract", "Closed")}
+    ids = {r["id"] for r in rows}
+    board_sizes = {b["name"]: b["total"] for b in boards}
+    if len(ids) != len(rows) or sum(map(len, groups.values())) != len(rows):
+        raise ValueError("Deal attribution profiles must be unique and belong to a reviewed board")
+    if any(len(group) != board_sizes[name] for name, group in groups.items()):
+        raise ValueError("Detailed deal profiles differ from the original board census")
+    if {r["id"] for r in groups["Closed"]} != set(commercial["closedWithCash"]):
+        raise ValueError("Funded deal IDs differ from the files with closing cash evidence")
+
+    inquiries = commercial["inquiries"]
+    if len({r["opportunity_id"] for r in inquiries}) != len(inquiries):
+        raise ValueError("Duplicate PPC opportunity in the source population")
+    inquiry_ids = {r["lead_id"] for r in inquiries if r["lead_id"]}
+    lines = ["## From intake to funded cash", "",
+             f"Leo deal profiles were read individually at {pt(attribution['read']['end'])}. "
+             "Each count below means that evidence was present on the individual file.", "",
+             "| Leo population | Files | Named channel | Named vendor | Detailed source | Ad click ID or campaign tag | Landing page or referrer | Matched November PPC inquiry |",
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for name, group in groups.items():
+        counts = [sum(bool(r[k]) for r in group) for k in ("channel", "vendor", "source", "tracking", "landing")]
+        matched = sum(r["id"] in inquiry_ids for r in group)
+        cells = [name, len(group), *counts, matched]
+        lines.append("| " + " | ".join(map(str, cells)) + " |")
+
+    pairs = sorted({(r["channel"], r["vendor"]) for r in rows if r["channel"] and r["vendor"]})
+    named_sources = sorted({r["source"] for r in rows if r["source"]})
+    lines += ["", "Named channel and vendor combinations observed: " + ", ".join(f"{a} / {b}" for a,b in pairs) +
+              ". Detailed source labels observed: " + (", ".join(named_sources) or "none") + ".",
+              "", f"All {len(groups['Closed'])} closed deal IDs also occur in the saved cash controls. "
+              "A broad Google Ads label cannot apportion historical funded fees between Search and YouTube.",
+              "", f"The November 1–27 PPC review contains {len(inquiries)} eligible external opportunity IDs. "
+              f"{len(inquiry_ids)} distinct Leo IDs appear in that review. The last column compares those exact IDs. "
+              "Its date range and eligibility rules limit what this comparison establishes about earlier intake.",
+              "", "| Leo population | Acquisitions contact | Dispositions contact | Transaction coordinator | Underwriter | Contract date entered | Closing date entered |",
+              "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for name, group in groups.items():
+        role_counts = [sum(bool(r[k]) for r in group) for k in ("acq", "dispo", "tc", "underwriter", "contractDate", "closingDate")]
+        lines.append("| " + " | ".join(map(str, [name, *role_counts])) + " |")
+    return lines + ["", "These are fields on the deal. A populated closing date may be a target. "
+                    "Current ownership of an individual decision comes from its dated handoff. [[Signed deal handoff report]]", ""]
+
+
+def vendor_coverage(commercial):
+    categories = commercial["categories"]
+    overall = commercial["overall"]
+    if sum(row["entries"] for row in categories) != overall["entries"]:
+        raise ValueError("Booked expense categories differ from the counterparty index")
+    lines = ["## Vendors, compensation and service periods", "",
+             f"The dated ledger links {overall['entries']} expense components to {overall['counterparties']} distinct counterparties across the categories below. "
+             "One counterparty can appear in more than one category. Dates refer to booked activity.", "",
+             "| Category | Components | Distinct counterparties | First booked | Last booked | Months with entries |",
+             "| --- | ---: | ---: | --- | --- | ---: |"]
+    for r in categories:
+        lines.append(f"| {r['category']} | {r['entries']} | {r['counterparties']} | {r['first']} | {r['last']} | {r['months']} |")
+    lines += ["", "| Billing record | Document date | Documented service period |", "| --- | --- | --- |"]
+    for r in commercial["billing"]:
+        window = f"{r['service_start']} through {r['service_end']}" if r['service_start'] and r['service_end'] else "Service period unspecified"
+        lines.append(f"| {r['issuer']} · {r['record_type']} | {r['source_date']} | {window} |")
+    terms = ", ".join(f"{r['name']} ({r['source_date']})" for r in commercial["terms"])
+    return lines + ["", "The saved compensation records cover " + terms + ".",
+                    "", "Payments and historic invoices establish a dated charge or service window. "
+                    "Active subscriptions, current seat holders, renewal dates and cancellation rights need separate evidence.", ""]
+
+
+def render(base, edition=1):
+    if edition not in (1, 2):
+        raise ValueError("Unknown business inventory edition")
     root=base.parent
     def read(part):
         return json.loads((root/(base.stem+part+".json")).read_text())
@@ -71,11 +141,20 @@ def render(base):
             "- The last fully reconciled finance date and the latest signed-deal read are different. Property inspections, title files, current bank balances and unsigned changes cannot be inferred from this inventory.",
             "- Hosted recovery verified the replacement against saved data. The public production host, live external writers, team enrollment and each remaining production connection still have distinct acceptance evidence.","",
             "[[Business inventory map]] · [[Operations desk]] · [[Nucleus source reconciliation]]"]
-    return "<!-- fhb-inventory "+base.stem+" -->\n"+"\n".join(lines)+"\n"
+    header = f"<!-- fhb-inventory {base.stem} -->\n"
+    if edition == 2:
+        commercial = read("-commercial")
+        at = lines.index("## Communications, transaction support and contact inventory")
+        lines[at:at] = source_to_cash(read("-attribution"), commercial, boards)
+        at = lines.index("## Coverage by source")
+        lines[at:at] = vendor_coverage(commercial)
+        header += "<!-- inventory-edition 2 -->\n"
+    return header + "\n".join(lines) + "\n"
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
+    parser.add_argument("--edition", type=int, choices=(1, 2), default=1)
     args=parser.parse_args()
-    print(render(args.capture),end="")
+    print(render(args.capture, edition=args.edition),end="")

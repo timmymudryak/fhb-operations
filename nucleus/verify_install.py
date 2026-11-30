@@ -104,8 +104,8 @@ def exercise(system, origin, media_hashes=None):
             check(len({h["id"] for h in ledger})==len(ledger),"Duplicate property in the signed decision history")
             events=[e for h in ledger for e in h["events"]]
             reviews=sum(e["kind"]!="Recheck scheduled" for e in events)
-            counts=f"{len(ledger)} properties · {reviews} recorded reviews · {len(events)-reviews} checkpoint changes."
-            check(not ledger or counts in signed["markdown"],"Signed history counts differ across Nucleus and the Obsidian report")
+            history_summary=f"{len(ledger)} properties · {reviews} recorded reviews · {len(events)-reviews} checkpoint changes."
+            check(not ledger or history_summary in signed["markdown"],"Signed history counts differ across Nucleus and the Obsidian report")
             passed.append(f"Signed history is readable for {len(ledger)} properties and {len(events)} dated events")
     if (system/"reports/Business inventory.md").is_file() and "code:'inventory'" in (system/"server/reports.mjs").read_text():
         saved=admin.call("/local/operations?desk=inventory")
