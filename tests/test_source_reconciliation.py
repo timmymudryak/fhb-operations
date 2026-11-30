@@ -11,7 +11,7 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nucleus"))
 from migrate_assets import sha
 from reconcile_exports import compare_record, synchronize
-from production_snapshot import verify as verify_production
+from production_snapshot import ads_delivery, verify as verify_production
 
 
 class SourceReconciliation(unittest.TestCase):
@@ -116,6 +116,19 @@ class SourceReconciliation(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"differ from the accepted"):
                 verify_production(self.system,self.incoming)
             self.assertEqual(verify_production(self.system)["snapshot"],plan["snapshot"])
+
+    def test_sender_coverage_distinguishes_empty_failed_and_missing_queries(self):
+        with (self.incoming/"AppSetting_export.csv").open("w",newline="") as file:
+            writer=csv.writer(file)
+            writer.writerow(["key","value"])
+            writer.writerow(["ads_ingest_status",json.dumps({"queries":{
+                "countyPerformance":{"ok":True,"rows":0},
+                "changeEvents":{"ok":False,"rows":0,"error":"invalid range on change_event.change_date_time"}}})])
+        queries=ads_delivery(self.incoming)["queries"]
+        self.assertEqual(queries["countyPerformance"],{"ok":True,"rows":0})
+        self.assertFalse(queries["changeEvents"]["ok"])
+        self.assertIn("date range",queries["changeEvents"]["reason"])
+        self.assertIsNone(queries["targeting"]["ok"])
 
     def test_truncated_or_duplicate_export_stops_the_entire_plan(self):
         self.save("Document",self.documents[:1])

@@ -138,7 +138,7 @@ def audit_and_report(system,cfg,state,rev,origin):
             write(production_receipt, compare_production(system))
             state["production_audit"] = production_key
     engine=cfg["studio"]/"engine"
-    source_checks = [(f.name,sha(f)) for pattern in ("drive-procedures-*.json","formatted-procedures-*.json","production-check-*.json")
+    source_checks = [(f.name,sha(f)) for pattern in ("drive-procedures-*.json","formatted-procedures-*.json","production-check-*.json","drive-library-*.json")
                      for f in sorted((system/"audits").glob(pattern))]
     report_key=digest([sha(latest),source_checks,sha(engine/"sourceaudit.js"),str(cfg["vault"])])
     if state.get("source_report")!=report_key or not (cfg["vault"]/"FHB Operations/Reports/Nucleus source reconciliation.md").is_file():

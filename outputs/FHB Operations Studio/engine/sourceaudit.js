@@ -12,6 +12,20 @@ if (production) {
       value(entity),Object.entries(actions).map(([name,n])=>value(name)+' '+n.toLocaleString('en-US')).join(' · ')
     ]));
     else line('The capture required no record changes.');
+    const ads=production.ads;
+    if(ads){
+      title('Google Ads sender coverage');
+      if(ads.state==='Recorded'){
+        line('Source report for '+value(ads.report_date||'an unspecified date')+'. Last performance data date reported by the sender: '+value(ads.last_data_date||'unknown')+'.');
+        const labels={countyPerformance:'County performance',countyConversions:'County conversions',targeting:'Targeting snapshot',conversionActions:'Conversion actions',geoTargets:'Geographic targets',changeEvents:'Account change events'};
+        table(['Feed','Source result','Reported rows'],Object.entries(ads.queries).map(([name,q])=>[
+          labels[name]||value(name),q.ok===true?'Succeeded':q.ok===false?'Failed':'Unconfirmed',
+          q.ok===true&&Number.isInteger(q.rows)?q.rows.toLocaleString('en-US'):'Unknown'
+        ]));
+        const change=ads.queries.changeEvents;
+        if(change?.reason)line(change.reason+' Verify a successful rerun for that reporting date before using the account change history.');
+      } else line(value(ads.state)+'. The individual feed results are unknown.');
+    }
   } else line('The accepted capture is awaiting a comparison against its archived source files.');
   title('Original import baseline');
 }
@@ -27,6 +41,7 @@ table(['Source','What was verified','When'],[
  ['Original training bundle',data.trainingFiles+' files matched the original manifest',pt(data.lineageAt)]
 ]);
 const markdown=data['drive-procedures'], formatted=data['formatted-procedures'];
+if(Number.isInteger(data.driveUnlinked))line(data.driveUnlinked+' snippets with missing parent documents are retained in the production table backup and historical library. They do not appear in the Drive library export.');
 if(markdown||formatted){
   title('Procedure copies');
   const sources=[];

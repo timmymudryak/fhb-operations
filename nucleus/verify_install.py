@@ -264,6 +264,8 @@ def run(package, identity, media=None):
             saved = json.loads((system/"audits"/("production-check-"+production["snapshot"]+".json")).read_text())
             for key in ("snapshot","plan","archive_sha256","summary","tables","changes"):
                 check(saved[key] == production[key], "Restored production comparison differs from its saved result: "+key)
+            if "ads" in saved:
+                check(saved["ads"] == production["ads"], "Restored Ads delivery receipt differs from its saved result")
             source_checks.append(f"Restored the accepted Base44 capture and compared {summary['fields']} fields across {summary['source_rows']} source rows. Missing {summary['missing_rows']}, additional {summary['additional_rows']}, changed {summary['different_rows']}.")
         media_hashes=None
         if media:

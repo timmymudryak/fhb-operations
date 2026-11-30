@@ -1,6 +1,7 @@
 """Retain the source files behind an accepted production import and verify them after recovery."""
 import argparse
 from collections import Counter
+import csv
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,35 @@ from knowledge import atomic
 from lineage import write_export_bundle
 from migrate_assets import sha
 from reconcile_exports import fingerprint
+
+
+def ads_delivery(folder):
+    path = folder / "AppSetting_export.csv"
+    if not path.exists():
+        return None
+    with path.open(encoding="utf-8-sig",newline="") as file:
+        raw = next((r["value"] for r in csv.DictReader(file) if r["key"] == "ads_ingest_status"), None)
+    if not raw:
+        return None
+    try:
+        report = json.loads(raw)
+    except (TypeError, ValueError):
+        return {"state":"Unreadable receipt"}
+    if not isinstance(report,dict) or not isinstance(report.get("queries"),dict):
+        return {"state":"Incomplete receipt"}
+    queries = {}
+    for name in ("countyPerformance","countyConversions","targeting","conversionActions","geoTargets","changeEvents"):
+        item = report["queries"].get(name)
+        item = item if isinstance(item,dict) else {}
+        ok = item.get("ok")
+        rows = item.get("rows")
+        queries[name] = {"ok":ok if type(ok) is bool else None,
+                         "rows":rows if type(rows) is int and rows >= 0 else None}
+        # Keep account details and upstream error text out of the operating report.
+        if name == "changeEvents" and ok is False and "change_event.change_date_time" in str(item.get("error","")):
+            queries[name]["reason"] = "Google Ads rejected the change-event date range."
+    return {"state":"Recorded","report_date":report.get("reportDate"),"received":report.get("receivedAt"),
+            "last_data_date":report.get("lastDataDate"),"queries":queries}
 
 
 def accepted(system):
@@ -54,6 +84,7 @@ def verify(system, exports=None):
             raise ValueError("The production archive has a different table inventory")
         check_identity({e: register[e + "_export.csv"]["original"] for e in counts})
         current = compare(system, folder)
+        ads = ads_delivery(folder)
     if counts != {e: row["export_rows"] for e, row in current["tables"].items()}:
         raise ValueError("The archived export row counts differ from the production census")
     changes = {}
@@ -61,7 +92,7 @@ def verify(system, exports=None):
         changes.setdefault(action["entity"], Counter())[action["action"]] += 1
     return {"checked": current["checked"], "captured_at": receipt["captured_at"],
             "snapshot": receipt["snapshot"], "plan": receipt["plan"], "archive_sha256": sha(archive),
-            "summary": current["summary"], "changes": changes, "tables": current["tables"]}
+            "summary": current["summary"], "changes": changes, "tables": current["tables"], "ads":ads}
 
 
 if __name__ == "__main__":

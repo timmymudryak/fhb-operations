@@ -69,9 +69,14 @@ def audit_packet(system, batch):
                     verified=read_json(proof)
                     if (verified["captured_at"],verified["snapshot"])!=(captured,snapshot):
                         raise ValueError("Source export and production verification receipt differ")
-                    packet["production"].update(checked=verified["checked"],changes=verified["changes"],
+                    packet["production"].update(checked=verified["checked"],changes=verified["changes"],ads=verified.get("ads"),
                         summary={k:verified["summary"][k] for k in ("tables","source_rows","fields",
                                 "missing_rows","additional_rows","different_rows")})
+    full_exports=[read_json(p) for p in (system/"audits").glob("drive-library-*.json")]
+    if full_exports:
+        full=max(full_exports,key=lambda r:r["exported_at"])
+        packet.update(driveAt=full["exported_at"],driveRows=sum(t["matched_rows"] for t in full["tables"].values()),
+                      driveUnlinked=full.get("unlinked_snippets"))
     for name,fields in (("drive-procedures",("checked","files","counts","extras","driveSnapshot")),
                         ("formatted-procedures",("checked","files","title_matches","embedded_files","all_spans_present","spans","matched"))):
         saved=sorted((system/"audits").glob(name+"-*.json"),key=lambda f:f.stat().st_mtime_ns)
