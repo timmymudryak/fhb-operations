@@ -47,7 +47,13 @@ test('reconciliation shows the dated evidence, intentional conversions and recor
   assert.match(report,/historical fragments/);
   packet['drive-procedures']={files:2,counts:{exact:2},extras:[],checked:when};
   packet['formatted-procedures']={matched:15,spans:16,files:2,embedded_files:1,checked:when};
+  packet.adsDelivery={queue:{completed:4,failed:1,pending:2},partialDays:1,lastCompleted:when,latest:{day:'2026-11-26',performance:'unknown'},
+    attention:[{receipt:'fixture-receipt',state:'failed',attempts:2,received:when}]};
   const sources=render('sourceaudit',packet);
+  assert.match(sources,/4 stored deliveries · 2 pending · 1 rolled back · 1 incomplete/);
+  assert.match(sources,/fixture-receipt/);
+  assert.match(sources,/2026-11-26.*unknown/);
+  assert.match(render('sourceaudit',{...packet,adsDelivery:{queue:{}}}),/no completed sender delivery/);
   assert.match(sources,/2 of 2 Markdown files/);
   assert.match(sources,/15 of 16 source passages/);
 });

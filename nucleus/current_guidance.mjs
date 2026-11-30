@@ -10,7 +10,7 @@ function edits(file, replacements) {
   writeFileSync(file,source);
 }
 
-export function currentGuidance(base,app,home) {
+export function currentGuidance(base,app,home,serverDir=join(home,'server')) {
   const directory = join(app,'src');
   cpSync(join(base,'front/RepAccess.jsx'),join(directory,'pages/RepAccess.jsx'));
   cpSync(join(base,'../vault/FHB Operations/Playbooks/Rep setup and access verification.md'),join(directory,'pages/RepAccess.md'));
@@ -41,7 +41,7 @@ export function currentGuidance(base,app,home) {
     const source='https://github.com/timmymudryak/fhb-operations/blob/main/sources/nucleus/'+encodeURIComponent(row.id)+'.md#L'+row.lines[0];
     if (!entries.some(entry => entry.instruction === row.handling)) entries.push({instruction:row.handling,source});
   }
-  writeFileSync(join(home,'server/current-guidance.json'), JSON.stringify(guidance));
+  writeFileSync(join(serverDir,'current-guidance.json'), JSON.stringify(guidance));
   const account='Grant the rep approved access to Leo, Slack and Nucleus. Verify the rep can open the assigned lead pool, call and text in Leo, locate signing and post-contract records, and open training resources.';
   const access='Test the rep’s approved Leo, Slack and Nucleus access. Check Leo tasks, calls, messages and signing records. Confirm the rep can open assigned recordings and resources. Submit the result for manager review.';
   const revisions = {'mgr-accounts':account,'chk-access-test':access};

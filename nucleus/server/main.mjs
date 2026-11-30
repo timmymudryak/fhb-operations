@@ -8,6 +8,7 @@ import { openStore, HttpError } from './data.mjs';
 import { bindRequest, opaque, digest } from './sdk.mjs';
 import { mapName, saveMap } from './geography.mjs';
 import { adsInbox } from './ads.mjs';
+import { saveTargeting } from './ads-targeting.mjs';
 import { readReport,allowedReports } from './reports.mjs';
 import { trainingOriginals } from './training-originals.mjs';
 import { procedureSources } from './procedure-sources.mjs';
@@ -131,6 +132,10 @@ async function serve(req,res){
   if(path==='/integrations/slack/search' && req.method==='POST'){
     send(res,200,await slackSearch(req,store,origin));return;
   }
+  if(path==='/local/ads-receipt' && req.method==='POST'){
+    const input=await body(req,4096);
+    send(res,200,await serial(()=>inbox.receipt(input)));return;
+  }
   if(path==='/local/ads-ingest' && req.method==='POST'){
     const accepted=await inbox.accept(await body(req,16_000_000));
     send(res,accepted.accepted?202:409,accepted);
@@ -157,6 +162,10 @@ async function serve(req,res){
   }
   if(path.startsWith('/local/')){
     const user=signedIn(req);if(!user)throw new HttpError(401,'Sign in to Nucleus.');
+    if(path==='/local/ads-sender' && req.method==='GET'){
+      if(user.role!=='admin')throw new HttpError(403,'Administrator required.');
+      download(res,{bytes:readFileSync(join(system,'server/google-ads-sender.gs')),name:'fhb-locations.gs',type:'text/plain; charset=utf-8'});return;
+    }
     if(path==='/local/me' && req.method==='GET'){send(res,200,user);return;}
     if(path==='/local/signed-review'&&['GET','POST'].includes(req.method)){
       if(user.role!=='admin')throw new HttpError(403,'Administrator required to review and record deal decisions.');
@@ -216,6 +225,11 @@ async function serve(req,res){
       }catch(e){if(existsSync(dest))unlinkSync(dest);throw e;}
     }
     const input=await body(req);
+    if(path==='/local/functions/ingestAdsReport'){
+      if(user.role!=='admin')throw new HttpError(403,'Administrator required.');
+      const accepted=await inbox.accept(input);if(accepted.accepted)setImmediate(()=>inbox.drain().catch(()=>console.error('Ads intake needs attention.')));
+      send(res,accepted.accepted?202:409,accepted);return;
+    }
     if(path==='/local/drive-preview'||path==='/local/functions/syncToDrive'){
       if(user.role!=='admin')throw new HttpError(403,'Administrator required.');
       send(res,200,path==='/local/drive-preview'?await drive.preview(input.live===true):await drive.publish());return;
@@ -248,7 +262,15 @@ async function serve(req,res){
   res.writeHead(200,{'Content-Type':contentTypes[extname(f)]||'application/octet-stream','Cache-Control':f.endsWith('index.html')?'no-store':'private, max-age=3600'});if(req.method==='HEAD')res.end();else createReadStream(f).pipe(res);
 }
 const server=http.createServer((req,res)=>serve(req,res).catch(e=>{if(res.headersSent){res.destroy();return;}send(res,e.status||500,{error:e.status?e.message:'Operation failed. Check the installation log.'});if(!e.status)console.error('Nucleus operation failed:',e.name);}));
-const inbox=adsInbox(store,tx,payload=>original('ingestAdsReport',payload,{id:'ads-source',role:'admin'}));
+const inbox=adsInbox(store,tx,async payload=>{
+  const {targeting,...rest}=payload;
+  await original('ingestAdsReport',rest,{id:'ads-source',role:'admin'});
+  if(targeting && !payload.isBackfill){
+    const {getFipsMaps,resolveFips}=await import(pathToFileURL(join(system,'handlers/ingestAdsReport.mjs')));
+    const maps=await getFipsMaps({asServiceRole:{entities:{AppSetting:store.entity('AppSetting',null,true)}}});
+    saveTargeting(store,payload.snapshotDate||payload.reportDate,targeting,maps,resolveFips);
+  }
+});
 const google=googleLogin(store,origin);
 const signed=signedSchedule();
 const drive=driveJob(system,store,tx,()=>tx(async()=>({

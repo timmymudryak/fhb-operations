@@ -27,8 +27,24 @@ if (production) {
       } else line(value(ads.state)+'. The individual feed results are unknown.');
     }
   } else line('The accepted capture is awaiting a comparison against its archived source files.');
-  title('Original import baseline');
 }
+if(data.adsSourceScript){
+  const a=data.adsSourceScript;
+  title('Daily script in the Google Ads account');
+  line('Verified '+value(a.observedOn)+'. Runs '+value(a.sourceSchedule)+'. Last observed run '+value(a.lastRunLabel)+'. Google reported “'+value(a.sourceResult)+'”.');
+  line('Check the individual feed results and the receiving system’s stored receipts for that reporting date.');
+}
+if(data.adsDelivery){
+  const d=data.adsDelivery,q=d.queue;
+  title('Independent Google Ads deliveries');
+  const completed=q.completed||0,pending=q.pending||0,failed=q.failed||0;
+  line(completed+' stored deliveries · '+pending+' pending · '+failed+' rolled back · '+(d.partialDays||0)+' incomplete report batches.');
+  if(!completed)line('The independent installation has no completed sender delivery.');
+  if(d.lastCompleted)line('Last stored delivery '+pt(d.lastCompleted)+'.');
+  if(d.latest)line('Latest independent reporting date '+value(d.latest.day)+'. County performance: '+value(({zero:'confirmed zero rows',data:'data received',unknown:'unknown'})[d.latest.performance]||'unknown')+'.');
+  if(d.attention?.length)table(['Receipt','Status','Attempts','Received'],d.attention.map(r=>[value(r.receipt),value(r.state),String(r.attempts),pt(r.received)]));
+}
+if(production)title('Original import baseline');
 const matched = s.source_rows - s.missing_rows - s.different_rows;
 line('**'+matched.toLocaleString('en-US')+' of '+s.source_rows.toLocaleString('en-US')+' original business records reconciled.** '+s.fields.toLocaleString('en-US')+' comparable fields across '+s.tables+' exported tables.');
 line(s.missing_rows+' missing original records · '+s.additional_rows+' independent additions · '+s.different_rows+' records with changed fields, including '+s.different_rows_with_local_history+' with a recorded independent edit.');

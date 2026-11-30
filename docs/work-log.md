@@ -49,6 +49,8 @@ The production Drive workflow was active. The live copy contained 91 matching pr
 
 At 9:35 p.m. Pacific a new Linux machine restored the private release and opened it through nginx over HTTPS. All three joined profiles matched their records, the four invitation-only profiles were excluded, and the signed-deal report and owner session survived a service restart. The test checked Google’s authorization redirect with a staging client. Production Google sign-in and shared hosting still need their live connections. The active-work counter had reached four hours and eleven minutes. [Hosted team-access test](https://github.com/timmymudryak/fhb-operations/actions/runs/46360507096)
 
+At 10:09 p.m. Pacific the local Nucleus administrator downloaded the credential-free reporting script and n8n published the independent delivery queue to Obsidian. The Google Ads account ran its original daily job at 7:51 a.m. Its receipt for November 28 showed 52,338 targeting memberships and an unsuccessful account-changes query. The independent system had zero production deliveries. An isolated operator run exercised all six feeds and recovery from missing parts and rolled-back writes. The active-work counter reached four hours and 44 minutes. [Ads source and acceptance](ads-delivery.md)
+
 Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.
 
 | What was checked | Observed result |

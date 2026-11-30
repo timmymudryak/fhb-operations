@@ -245,6 +245,20 @@ def exercise(system, origin, media_hashes=None):
     check(retry["receipt"]==initial["receipt"] and retry["status"]=="completed","Ads delivery was not idempotent")
     check(len(admin.entity("ConversionAction","filter",{"externalId":"recovery-fixture"}))==1,"Duplicate conversion row")
     passed.append("Offline maps, authenticated Ads intake, persisted receipt and repeat delivery")
+    if (system/"server/google-ads-sender.gs").is_file():
+        repo=Path(__file__).resolve().parent
+        viewer.call("/local/ads-sender",expected=403)
+        original=admin.call("/local/ads-sender",raw=True)
+        check(original==(system/"server/google-ads-sender.gs").read_bytes(), "Sender download differs from the recovered file")
+        proof=json.loads((system/"audits/ads-sender-20261129.json").read_text())
+        archived=(system/"source-archive/google-ads-live-2026-11-29-credential-cleared.txt").read_bytes()
+        check(hashlib.sha256(archived).hexdigest()==proof["sha256"]=="9a40f2516b44badd5df55d6e3cbb7bc42c3de43d3bf02d735d44a81e2db0aebb", "Original Ads script differs from the account capture")
+        passed.append("Credential-cleared original Ads script matched the verified Google account capture")
+        empty.call("/local/ads-receipt",{"receipt":initial["receipt"],"secret":secret})
+        node=Path.home()/"Library/Application Support/FHB Tools/node/bin/node"
+        out=subprocess.run([str(node) if node.is_file() else "node",repo/"verify_ads_sender.mjs",system,origin],
+                           input=secret,text=True,stdout=subprocess.PIPE,check=True,timeout=240)
+        passed.append(out.stdout.strip())
     if (system/"server/library-import.mjs").is_file() and (system/".offline-operator-drill").is_file():
         from verify_functions import verify_functions
         names=verify_functions(system,origin,admin,viewer,owner,staff[assignment["rep_id"]],assignment["rep_onboarding_id"],doc_id,e1["entry"]["id"],upload)

@@ -83,6 +83,27 @@ def audit_packet(system, batch):
         if saved:
             report=read_json(saved[-1])
             packet[name]={field:report[field] for field in fields}
+    with sqlite3.connect((system/"nucleus.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+        db.execute("BEGIN")
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "ads_inbox" in tables:
+            queue=dict(db.execute("SELECT status,count(*) FROM ads_inbox GROUP BY status"))
+            last=db.execute("SELECT max(completed_at) FROM ads_inbox WHERE status='completed'").fetchone()[0]
+            attention=[dict(receipt=r[0],state=r[1],attempts=r[2],received=r[3]) for r in db.execute(
+                "SELECT id,status,attempts,received_at FROM ads_inbox WHERE status!='completed' ORDER BY received_at LIMIT 20")]
+            delivery={"queue":queue,"lastCompleted":last,"attention":attention}
+            if "ads_daily_coverage" in tables:
+                current=db.execute("SELECT day,result FROM ads_daily_coverage ORDER BY day DESC LIMIT 1").fetchone()
+                if current:
+                    delivery["latest"]={"day":current[0],"performance":current[1]}
+            if "ads_delivery_parts" in tables:
+                delivery["partialDays"]=db.execute("""SELECT count(*) FROM
+                    (SELECT run_id FROM ads_delivery_parts GROUP BY run_id HAVING count(*)<max(total))""").fetchone()[0]
+            packet["adsDelivery"]=delivery
+    proof=system/"audits/ads-sender-20261129.json"
+    if proof.is_file():
+        source=read_json(proof)
+        packet["adsSourceScript"]={key:source[key] for key in ("observedOn","sourceSchedule","lastRunLabel","sourceResult")}
     return packet
 
 

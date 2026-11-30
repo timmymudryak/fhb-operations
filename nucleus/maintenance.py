@@ -70,7 +70,7 @@ def revision(system):
     def subset(entities):
         return digest([[(e,h) for e,h in imports if e in entities], {e:seq.get(e) for e in entities}])
     return {"system":digest([imports, seq, extras, source_files]), "media":digest([index, media]),
-            "records":digest([imports,seq]),
+            "records":digest([imports,seq]), "ads":extras.get("ads_inbox"),
             "knowledge":subset(KNOWLEDGE), "training":digest([subset(TRAINING), source_files["server"]])}
 
 
@@ -140,7 +140,7 @@ def audit_and_report(system,cfg,state,rev,origin):
     engine=cfg["studio"]/"engine"
     source_checks = [(f.name,sha(f)) for pattern in ("drive-procedures-*.json","formatted-procedures-*.json","production-check-*.json","drive-library-*.json")
                      for f in sorted((system/"audits").glob(pattern))]
-    report_key=digest([sha(latest),source_checks,sha(engine/"sourceaudit.js"),str(cfg["vault"])])
+    report_key=digest([sha(latest),source_checks,sha(engine/"sourceaudit.js"),sha(engine/"nucleus_desk.py"),rev.get("ads"),str(cfg["vault"])])
     if state.get("source_report")!=report_key or not (cfg["vault"]/"FHB Operations/Reports/Nucleus source reconciliation.md").is_file():
         sys.path.insert(0,str(engine))
         from nucleus_desk import refresh

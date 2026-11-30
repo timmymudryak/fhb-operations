@@ -49,7 +49,7 @@ The signed-in workspace contained one app, **THE NUCLEUS**. Its retained source 
 
 | Original function | Replacement and verification |
 | --- | --- |
-| `ingestAdsReport` | Queued a synthetic report and applied it once. Repeated delivery returned the same receipt and produced one conversion row. The production Ads sender still needs its replacement endpoint. |
+| `ingestAdsReport` | The recovered sender exercised all six fixture feeds through the private HTTP receiver. Verified stored receipts, replay, partial batches, rollback, corrected delivery and 52,338 sample targeting memberships. The live Google Ads account still uses the source installation. [Delivery and transfer](ads-delivery.md) |
 | `rotateAdsSecret` | An administrator created a replacement sender credential inside the disposable installation and used it for the synthetic report. |
 | `geocodeCities` | Resolved Monroe, North Carolina from the restored city dataset. |
 | `getGeoTopologyUrl` | Returned the independent topology route and downloaded the saved map. |

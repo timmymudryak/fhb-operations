@@ -55,9 +55,18 @@ export default function ChannelPerformance(){
 }`);
 const ads=join(app,'src/components/geo/AdsWebhookSection.jsx');
 writeFileSync(ads,readFileSync(ads,'utf8').replace('"https://fhb-knowledge-core.base44.app/functions/ingestAdsReport"','window.location.origin+"/local/ads-ingest"'));
+const settingsPage=join(app,'src/pages/Settings.jsx');
+writeFileSync(settingsPage,readFileSync(settingsPage,'utf8').replace('<AdsWebhookSection />',
+  '<AdsWebhookSection /><a className="mt-3 inline-block underline" href="/local/ads-sender">Download the Google Ads reporting script</a>'));
+const locationsContext=join(app,'src/lib/locationsCtx.js');
+const contextSource=readFileSync(locationsContext,'utf8');
+if(!contextSource.includes('selectedActions.has(c.conversionActionId)'))throw Error('The source conversion action filter changed.');
+writeFileSync(locationsContext,contextSource.replaceAll('selectedActions.has(c.conversionActionId)',
+  "(selectedActions.has(c.conversionActionId) || selectedActions.has(String(c.conversionActionId).split('/').pop()))"));
 writeFileSync(join(app,'vite.config.js'),"import {defineConfig} from 'vite';import react from '@vitejs/plugin-react';import {fileURLToPath} from 'node:url';export default defineConfig({plugins:[react()],resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}});");
-mkdirSync(join(home,'server'),{recursive:true});
-currentGuidance(base,app,home);
+const nextServer=join(home,'server-next');
+mkdirSync(nextServer,{recursive:true});
+currentGuidance(base,app,home,nextServer);
 const tmp=join(home,'dist-next');mkdirSync(tmp,{recursive:true});
 const proc=spawnSync(process.execPath,[join(modules,'vite/bin/vite.js'),'build','--outDir',tmp,'--emptyOutDir'],{cwd:app,stdio:'inherit'});
 if(proc.status!==0)throw Error('The UI build failed.');
@@ -105,6 +114,17 @@ await esbuild.build({entryPoints:entries,outdir:out,outExtension:{'.js':'.mjs'},
         if(!source.includes('waitUntil(processIngest(base44, body));'))throw Error('Expected ads receipt changed.');
         source=source.replace('waitUntil(processIngest(base44, body));','await processIngest(base44, body);');
         source=source.replace('try { await setSetting(base44, "ads_last_error", new Date().toISOString() + " " + error.message); } catch {}','throw error;');
+        source="import {allFiltered,allRows} from '../server/all-rows.mjs';\n"+source;
+        source=source.replace(/base44\.asServiceRole\.entities\.(GeoTarget|ConversionAction)\.list\(null, \d+\)/g,
+          (_,entity)=>`allRows(base44.asServiceRole.entities.${entity}, "id")`);
+        source=source.replace(/base44\.asServiceRole\.entities\.(LocationMetric|LocationConversion)\.filter\(\{ date: reportDate \}\)/g,
+          (_,entity)=>`allFiltered(base44.asServiceRole.entities.${entity}, {date:reportDate})`);
+        source=source.replace('if (!r.state) return;', 'if (r.state == null && r.granularity !== "none") return;')
+          .replace('if (!r.state || !r.conversionActionId) return;', 'if (!r.conversionActionId || (r.state == null && r.granularity !== "none")) return;')
+          .replaceAll('state: r.state, county:', 'state: r.state || "", county:')
+          .replaceAll('${m.conversionActionId || ""}', '${String(m.conversionActionId || "").split("/").pop()}')
+          .replaceAll('${r.state}|', '${r.state || ""}|');
+        source+='\nexport {getFipsMaps,resolveFips};';
       }
       return {contents:source,loader:'ts',resolveDir:dirname(args.path)};
     });
@@ -112,18 +132,18 @@ await esbuild.build({entryPoints:entries,outdir:out,outExtension:{'.js':'.mjs'},
     b.onResolve({filter:/^npm:@base44\/sdk(?:@.*)?$/},()=>({path:'../server/sdk.mjs',external:true}));
     b.onResolve({filter:/^base44:runtime$/},()=>({path:'../server/sdk.mjs',external:true}));
   }}]});
-cpSync(join(base,'server'),join(home,'server'),{recursive:true});
+cpSync(join(base,'server'),nextServer,{recursive:true});
 const shared=join(original,'base44/shared');
 const program=await import(pathToFileURL(join(shared,'onboardingProgram.ts')).href);
 const quizzes=await import(pathToFileURL(join(shared,'quizContent.ts')).href);
 const curriculum={version:program.PROGRAM_VERSION,stages:program.STAGES.map(({id,title,order})=>({id,title,order})),
   tasks:program.TASKS.map(({id,stage,title,required,prerequisites,order})=>({id,stage,title,required,prerequisites,order})),
   quizTaskIds:quizzes.QUIZ_TASK_IDS};
-writeFileSync(join(home,'server','training-program.json'),JSON.stringify(curriculum));
-await esbuild.build({entryPoints:[join(base,'server/google.mjs')],outfile:join(home,'server/google.mjs'),
+writeFileSync(join(nextServer,'training-program.json'),JSON.stringify(curriculum));
+await esbuild.build({entryPoints:[join(base,'server/google.mjs')],outfile:join(nextServer,'google.mjs'),
   bundle:true,platform:'node',target:'node24',format:'esm',external:['./sdk.mjs','./data.mjs']});
 cpSync(join(base,'manage.py'),join(home,'manage.py'));
-for(const [from,to] of [[tmp,'dist'],[out,'handlers']]){
+for(const [from,to] of [[out,'handlers'],[nextServer,'server'],[tmp,'dist']]){
   const current=join(home,to),old=join(home,to+'-previous');
   if(existsSync(old))rmSync(old,{recursive:true});
   if(existsSync(current))renameSync(current,old);
