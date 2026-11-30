@@ -119,3 +119,43 @@ def sections(read,directory):
     for camp,n in Counter((source[k]["Campaign"] or "Blank") for k in combined).most_common():
         out.append(report_row(camp,n,len({lid for k,lid in combined.items() if (source[k]["Campaign"] or "Blank")==camp})))
     return out+[""]
+
+def overlap(read,directory):
+    """Compare separate original opportunity IDs competing for the same present property."""
+    source,profiles,base,extra,_=review(read,directory)
+    current=by_id(csv_rows(read_originals(directory,read("-intake-evidence"))["leo"]),"Lead ID")
+    index=channels(current)
+    claimed=defaultdict(list)
+    for old,(_,lead) in base.items():
+        if lead:
+            claimed[lead].append(old)
+    rows=[]
+    totals=Counter()
+    for key,(method,_) in extra.items():
+        if method!="Already linked to another original property row":
+            continue
+        original=source[key]
+        nearby,conflict=candidates(original,index)
+        ids=[lead for lead in nearby if exact_subject(original,current[lead]) and lead in claimed]
+        if conflict or len(ids)!=1:
+            raise ValueError("Could not reproduce a shared historical property candidate")
+        lead=ids[0]
+        others=[source[k] for k in claimed[lead]]
+        def shared(field,normalize=plain):
+            value=normalize(original[field])
+            return bool(value) and any(value==normalize(row[field]) for row in others)
+        property_both=any(exact_subject(row,current[lead]) for row in others)
+        same_phone=shared("Seller Phone",lambda value:phone(plain(value)))
+        same_seller=shared("Seller Id")
+        same_campaign=any(plain(row["Campaign"])==plain(original["Campaign"]) for row in others)
+        totals.update({"property":int(property_both),"phone":int(same_phone),"seller":int(same_seller),"campaign_differs":int(not same_campaign)})
+        def detail(row):
+            return f"{row['Id']} · {plain(row['Campaign']) or 'blank'} · {plain(row['Date Created']) or 'undated'}"
+        address=", ".join(plain(current[lead][field]) for field in ("Street","City","State") if plain(current[lead][field]))
+        rows.append((str(address),report_row(f"[{address}](https://leo.sm3marketing.com/leads/{lead})",detail(original),
+            "<br>".join(detail(row) for row in others), "Matches both" if property_both else "One original differs",
+            "Same seller ID" if same_seller else "Different or absent ID")))
+    out=["## Competing historical campaign records","",
+         f"{len(rows)} original opportunity rows point to a Leo property already linked to a different original ID. Their original seller phones match in {totals['phone']} cases and their historical seller IDs match in {totals['seller']}. Both original rows match the current full property in {totals['property']} cases. The campaign labels differ in {totals['campaign_differs']} cases. These rows stay outside single-campaign counts until the inquiry-level attribution is established.","",
+         "| Current property | Additional original ID, campaign and creation date | Already linked original ID, campaign and creation date | Address comparison | Historical seller |","| --- | --- | --- | --- | --- |"]
+    return out+[row for _,row in sorted(rows)]+[""]

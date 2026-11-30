@@ -60,14 +60,16 @@ python3 -B scripts/business_inventory.py "$FHB_INVENTORY_CAPTURE" --edition 6
 
 ## Reading the complete transaction inventory
 
-Edition 10 traces the original Carrot opportunity exports into current Leo profiles and checks later decisions on reopened files. It compares the existing task register to the separate open and completed lists. It also compares individual transaction checklists and showings to the dispositions desk, executed agreements and actual deposits. The closing comparison carries each historical board fee into the current Leo closing report and the bank-linked ledger.
+Edition 11 traces the original Carrot opportunity exports into current Leo profiles and checks later decisions on reopened files. It compares the existing task register to the separate open and completed lists. It also compares individual transaction checklists and showings to the dispositions desk, executed agreements and actual deposits. The closing comparison carries each historical board fee into the current Leo closing report and the bank-linked ledger.
 
 Open **Business inventory** in the independent Operations screen. Use the section menu to reach a property table, an original-source comparison or the limits of coverage. The field dictionary and operating playbooks are available to administrators in the same screen. The encrypted report inputs support the same results on a replacement machine.
 
 ```sh
-python3 -B scripts/business_inventory.py "$FHB_INVENTORY_CAPTURE" --edition 10
+python3 -B scripts/business_inventory.py "$FHB_INVENTORY_CAPTURE" --edition 11
 ```
 
 The first section brings together existing overdue reminders and the signed-file review. It lists the accountable person, the underlying decision, the original evidence and the condition that would close the issue. The private inventory also tracks the last verified billing event for retired vendors.
 
 The private correspondence register is restored at `foundation/evidence/signed-source-links.json`. Each entry records both property IDs, the shared contact and conversation IDs, the two original message IDs, the confirmed message digest and the search start dates. The signed desk verifies both ends and rereads the source conversation before marking the evidence current. The reviewer links to the property where Leo filed the message. A human checks which property each reply concerns before using it in a decision.
+
+The competing campaign records table compares each additional historical opportunity to the original already linked to the same Leo property. Both creation dates and original campaign labels are visible for checking attribution.
