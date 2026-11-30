@@ -58,7 +58,16 @@ def assemble(cfg,stage):
         copy(review_path,out/review_path.relative_to(f))
     for inventory in sorted((f/"evidence/business-inventory").glob("*.json")):
         copy(inventory,out/inventory.relative_to(f))
-        if inventory.name.endswith("-property-evidence.json"):
+        if inventory.name.endswith("-parked.json"):
+            record=json.loads(inventory.read_text())
+            name=record["originalReview"]
+            if Path(name).name!=name or not name.endswith(".json"):
+                raise ValueError("Invalid historic parked review reference")
+            original=f/"evidence/signed-deal-reviews"/name
+            if hashlib.sha256(original.read_bytes()).hexdigest()!=record["originalSha256"]:
+                raise ValueError("Historic parked case evidence has changed")
+            copy(original,out/original.relative_to(f))
+        if inventory.name.endswith(("-property-evidence.json", "-agreement-evidence.json", "-parked-evidence.json")):
             from inventory_funded import verify_packet
             receipt = json.loads(inventory.read_text())
             source = inventory.with_suffix(".zip")

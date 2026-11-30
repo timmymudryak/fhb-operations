@@ -177,3 +177,21 @@ test('dated decision history survives release without returning a property to an
   assert.match(out.markdown,/Reviewer identity was not recorded/);
   assert.match(out.markdown,/Filed closing evidence/);
 });
+
+test('portfolio uses individual profiles for contact methods and separates current roles from historic boards', () => {
+  const base = {started:when, ended:when, lastPages:1, changedPerPass:[0]};
+  const roles = {acquisitions:'alice',dispositions:null,transaction_coordinator:null,underwriter:null};
+  const lead = {id:'01',board:'Active Leads',archived:false,roles,marketing:{channel:'Search',vendor:null,source:null},
+    entryMethod:'manual',phone:{count:0},tracking:[],moneyFields:['offer_amount'],offerDate:null,contractDate:null,hasComps:false};
+  const packet = {batch:'example',portfolio:{schema:1,roster:[{id:'alice',name:'Alice Example'}],
+    leads:{...base,kind:'leads',profiles:[lead,{...lead,id:'02',archived:true}]},
+    contacts:{...base,kind:'contacts',profiles:[{id:'c1',kind:'realtor',phones:{count:1},email:false,listPhone:false},
+      {id:'c2',kind:'realtor',phones:{count:0},email:false,listPhone:false}]}}};
+  const report = render('portfolio',packet);
+  assert.match(report,/1 on-board deals and 2 dispositions contacts/);
+  assert.match(report,/1 contact profiles held a phone number absent from their list row/);
+  assert.match(report,/1 profiles had neither a saved phone nor an email/);
+  assert.match(report,/\| Alice Example \| 1 \| 0 \| 0 \| 0 \|/);
+  assert.throws(() => render('portfolio',{...packet,portfolio:{...packet.portfolio,
+    contacts:{...packet.portfolio.contacts,changedPerPass:[2]}}}),/Incomplete contacts census/);
+});

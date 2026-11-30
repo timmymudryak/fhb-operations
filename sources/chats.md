@@ -4,7 +4,7 @@ Project membership and the working-folder match are recorded separately. Counts 
 
 | Source chat | Scope | User / assistant | Read through (UTC) |
 | --- | --- | --- |
-| [ai tools](codex://threads/01a21f6d-d90e-7702-a575-535a0b4c88de) | Leo project | 27 / 16 | 2026-11-29T23:31:54 |
+| [ai tools](codex://threads/01a21f6d-d90e-7702-a575-535a0b4c88de) | Leo project | 30 / 17 | 2026-11-30T07:00:02 |
 | [accounting](codex://threads/01a20fb6-e5fc-7c42-b212-daf5c1b9242f) | Leo project | 40 / 25 | 2026-11-28T06:45:10 |
 | [investigate](codex://threads/01a21ea8-0f04-7370-a677-49585a7c3044) | Leo project | 63 / 51 | 2026-11-28T03:33:03 |
 | [leo crm](codex://threads/01a20fcf-8d3c-7c20-8c9f-12c369a4e1f9) | Leo project | 32 / 33 | 2026-11-28T01:05:55 |

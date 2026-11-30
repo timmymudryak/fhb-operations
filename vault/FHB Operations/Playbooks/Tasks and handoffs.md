@@ -5,6 +5,8 @@ outcome: "One action with an owner and deadline"
 
 # Tasks and handoffs
 
+Tim’s current direction is to finish the business inventory before creating or assigning tasks. Record what happened, who already owns it, what is still unresolved and the dated evidence in [[Business inventory]]. Treat an existing reminder as an item to verify.
+
 A usable task tells one person **what to obtain or do, for which file, by when, and what will count as done**.
 
 1. Start on the correct Leo property. Check for an existing open task and for a later call, text, document or payment that fulfilled the commitment.

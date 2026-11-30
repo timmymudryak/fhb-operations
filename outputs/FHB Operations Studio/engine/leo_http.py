@@ -14,6 +14,9 @@ from uuid import UUID
 BASE = "https://api.leo.sm3marketing.com/v1"
 ROUTES = {
     "leo_tasks_list": ("tasks", {"lead_id","status","limit","cursor"}),
+    "leo_leads_list": ("leads", {"archived", "updated_since", "limit", "cursor"}),
+    "leo_contacts_list": ("contacts", {"updated_since", "limit", "cursor"}),
+    "leo_contact_get": ("contacts/{id}", set()),
     "leo_reports_active_deals": ("reports/active-deals", set()),
     "leo_lead_get": ("leads/{id}", set()),
     "leo_notes_list": ("notes", {"lead_id","updated_since","limit","cursor"}),

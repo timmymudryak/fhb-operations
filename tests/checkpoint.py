@@ -41,6 +41,24 @@ def check(snapshot, summary=None):
         edition_match=re.fullmatch(r"<!-- inventory-edition (\d+) -->",second_line)
         edition=int(edition_match[1]) if edition_match else 1
         if render_inventory(capture,edition=edition)!=note:raise ValueError("The recovered business inventory differs from its evidence")
+    portfolio_note = snapshot / "vault/FHB Operations/Reports/Leo portfolio inventory.md"
+    if portfolio_note.is_file():
+        import re
+        from portfolio_publish import input_packet
+        saved = json.loads((snapshot / "exchange/input/portfolio.json").read_text())
+        key = saved["portfolio"]["capture"]
+        if not re.fullmatch(r"[0-9TZ-]+", key):
+            raise ValueError("Invalid private portfolio capture reference")
+        base = snapshot / "foundation/evidence/business-inventory" / (key + ".json")
+        reconstructed = input_packet(base, saved["batch"], saved["prepared"])
+        if reconstructed != saved:
+            raise ValueError("The portfolio workflow input differs from the recovered profiles")
+        flow = json.loads((ROOT / "n8n/portfolio.json").read_text())
+        node = next(n for n in flow["nodes"] if n["type"].endswith(".code"))
+        result = subprocess.run(["node", "-e", RENDER], text=True, capture_output=True, check=True,
+                                input=json.dumps({"code": node["parameters"]["jsCode"], "packet": reconstructed}))
+        if result.stdout != portfolio_note.read_text():
+            raise ValueError("Recovered profiles did not reproduce the portfolio report")
     data = packet(leo, "recovery", checked, "Recovered saved capture")
     reports = {}
     for key, (_, _, title, _) in REPORTS.items():

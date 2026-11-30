@@ -15,6 +15,7 @@ FLOWS = {**REPORTS,
     'ai': ('Local AI drafting desk','FHBLocalAI000001','Local AI draft',[]),
     'training': ('Training handoffs','FHBTraining00001','Training handoffs',[]),
     'sourceaudit': ('Nucleus source reconciliation','FHBSourceAudit01','Nucleus source reconciliation',[]),
+    'portfolio': ('Leo portfolio inventory','FHBPortfolio0001','Leo portfolio inventory',[]),
     'signed-draft': ('Signed deal evidence drafts','FHBSignedDraft01','Signed deal evidence drafts',[]),
 }
 ENGINE=ROOT/'engine'
@@ -45,7 +46,7 @@ def workflow(key):
         connections['Format owner decisions']={'main':[[{'node':'Save owner decisions','type':'main','index':0}]]}
     return dict(id=wid,name='FHB · '+name,nodes=nodes,connections=connections,active=False,
                 settings={'executionOrder':'v1','saveManualExecutions':False,'saveDataSuccessExecution':'none',
-                          **({'saveDataErrorExecution':'none'} if key=='signed-draft' else {})},pinData={})
+                          **({'saveDataErrorExecution':'none'} if key in ('signed-draft','portfolio') else {})},pinData={})
 if __name__=='__main__':
     for k in FLOWS:
         atomic(ROOT/'Workflows'/(k+'.json'),json.dumps(workflow(k),indent=2)+'\n')

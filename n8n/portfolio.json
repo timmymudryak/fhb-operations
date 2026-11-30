@@ -1,0 +1,164 @@
+{
+  "id": "FHBPortfolio0001",
+  "name": "FHB · Leo portfolio inventory",
+  "active": false,
+  "nodes": [
+    {
+      "id": "dd22f1b6-665b-56df-a036-e96c91bff47a",
+      "name": "Run on demand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "75fb5746-e764-5c8b-b875-c533ec2a0e47",
+      "name": "Load the source file",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "__FHB_EXCHANGE__/input/portfolio.json",
+        "options": {}
+      }
+    },
+    {
+      "id": "667ca8b6-b5a3-5fcb-ade2-1816de61d503",
+      "name": "Read the input packet",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ],
+      "parameters": {
+        "operation": "fromJson",
+        "binaryPropertyName": "data",
+        "destinationKey": "packet",
+        "options": {
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "5fe12c44-9b30-5856-b27a-0cdafe87d250",
+      "name": "Build the report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const data = $input.first().json.packet;\nconst lines = [];\nconst value = s => String(s ?? '').replace(/[\\r\\n]+/g, ' ').replace(/[\\\\|\\[\\]*_`<>#]/g, '\\\\$&').trim();\nconst currency = n => (n / 100).toLocaleString('en-US', {style:'currency', currency:'USD'});\nconst pt = iso => iso ? new Date(iso).toLocaleString('en-US', {timeZone:'America/Los_Angeles',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}) + ' PT' : 'Undated';\nconst leo = (id, label) => id ? '[' + value(label || 'Open in Leo') + '](https://leo.sm3marketing.com/leads/' + encodeURIComponent(id) + ')' : value(label || 'No linked deal');\nconst line = s => lines.push(s);\nconst title = s => lines.push('', '## ' + s, '');\nfunction table(headers, rows) {\n  if (!rows.length) { line('No matching records in this input.'); return; }\n  lines.push('| '+headers.join(' | ')+' |', '| '+headers.map(()=>'---').join(' | ')+' |');\n  for (const row of rows) lines.push('| '+row.join(' | ')+' |');\n}\nfunction finish(name, source) {\n  const body = ['# '+name, '',source,'',...lines,'','[[Operations desk]]'].join('\\n');\n  return [{json:{batch:data.batch,title:name,markdown:'<!-- fhb-generated '+data.batch+' -->\\n'+body+'\\n'}}];\n}\n\nconst source = data.portfolio;\nif (!source || source.schema !== 1 || !source.leads || !source.contacts) {\n  throw new Error('Complete deal and contact captures are required.');\n}\nfunction profiles(part, kind) {\n  if (part.kind !== kind || !Array.isArray(part.profiles) || !part.ended || !part.lastPages ||\n      !Array.isArray(part.changedPerPass) || part.changedPerPass.at(-1) !== 0) {\n    throw new Error('Incomplete ' + kind + ' census.');\n  }\n  const ids = new Set(part.profiles.map(row => row.id));\n  if (ids.has(undefined) || ids.size !== part.profiles.length || !ids.size) {\n    throw new Error('Missing or repeated profile IDs in ' + kind + '.');\n  }\n  return part.profiles;\n}\nfunction group(rows, get) {\n  const groups = new Map();\n  for (const row of rows) {\n    const key = get(row) || 'Unspecified';\n    if (!groups.has(key)) groups.set(key, []);\n    groups.get(key).push(row);\n  }\n  return [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));\n}\nconst count = (rows, check) => rows.filter(check).length;\nconst number = n => n.toLocaleString('en-US');\nconst deals = profiles(source.leads, 'leads');\nconst directory = profiles(source.contacts, 'contacts');\nconst current = deals.filter(row => !row.archived);\nif (current.some(row => !row.roles || !row.marketing || !row.phone || !row.moneyFields)) {\n  throw new Error('An on-board deal has no individual profile evidence.');\n}\nconst roles = ['acquisitions', 'dispositions', 'transaction_coordinator', 'underwriter'];\nconst byBoard = group(current, row => row.board);\nconst none = row => roles.every(role => !row.roles[role]);\nconst phones = row => row.phones.count > 0;\nconst hidden = row => !row.listPhone && phones(row);\nconst noMethod = row => !phones(row) && !row.email;\nconst noRole = count(current, none);\nconst withChannel = count(current, row => row.marketing.channel);\nconst withSource = count(current, row => row.marketing.source);\nconst withoutMethod = count(directory, noMethod);\nline(number(current.length) + ' on-board deals and ' + number(directory.length) +\n  ' dispositions contacts were checked individually. The lead list also returned ' + number(deals.length - current.length) + ' archived records.');\nline('');\nline('**Ownership.** ' + number(noRole) +\n  ' on-board deals had no named acquisitions, dispositions, transaction coordinator or underwriting role. See the board breakdown before interpreting this as missing work.');\nline('');\nline('**Marketing.** ' + number(withChannel) + ' on-board records had a channel and ' + number(withSource) +\n  ' had a detailed source. Leo records the method of entry separately.');\nline('');\nline('**Contact coverage.** ' + number(count(directory, hidden)) +\n  ' contact profiles held a phone number absent from their list row. ' + number(withoutMethod) +\n  ' profiles had neither a saved phone nor an email. The presence of a contact method does not establish permission to use it.');\n\ntitle('Ownership by board');\ntable(['Board','Deals','Acquisitions','Dispositions','TC','Underwriter','None of these roles'],\n  byBoard.map(([board, rows]) => [value(board), number(rows.length), ...roles.map(role => number(count(rows, row => row.roles[role]))), number(count(rows, none))]));\nline('Each role column counts properties. The same person may fill several roles on the same property. A parked or closed file can retain a historical assignment.');\n\nconst workBoards = new Set(['Active Leads','Offer Follow-Up','Under Contract']);\nconst working = current.filter(row => workBoards.has(row.board));\nconst people = new Map((source.roster || []).map(user => [user.id, user.name]));\nconst workload = new Map();\nfor (const row of working) {\n  for (const role of roles) {\n    const id = row.roles[role];\n    if (!id) continue;\n    if (!workload.has(id)) workload.set(id, new Map());\n    const assignments = workload.get(id);\n    assignments.set(role, (assignments.get(role) || 0) + 1);\n  }\n}\ntitle('Current role holders on Active Leads, Offer Follow-Up and Under Contract');\ntable(['Person on file','Acquisitions','Dispositions','TC','Underwriting'],\n  [...workload].sort(([a], [b]) => (people.get(a)||a).localeCompare(people.get(b)||b)).map(([id, counts]) =>\n    [value(people.get(id) || ('Other recorded user ' + id.slice(0,8))), ...roles.map(role => number(counts.get(role) || 0))]));\nline('The table uses the person assigned in Leo at the read time. An individual decision for Tim or Cris has its own dated source in [[Signed deal handoff report]].');\n\ntitle('Intake and underwriting evidence');\ntable(['Board','Channel','Vendor','Detailed source','Click ID or tracking tag','Offer amount entered','Offer dated','Comps present','Contract date entered'],\n  byBoard.map(([board, rows]) => [value(board), ...['channel','vendor','source'].map(k => number(count(rows, r => r.marketing[k]))),\n    number(count(rows, r => r.tracking.length)), number(count(rows, r => r.moneyFields.includes('offer_amount'))),\n    number(count(rows, r => r.offerDate)), number(count(rows, r => r.hasComps)), number(count(rows, r => r.contractDate))]));\nline('Amounts include recorded zero values. A recorded offer amount does not establish delivery, a contract date does not establish execution, and a comparison on file does not establish approval.');\n\ntitle('Recorded marketing sources');\ntable(['Channel','Vendor','Detailed source','On-board deals'], group(current,\n  r => JSON.stringify([r.marketing.channel || 'Unspecified', r.marketing.vendor || 'Unspecified', r.marketing.source || 'Unspecified']))\n  .map(([fields, rows]) => [...JSON.parse(fields).map(value), number(rows.length)]));\nline('Entry methods across the same files were ' + group(current, r => r.entryMethod).map(([name, rows]) =>\n  value(name) + ' ' + number(rows.length)).join(', ') + '. [[Business inventory]] provides the funded-file evidence and the recent PPC inquiry matching window.');\n\ntitle('Dispositions directory');\ntable(['Kind','Profiles','Phone on profile','Email on profile','Phone or email','Neither','Phone omitted on list'],\n  group(directory, r => r.kind).map(([kind, rows]) => [value(kind), number(rows.length), number(count(rows, phones)),\n    number(count(rows, r => r.email)), number(count(rows, r => !noMethod(r))),\n    number(count(rows, noMethod)), number(count(rows, hidden))]));\nline('A seller’s contact record is attached to the deal. This directory contains the people tracked on the dispositions side. Phone coverage uses saved numbers from the individual profiles.');\n\ntitle('What each read covered');\nline('The full deal list and contact list were checked again after reading the individual profiles. The final changed-since pass returned zero records in both collections. These sources have separate read windows.');\ntable(['Source','Started (Pacific)','Finished (Pacific)','Final list pages'], [\n  ['Leo deal profiles', pt(source.leads.started), pt(source.leads.ended), String(source.leads.lastPages)],\n  ['Leo dispositions contacts', pt(source.contacts.started), pt(source.contacts.ended), String(source.contacts.lastPages)]\n]);\nline('Source time is the time of the census. Sending, consent, recent reachability, performance credit and actual owner decisions require their own evidence.');\nreturn finish('Leo portfolio inventory', 'Saved Leo profile inventory. [[Business inventory]] · [[Business inventory map]]');\n"
+      }
+    },
+    {
+      "id": "7c178d31-e6b2-521b-8064-7b2394b83ce8",
+      "name": "Format the Obsidian note",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        60
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "markdown",
+        "options": {
+          "fileName": "portfolio.md"
+        }
+      }
+    },
+    {
+      "id": "4128145f-0320-5390-b0bc-844794506154",
+      "name": "Save the rendered note",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "__FHB_EXCHANGE__/out/portfolio.md",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Run on demand": {
+      "main": [
+        [
+          {
+            "node": "Load the source file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load the source file": {
+      "main": [
+        [
+          {
+            "node": "Read the input packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the input packet": {
+      "main": [
+        [
+          {
+            "node": "Build the report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the report": {
+      "main": [
+        [
+          {
+            "node": "Format the Obsidian note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the Obsidian note": {
+      "main": [
+        [
+          {
+            "node": "Save the rendered note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  },
+  "pinData": {},
+  "nodeGroups": []
+}

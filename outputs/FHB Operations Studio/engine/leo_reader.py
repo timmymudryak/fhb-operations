@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import threading
@@ -10,8 +11,18 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+class ReadRateLimit(RuntimeError):
+    def __init__(self, seconds):
+        super().__init__("Leo requested a delay before the next inventory read")
+        self.seconds = seconds
+
+
+class ProfileNotFound(RuntimeError):
+    pass
+
+
 @contextmanager
-def desktop_reader():
+def desktop_reader(*, portfolio=False):
     from deal_evidence import READS
     binary = shutil.which("codex") or "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
     p = subprocess.Popen([binary, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -55,13 +66,21 @@ def desktop_reader():
         thread = rpc("thread/start", {"ephemeral":True,"cwd":str(Path(__file__).resolve().parents[3]),
                                       "approvalPolicy":"never","sandbox":"read-only"})["thread"]["id"]
         def fetch(name, args):
-            if name not in ({"leo_tasks_list","leo_reports_active_deals"} | READS):
+            allowed = {"leo_tasks_list", "leo_reports_active_deals"} | READS
+            if portfolio:
+                allowed |= {"leo_leads_list", "leo_contacts_list", "leo_contact_get"}
+            if name not in allowed:
                 raise ValueError("Unexpected Leo read")
             for attempt in range(4):
                 answer = rpc("mcpServer/tool/call", {"threadId":thread,"server":"leo","tool":name,"arguments":args})
                 if not answer.get("isError"):
                     return answer.get("structuredContent") or json.loads(answer["content"][0]["text"])
                 problem = str(answer.get("content", "" )).lower()
+                if portfolio and ("429" in problem or "rate limit" in problem):
+                    wait = re.search(r"retry in (\d+) seconds?", problem)
+                    raise ReadRateLimit(int(wait[1]) if wait else 30)
+                if portfolio and ("answered 404" in problem or "not found" in problem):
+                    raise ProfileNotFound("Leo could not return this profile")
                 transient = any(x in problem for x in ("429", "too many", "rate limit", "temporarily", "timed out", "502", "503", "504"))
                 if not transient or attempt == 3:
                     raise RuntimeError(f"Leo could not complete {name}.")
@@ -127,13 +146,13 @@ def census(fetch, details=None):
 
 
 @contextmanager
-def reader():
+def reader(*, portfolio=False):
     keyfile=os.environ.get("FHB_LEO_READ_KEY_FILE")
     if keyfile:
         from leo_http import direct_reader
         yield direct_reader(Path(keyfile))
     else:
-        with desktop_reader() as fetch:
+        with desktop_reader(portfolio=portfolio) as fetch:
             yield fetch
 
 

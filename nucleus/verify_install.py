@@ -112,6 +112,12 @@ def exercise(system, origin, media_hashes=None):
         viewer.call("/local/operations?desk=inventory",expected=403)
         check(saved["markdown"]==(system/"reports/Business inventory.md").read_text(),"Private inventory differs from its published note")
         passed.append("Administrator can open the private business inventory and trace the dated counts")
+    if (system/"reports/Leo portfolio inventory.md").is_file() and "code:'portfolio'" in (system/"server/reports.mjs").read_text():
+        portfolio = admin.call("/local/operations?desk=portfolio")
+        viewer.call("/local/operations?desk=portfolio",expected=403)
+        check(portfolio["markdown"] == (system/"reports/Leo portfolio inventory.md").read_text(),
+              "Recovered profile inventory differs from its n8n report")
+        passed.append("Administrator can review current portfolio roles, sources and contact methods")
     if (system/"server/signed-schedule.mjs").is_file():
         viewer.call("/local/signed-schedule",expected=403)
         viewer.call("/local/signed-schedule",{},403)

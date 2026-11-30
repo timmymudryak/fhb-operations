@@ -6,7 +6,7 @@ The desktop foundation joins source attribution, tasks and signed deals to opera
 
 The business runs from source and intake through underwriting, an executed agreement, dispositions, title, cash received and the accounting close. Each handoff needs a source record, time, accountable person and next action. See [the evidence map](../sources/playbook-evidence.md).
 
-The [business inventory map](../vault/FHB%20Operations/Reference/Business%20inventory%20map.md) traces each handoff from intake to accounting and identifies the evidence behind marketing, training, access, vendors and recovery. The private Obsidian **Business inventory** holds dated counts and cross-checks. Tim requested a complete inventory before additional tasks or assignments. The property evidence index links each reviewed file to Leo and its address-matched company Drive folder. It distinguishes file presence, matching filenames and sizes, PDF text, completion certificates, and closing cash controls. Each edition of the private inventory can be rebuilt from its dated evidence. The funded-file index also covers private email, Slack and recovered historical records. The encrypted checkpoint verifies the supporting PDF and signing receipt package before reproducing the report.
+The [business inventory map](../vault/FHB%20Operations/Reference/Business%20inventory%20map.md) traces each handoff from intake to accounting and identifies the evidence behind marketing, training, access, vendors and recovery. The private Obsidian **Business inventory** holds dated counts and cross-checks. Tim requested a complete inventory before additional tasks or assignments. The property evidence index links each reviewed file to Leo and its address-matched company Drive folder. It distinguishes file presence, matching filenames and sizes, PDF text, completion certificates, and closing cash controls. Each edition of the private inventory can be rebuilt from its dated evidence. The funded-file index also covers private email, Slack and recovered historical records. The encrypted checkpoint verifies the supporting PDF and signing receipt package before reproducing the report. The active-property section checks the street and city in the purchase agreement itself, the signing reference, the named-envelope completion event and the original PDF. The parked-property section rechecks existing assignments, the complete Leo note list and the original sources behind material changes in authority or filing status.
 
 ## Fields
 
@@ -35,3 +35,11 @@ Individual run receipts show capture time, source mode and hashes. The GitHub Ac
 ## Recovered report edits
 
 The local report publisher preserves a copy of manual edits to generated reports before rebuilding them. Those copies stay with the local runtime. Use a separate handoff note for a decision that needs an owner. [Handoff procedure](../vault/FHB%20Operations/Playbooks/Internal%20handoff%20intake.md)
+
+## Rechecking purchase agreement evidence
+
+The private agreement packet contains only the selected property agreements. Each original is identified by its Leo file ID and SHA-256 digest. The checkout and the matching encrypted report inputs are sufficient to reopen them. With Python and pypdfium2 available, run the following against the restored dated inventory. It rereads the actual property clauses and completion certificates, verifies the signer event counts and matches Leo’s completed document IDs and timestamps where available.
+
+```sh
+python3 -B scripts/agreement_receipts.py "$FHB_INVENTORY_CAPTURE"
+```

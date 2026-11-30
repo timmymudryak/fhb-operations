@@ -5,6 +5,7 @@ import {HttpError} from './data.mjs';
 const reports = [
   {code:'signed',label:'Signed deals',file:'Signed deal handoff report.md',departments:['Dispositions','Transaction Management']},
   {code:'inventory',label:'Business inventory',file:'Business inventory.md'},
+  {code:'portfolio',label:'Leo portfolio inventory',file:'Leo portfolio inventory.md',optional:true},
   {code:'signeddraft',label:'Signed deal evidence drafts',file:'Signed deal evidence drafts.md'},
   {code:'tasks',label:'Task ownership',file:'Task ownership and deadlines.md'},
   {code:'handoffs',label:'Internal handoffs',file:'Internal handoff register.md'},
@@ -39,5 +40,5 @@ export function readReport(folder,user,code='signed'){
     }
   }
   return {markdown,code,label:report.label,run:run[1],saved:statSync(file).mtime.toISOString(),ownerDesk,
-    reports:available.map(({code,label})=>({code,label}))};
+    reports:available.filter(r=>!r.optional||existsSync(join(folder,r.file))).map(({code,label})=>({code,label}))};
 }
