@@ -112,6 +112,18 @@ def exercise(system, origin, media_hashes=None):
         viewer.call("/local/operations?desk=inventory",expected=403)
         check(saved["markdown"]==(system/"reports/Business inventory.md").read_text(),"Private inventory differs from its published note")
         passed.append("Administrator can open the private business inventory and trace the dated counts")
+    library_path = system / "server/operating-library.json"
+    if library_path.is_file():
+        expected_library = json.loads(library_path.read_text())
+        library = admin.call("/local/operations?desk=library")
+        viewer.call("/local/operations?desk=library", expected=403)
+        check(library["pages"] == expected_library["pages"] and library["run"] == expected_library["version"],
+              "The recovered operating library differs from the private packaged copy")
+        keys = [p["key"] for p in library["pages"]]
+        check(len(set(keys)) == len(keys) and "business-inventory-map" in keys and "fhb-data-dictionary" in keys,
+              "The operating library is missing its field or source map")
+        check(all(len(p["sha256"]) == 64 and p["markdown"] for p in library["pages"]), "Empty recovered playbook")
+        passed.append(f"Administrator can read all {len(keys)} recovered operating documents")
     if (system/"reports/Leo portfolio inventory.md").is_file() and "code:'portfolio'" in (system/"server/reports.mjs").read_text():
         portfolio = admin.call("/local/operations?desk=portfolio")
         viewer.call("/local/operations?desk=portfolio",expected=403)

@@ -1,5 +1,6 @@
 """Read all Leo profiles, retaining role references and field coverage for a private inventory."""
 import argparse
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 import fcntl
 import json
@@ -124,6 +125,30 @@ def paced_reader(fetch, work):
                     clock.write(str(after))
         raise RuntimeError("Leo remained unavailable")
     return get
+
+
+@contextmanager
+def inventory_reader(work):
+    """Repeat an interrupted read on a fresh session. No business write is in this reader's allowlist."""
+    with ExitStack() as sessions:
+        fetch = None
+        def request(name, args):
+            nonlocal fetch
+            for attempt in range(4):
+                try:
+                    if fetch is None:
+                        fetch = sessions.enter_context(reader(portfolio=True))
+                    return fetch(name, args)
+                except (TimeoutError, BrokenPipeError, RuntimeError) as exc:
+                    if isinstance(exc, (ReadRateLimit, ProfileNotFound)):
+                        raise
+                    transport = isinstance(exc, (TimeoutError, BrokenPipeError)) or str(exc).startswith("Local connector") or "local connector closed" in str(exc)
+                    if not transport or attempt == 3:
+                        raise
+                    sessions.close()
+                    fetch = None
+                    time.sleep(min(8, 2 ** attempt))
+        yield paced_reader(request, work)
 
 
 def capture(kind, target, work, fetch):

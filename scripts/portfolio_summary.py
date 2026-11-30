@@ -2,7 +2,7 @@
 from collections import Counter
 
 
-def sections(read, pt):
+def sections(read, pt, reopened=None):
     leads, contacts, live = read("-portfolio-leads"), read("-portfolio-contacts"), read("")["leo"]
     for packet in (leads, contacts):
         if packet["changedPerPass"][-1:] != [0] or len({r["id"] for r in packet["profiles"]}) != len(packet["profiles"]):
@@ -40,6 +40,11 @@ def sections(read, pt):
             details = dict(line.split(": ", 1) for line in note["body"].splitlines() if ": " in line)
             other_roles = ", ".join(k.replace("_", " ") + " " + v for k, v in r["roles"].items() if v)
             out.append(f"- [{r['street']}, {r['city']}](https://leo.sm3marketing.com/leads/{r['id']}) is currently {r['stage']}. Its imported note records the prior sub-pipeline as {details.get('Sub-Pipeline')} with action {details.get('Action Event')} and loss date {details.get('Lost Date')}. Leo returned {len(r['tasks'])} tasks, {len(r['calls'])} calls and {len(r['messages'])} texts on this file. Other assigned roles are {other_roles}. The current and historical stages conflict. A new seller request is unverified.")
+            if reopened:
+                reread = next((item for item in reopened["rows"] if item["id"] == r["id"]), None)
+                if reread and reread.get("historicalInbound"):
+                    out[-1] = (f"- [{r['street']}, {r['city']}](https://leo.sm3marketing.com/leads/{r['id']}) has a blank acquisitions role and {other_roles} in other roles. "
+                               + reread["explanation"] + " The current Leo file has no calls, texts or tasks.")
         elif r["source"] == "inbound_call" and not r["street"]:
             counts = Counter((x["direction"], x["status"]) for x in r["calls"])
             done = sum(bool(t["completed"]) for t in r["tasks"])

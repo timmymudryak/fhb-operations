@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import {buildLocations} from './locations-build.mjs';
 import {currentGuidance} from './current_guidance.mjs';
+import {buildLibrary} from './playbook-library.mjs';
 
 const home=resolve(process.argv[2]);
 const base=dirname(fileURLToPath(import.meta.url)),original=join(home,'source'), app=join(home,'build-source');
@@ -136,6 +137,7 @@ await esbuild.build({entryPoints:entries,outdir:out,outExtension:{'.js':'.mjs'},
     b.onResolve({filter:/^base44:runtime$/},()=>({path:'../server/sdk.mjs',external:true}));
   }}]});
 cpSync(join(base,'server'),nextServer,{recursive:true});
+buildLibrary(dirname(base),nextServer);
 const shared=join(original,'base44/shared');
 const program=await import(pathToFileURL(join(shared,'onboardingProgram.ts')).href);
 const quizzes=await import(pathToFileURL(join(shared,'quizContent.ts')).href);

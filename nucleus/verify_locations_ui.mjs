@@ -89,6 +89,22 @@ try {
     assert.deepEqual(details,{id:file.id,count:file.events.length});
     console.log('The restored signed desk opened the correct property and each dated historical event through the normal browser route.');
   }
+  if(existsSync(join(system,'server/operating-library.json')) && existsSync(join(system,'reports/Business inventory.md'))){
+    await send('Page.navigate',{url:origin+'/operations?desk=inventory'});
+    await until(()=>evaluate("document.querySelector('#inventory-section')?.options.length > 1"),'The inventory section selector failed to load.');
+    const selectedTitle=await evaluate("(()=>{const s=document.querySelector('#inventory-section');s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true}));return s.options[1].textContent;})()");
+    await until(async()=>await evaluate("document.querySelector('#inventory-section-title')?.textContent")===selectedTitle,'The selected inventory section failed to open.');
+    const dictionary="a[href='/operations?desk=library&page=fhb-data-dictionary']";
+    await evaluate('document.querySelector('+JSON.stringify(dictionary)+').click()');
+    const opened=()=>evaluate("document.querySelector('#operating-document')?.value === 'fhb-data-dictionary' && document.querySelector('#operating-document-title')?.textContent === 'FHB data dictionary'");
+    await until(opened,'The inventory could not open the field dictionary.');
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await send('Page.reload');
+    await until(opened,'The mobile deep link did not restore the same operating document.');
+    assert.equal(await evaluate("document.querySelector('#operating-document').getBoundingClientRect().right <= window.innerWidth+1"),true);
+    await send('Emulation.clearDeviceMetricsOverride');
+    console.log('The inventory selector, linked playbook and mobile deep link opened in the recovered application.');
+  }
   console.log('Browser verified the marketing desk link, county map, daily chart, three periods and '+(hasNext?'next and previous pages of targeting changes.':'the available targeting changes.'));
 } finally {
   socket?.close();

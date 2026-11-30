@@ -1,10 +1,12 @@
 import {readFileSync, statSync, existsSync} from 'node:fs';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {HttpError} from './data.mjs';
 
 const reports = [
   {code:'signed',label:'Signed deals',file:'Signed deal handoff report.md',departments:['Dispositions','Transaction Management']},
   {code:'inventory',label:'Business inventory',file:'Business inventory.md'},
+  {code:'library',label:'Operating playbooks',file:'Operating playbooks.md'},
   {code:'portfolio',label:'Leo portfolio inventory',file:'Leo portfolio inventory.md',optional:true},
   {code:'signeddraft',label:'Signed deal evidence drafts',file:'Signed deal evidence drafts.md'},
   {code:'tasks',label:'Task ownership',file:'Task ownership and deadlines.md'},
@@ -24,6 +26,16 @@ export function readReport(folder,user,code='signed'){
   const available=allowedReports(user);
   const report=available.find(r=>r.code===code);
   if(!report)throw new HttpError(403,'This desk requires an assigned operating role.');
+  const libraryFile=fileURLToPath(new URL('./operating-library.json',import.meta.url));
+  const library=user.role==='admin' && existsSync(libraryFile)?JSON.parse(readFileSync(libraryFile,'utf8')):null;
+  const navigation=available.filter(r=>(r.code!=='library'||library)&&(!r.optional||existsSync(join(folder,r.file))))
+    .map(r=>({code:r.code,label:r.label,title:r.file.slice(0,-3)}));
+  const libraryTitles=library?library.pages.map(({title,key,group})=>({title,key,group})):[];
+  if(code==='library'){
+    if(!library)throw new HttpError(409,'Restore the operating playbooks on this host.');
+    return {code,label:report.label,markdown:'# Operating playbooks',run:library.version,saved:statSync(libraryFile).mtime.toISOString(),
+      reports:navigation,libraryTitles,pages:library.pages};
+  }
   const file=join(folder,report.file);
   if(!existsSync(file))throw new HttpError(409,'Refresh the FHB operations reports or restore their encrypted checkpoint.');
   const markdown=readFileSync(file,'utf8');
@@ -40,5 +52,5 @@ export function readReport(folder,user,code='signed'){
     }
   }
   return {markdown,code,label:report.label,run:run[1],saved:statSync(file).mtime.toISOString(),ownerDesk,
-    reports:available.filter(r=>!r.optional||existsSync(join(folder,r.file))).map(({code,label})=>({code,label}))};
+    reports:navigation,libraryTitles};
 }

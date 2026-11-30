@@ -92,3 +92,7 @@ The desktop missed intervals, including the end of the requested window. These o
 ## November 30 intake, routing and training inventory
 
 The November 30 inventory compares both full acquisitions exports and follows active and funded contact candidates back to individual GHL property fields, dated survey activity, production campaign IDs and bank receipts. Different submitted addresses and conflicting tracking fields are shown on the private report. It separately compares the actual delivered numbers for manual, automation, bot and after-hours texts, and checks which resources the enrolled rep and manager could open on their existing assignments. The report records evidence without creating operating tasks. The original exports and contact history travel only in the encrypted report checkpoint.
+
+## November 30 transaction and migration inventory
+
+The independent Operations screen now serves the versioned playbooks, field dictionary and inventory section links to administrators. Edition 9 compares the complete task register, the transaction desk, individual checklists, showing requests and closing reports with their original sources. It traces historical intake labels and old lost dates through later owner decisions. On the funded files it shows the historical board fee, current Leo fee and profit, and bank-linked property contribution side by side. The signed-file desk separately records the source and time of each new review.

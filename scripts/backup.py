@@ -58,6 +58,11 @@ def assemble(cfg,stage):
         copy(review_path,out/review_path.relative_to(f))
     for inventory in sorted((f/"evidence/business-inventory").glob("*.json")):
         copy(inventory,out/inventory.relative_to(f))
+        if inventory.name.endswith("-migration-evidence.json"):
+            from migration_sources import read_sources
+            read_sources(inventory.parent, json.loads(inventory.read_text()))
+            source = inventory.with_suffix(".zip")
+            copy(source, out / source.relative_to(f))
         if inventory.name.endswith("-intake-evidence.json"):
             from intake_exports import read_originals
             receipt = json.loads(inventory.read_text())
