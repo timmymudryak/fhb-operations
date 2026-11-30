@@ -41,6 +41,36 @@ export function ReportText({text}) {
   return blocks;
 }
 
+function InventoryReport({text}) {
+  const [search,setSearch] = useSearchParams();
+  const [intro,...sections] = text.split(/^## /m);
+  const pages = sections.map(section => {
+    const end = section.indexOf('\n');
+    const title = (end < 0 ? section : section.slice(0,end)).trim();
+    const key = title.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    return {title,key,body:end < 0 ? '' : section.slice(end+1)};
+  });
+  const selected = pages.find(page => page.key === search.get('section')) || pages[0];
+  if (!selected) return <ReportText text={text}/>;
+  function choose(event) {
+    const next = new URLSearchParams(search);
+    next.set('section',event.target.value);
+    setSearch(next);
+  }
+  return <>
+    <ReportText text={intro}/>
+    <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="inventory-section">Inventory section
+      <select id="inventory-section" value={selected.key} onChange={choose} className="w-full rounded-lg border bg-card px-3 py-2 text-base">
+        {pages.map(page=><option key={page.key} value={page.key}>{page.title}</option>)}
+      </select>
+    </label>
+    <section aria-labelledby="inventory-section-title" className="space-y-4">
+      <h2 id="inventory-section-title">{selected.title}</h2>
+      <ReportText text={selected.body}/>
+    </section>
+  </>;
+}
+
 function OriginalTraining(){
   const [files,setFiles]=useState([]);
   const [error,setError]=useState('');
@@ -74,7 +104,7 @@ export default function Operations(){
     return ()=>{active=false;};
   },[desk]);
   if(!report)return <Page><h1>Operations desk</h1><p role="status">{error||'Loading the report…'}</p></Page>;
-  const clean=report.markdown.replace(/^<!--[^\n]*-->\s*/,'').replace(/\[\[Operations desk\]\]\s*$/,'');
+  const clean=report.markdown.replace(/^(?:<!--[^\n]*-->\s*)+/,'').replace(/\[\[Operations desk\]\]\s*$/,'');
   const split=desk==='signed'?clean.indexOf('## Previously flagged files outside'):-1;
   return <Page>
     <nav aria-label="Operations reports" className="mb-6 flex flex-wrap gap-2">
@@ -86,7 +116,7 @@ export default function Operations(){
     <article className="doc-body mx-auto max-w-4xl space-y-4 pb-12">
       {desk==='signed'&&<SignedSchedule onReport={setReport}/>}
       {desk==='sourceaudit'&&<><DriveComparison/><ProcedureSources/><OriginalTraining/></>}
-      {desk==='signed'&&report.ownerDesk?<><OwnerDecisions desk={report.ownerDesk}/>
+      {desk==='inventory'||desk==='portfolio'?<InventoryReport text={clean}/>:desk==='signed'&&report.ownerDesk?<><OwnerDecisions desk={report.ownerDesk}/>
         <details><summary className="cursor-pointer font-semibold">Full n8n report, active deals and parked files</summary><ReportText text={clean}/></details></>:
         <><ReportText text={split<0?clean:clean.slice(0,split)}/>
           {split>=0&&<details><summary className="cursor-pointer font-semibold">All active and parked files</summary><ReportText text={clean.slice(split)}/></details>}</>}

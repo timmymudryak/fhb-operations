@@ -43,7 +43,7 @@
     "status": "Live",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "The offer and signing workflow is in Leo. Check the actual document, recipient, status and signing certificate. A sent envelope is evidence of delivery only when the delivery record supports it.",
     "lines": [
       461,
       473,
@@ -60,11 +60,25 @@
     "status": "Live",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Use the Leo property’s assignment agreement, buyer counterpart and underlying contract. Verify full execution and title receipt on the transaction itself.",
     "lines": [
       53
     ],
     "excerpt": "Perfect, you're taking it at {{buy_now_price}}. I'll send the assignment contract via SignNow. It's a simple two-pager with the underlying contract attached. Once signed, I'll loop you in with title."
+  },
+  {
+    "id": "6a7fcb4addd3afadd19a3eaf",
+    "title": "Cash Deal Process",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Find the seller’s signed agreement on the Leo file, check the cash exit and welcome-call status, then read the dated notes, communications and transaction checklist on that property.",
+    "lines": [
+      19,
+      33,
+      43
+    ],
+    "excerpt": "Acquisition locks up a deal and inputs it into Monday Welcome Call section under CASH"
   },
   {
     "id": "6a7fbac062cd205f4529db47",
@@ -72,7 +86,7 @@
     "status": "Live",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Check the specific intake or payoff form on the Leo file and the actual sender and recipient. A generic script cannot establish that title required a form or that the seller received, signed or returned it.",
     "lines": [
       25,
       49,
@@ -82,12 +96,24 @@
     "excerpt": "“I just sent you a quick SignNow document to your email from {{your_email}}. It’s called the Seller Intake Form, and the title company requires it so they can pay off your mortgage, taxes, insurance, and make sure you get your full proceeds at closing."
   },
   {
+    "id": "6a7fbac0f5a20cbfb1d231b2",
+    "title": "Client Care — Rapport Building",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "The Leo file carries seller preferences and contact history. Check the latest dated note, calls, messages and any contact restriction before relying on an earlier conversation.",
+    "lines": [
+      25
+    ],
+    "excerpt": "Take detailed notes in Monday so future calls can reference past conversations."
+  },
+  {
     "id": "6a7fcb497341217074c9c566",
     "title": "Dispositions Process Overview",
     "status": "Live",
     "flag": "Former transaction board",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Use the signed Leo file’s exit type, current stage, dispositions rep and transaction coordinator to identify the welcome-call path. Calls, texts and notes supply the dates of actual seller updates.",
     "lines": [
       15,
       19,
@@ -97,16 +123,59 @@
     "excerpt": "How a deal is routed on the Monday board, the weekly seller contact cadence & the steps for every deal"
   },
   {
+    "id": "6a7fbaa2fb4e3136ca29d1cd",
+    "title": "Dispositions Process Overview — Cash",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Use the Leo dispositions assignment and property history for the handoff. Slack can show acknowledgment. Closed & Funded files and bank controls supply the prior deal outcomes.",
+    "lines": [
+      39,
+      101
+    ],
+    "excerpt": "AM posts in general chat + adds Monday note tagging Dispo Manager."
+  },
+  {
     "id": "6ac427a1e21111fccad6866e",
     "title": "End of Week 1 / Week 2 Self-Review",
     "status": "Draft",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "The current rep self-review asks about preparing and tracking a contract in Leo. The independent Nucleus training screen displays that updated question.",
     "lines": [
       61
     ],
     "excerpt": "How comfortable are you with the PandaDoc contract process?"
+  },
+  {
+    "id": "6a7fbac144514b7421ba7a72",
+    "title": "Follow-Up Cadence — Cash",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "The cash file in Leo holds the deal documents, title contact details and the transaction checklist. A posted attachment and a completed milestone have separate evidence.",
+    "lines": [
+      29,
+      31,
+      61,
+      159
+    ],
+    "excerpt": "Upload intake form + seller docs to Monday."
+  },
+  {
+    "id": "6a7fbac26051ed77c7d18f09",
+    "title": "Follow-Up Cadence — Novation",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Use the Leo novation file for the title contact, signed terms, dated correspondence and checklist. The operative deadline and any extension come from the controlling documents.",
+    "lines": [
+      31,
+      39,
+      69,
+      209
+    ],
+    "excerpt": "Pin critical dates (EMD due, inspection, mortgage commitment, appraisal order, closing target) at the top of Monday."
   },
   {
     "id": "6a7fbac26051ed77c7d18f09",
@@ -114,7 +183,7 @@
     "status": "Live",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Identify the actual disclosures, recipient and required signatures on the Leo file. Record evidence of return separately from the preparation or sending of the form.",
     "lines": [
       79,
       237,
@@ -124,12 +193,36 @@
     "excerpt": "prep disclosures in SignNow for seller; track return."
   },
   {
+    "id": "6a7fbac1d5644fdcc3005bae",
+    "title": "Frontside / Backside Email Chains — Cash",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "The executed contract belongs with the matching Leo property file. The title or TC thread shows who received it and when.",
+    "lines": [
+      23
+    ],
+    "excerpt": "Dispo uploads contract to Monday + emails copy to TC."
+  },
+  {
+    "id": "6a7fbac3d03ab34b7456fc75",
+    "title": "How to Read a HUD",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Read the signed PSA and later amendments on the same Leo property. Compare them with the settlement statement, then distinguish an approved draft from actual disbursement.",
+    "lines": [
+      21
+    ],
+    "excerpt": "✅ Purchase Price (Seller PSA): Must match the underlying contract with the seller. Check Monday for PSA + addendums (reductions or increases)."
+  },
+  {
     "id": "6abc295b58f95190cb417685",
     "title": "Monday.com: Transaction Management",
     "status": "Draft",
     "flag": "Former transaction board",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Find the signed file on Leo’s Under Contract board. The file shows the exit type, dispositions and TC owners, documents, transaction checklist and existing open tasks.",
     "lines": [
       11,
       15,
@@ -144,7 +237,7 @@
     "status": "Live",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Check the buyer’s actual signed assignment and underlying agreement on the Leo property. Title acknowledgment and buyer signature are distinct events.",
     "lines": [
       51
     ],
@@ -154,13 +247,29 @@
     "id": "6ac427a1e21111fccad6866d",
     "title": "New Acquisitions Rep 14-Day Success Blueprint",
     "status": "Draft",
+    "flag": "Former lead workspace",
+    "interpretation": "Earlier tool language",
+    "handling": "Use the Leo property to verify the acquisition assignment, signed agreement and contract stage. Keep the historical source or intake vendor separately identified.",
+    "lines": [
+      355,
+      415,
+      429,
+      457
+    ],
+    "excerpt": "Carrot contract information and Under Contract status."
+  },
+  {
+    "id": "6ac427a1e21111fccad6866d",
+    "title": "New Acquisitions Rep 14-Day Success Blueprint",
+    "status": "Draft",
     "flag": "Former transaction board",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Use an existing Leo file to demonstrate the signed document, stage, assigned transaction coordinator and handoff history during training.",
     "lines": [
+      353,
       455
     ],
-    "excerpt": "Enter the deal into Monday using the actual module. See Monday.com: Transaction Management."
+    "excerpt": "Monday entry using the actual SOP or trainer demonstration."
   },
   {
     "id": "6ac427a1e21111fccad6866d",
@@ -168,7 +277,7 @@
     "status": "Draft",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Use the Leo contract workflow for the training walkthrough. A practice envelope and a genuine signed property agreement must be distinguishable in the signing history.",
     "lines": [
       329,
       333,
@@ -178,17 +287,60 @@
     "excerpt": "Thursday — Approval and PandaDoc"
   },
   {
+    "id": "6a7fbac2664541dfc0cd9c75",
+    "title": "Novation Calc Sheet & HUD",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Compare the closing statement with the approved terms on the Leo file. A recorded HUD approval and an actual closing deposit establish different events.",
+    "lines": [
+      161
+    ],
+    "excerpt": "When the HUD/CD matches your Calc Sheet, mark HUD Approved in Monday."
+  },
+  {
     "id": "6abedea07c44c0e3eb35c7f9",
     "title": "Novation Process Phase 1: Welcome Call",
     "status": "Live",
     "flag": "Former transaction board",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Cris handles the welcome call. The Leo file links the signed agreement, current exit, condition and access notes, seller communications and existing follow-up.",
     "lines": [
+      25,
+      111,
+      113,
       149,
+      165,
+      251,
+      253,
       289
     ],
-    "excerpt": "Log the entire conversation, condition concerns, seller responses, and next steps in Monday CRM."
+    "excerpt": "Acquisitions secures the deal and enters it into Monday under Novation → Welcome Call."
+  },
+  {
+    "id": "6abacda84fbb97e6dfb29c80",
+    "title": "Our Core Values",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Slack carries the team conversation. Leo holds the property stage, assigned owner and existing next action. Verify those against the latest commitment or document.",
+    "lines": [
+      125,
+      189
+    ],
+    "excerpt": "Keep deal status, the owner, and the next action current in Monday."
+  },
+  {
+    "id": "6abbf9a031fbb30011c00e85",
+    "title": "PandaDoc: Contracts and Next Steps",
+    "status": "Draft",
+    "flag": "Former lead workspace",
+    "interpretation": "Earlier tool language",
+    "handling": "The current post-signature handoff refers to the same Leo deal ID. The originating website or GHL inquiry has its own ID and attribution.",
+    "lines": [
+      273
+    ],
+    "excerpt": "5. Update the Carrot opportunity"
   },
   {
     "id": "6abbf9a031fbb30011c00e85",
@@ -196,11 +348,15 @@
     "status": "Draft",
     "flag": "Former transaction board",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "After signing, read the completed envelope, property file, assigned TC and current deal stage in Leo. The handoff can be checked against its Slack acknowledgment.",
     "lines": [
+      201,
+      255,
+      263,
+      269,
       271
     ],
-    "excerpt": "Follow the separate Monday.com: Transaction Management SOP. That document is still in progress — its instructions are pending."
+    "excerpt": "The remaining transaction steps are handled in Monday."
   },
   {
     "id": "6abbf9a031fbb30011c00e85",
@@ -208,7 +364,7 @@
     "status": "Draft",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Leo is the current signing workspace. Historical PandaDoc certificates can still support agreements signed before migration. Match the property clause and signing certificate to the deal.",
     "lines": [
       11,
       23,
@@ -230,12 +386,53 @@
     "excerpt": "PandaDoc: Contracts and Next Steps"
   },
   {
+    "id": "6a7fbac3440794bb4b309a15",
+    "title": "Probate Process",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Read the authority documents, dated title correspondence and case notes on the Leo file. A family statement or an internal label alone leaves authority unverified.",
+    "lines": [
+      39,
+      99
+    ],
+    "excerpt": "Take detailed notes in Monday."
+  },
+  {
+    "id": "6a7fbc48fbfbc2c0f9f01800",
+    "title": "Training Video Library",
+    "status": "Live",
+    "flag": "Former lead workspace",
+    "interpretation": "Earlier tool language",
+    "handling": "The InvestorFuse video illustrates an earlier label system. Read the current Leo board, stage and source fields for live work.",
+    "lines": [
+      47
+    ],
+    "excerpt": "Understanding Lead Labels in InvestorFuse"
+  },
+  {
+    "id": "6abbf3505ee103d4d71c2a56",
+    "title": "When Inside Opportunity (Carrot)",
+    "status": "Draft",
+    "flag": "Former lead workspace",
+    "interpretation": "Earlier tool language",
+    "handling": "Leo holds current seller, property, stage, communications and tasks. The website or vendor attribution identifies where the inquiry originated.",
+    "lines": [
+      9,
+      13,
+      33,
+      551,
+      553
+    ],
+    "excerpt": "When Inside Opportunity (Carrot)"
+  },
+  {
     "id": "6abbf3505ee103d4d71c2a56",
     "title": "When Inside Opportunity (Carrot)",
     "status": "Draft",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Calls and texts for current work are in Leo. Use the property’s communications and signing records to distinguish attempts, delivered terms and completed agreements.",
     "lines": [
       33,
       113,
@@ -244,12 +441,52 @@
     "excerpt": "Click the hyperlinked phone number to call directly from Carrot through the smrtPhone extension. Texting is also available via the Send Text link. Most contacts are linked to one opportunity."
   },
   {
+    "id": "6ac3edb73450cd9cf57a63f4",
+    "title": "When to Mark a Lead Dead",
+    "status": "Draft",
+    "flag": "Former lead workspace",
+    "interpretation": "Earlier tool language",
+    "handling": "The current decision uses the Leo deal stage, reason and dated contact history. A failed delivery, unanswered call or old automated label alone cannot establish a seller refusal or opt-out.",
+    "lines": [
+      15,
+      329
+    ],
+    "excerpt": "Identify when an opportunity should be closed out, choose the correct Carrot dead reason, and document the decision in the property's Slack thread."
+  },
+  {
+    "id": "6ac81878b3919bbd7affec7e",
+    "title": "Working With Us",
+    "status": "Live",
+    "flag": "Former transaction board",
+    "interpretation": "Earlier tool language",
+    "handling": "Use Slack for internal coordination and Leo for the signed agreement, property record, current owner and existing handoff. The acknowledgment belongs with the underlying communication.",
+    "lines": [
+      211,
+      239,
+      301
+    ],
+    "excerpt": "Use Slack, Monday, or email. Give me the relevant deal context and the specific item you need handled. If something is urgent, make that clear at the beginning rather than assuming I will infer it from the request."
+  },
+  {
+    "id": "6abbf9ad8ebd04b26f53e85a",
+    "title": "smrtPhone: Calls and Texts",
+    "status": "Draft",
+    "flag": "Former lead workspace",
+    "interpretation": "Earlier tool language",
+    "handling": "Find the current seller or deal in Leo before reading its call or text history. An earlier intake-system label can still identify where the lead came from.",
+    "lines": [
+      43,
+      79
+    ],
+    "excerpt": "Calling from Carrot"
+  },
+  {
     "id": "6abbf9ad8ebd04b26f53e85a",
     "title": "smrtPhone: Calls and Texts",
     "status": "Draft",
     "flag": "Phone or signing tool",
     "interpretation": "Earlier tool language",
-    "handling": "Check the equivalent record or action in Leo before reusing this instruction.",
+    "handling": "Use the Leo communications timeline for call direction, answer or voicemail, and SMS sender and delivery status. A logged call or SMS-capable number alone does not establish contact.",
     "lines": [
       11,
       19,

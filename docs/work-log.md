@@ -88,3 +88,7 @@ Tim requested a ten-hour block from Friday November 27 at 11:43 p.m. to Saturday
 | Sat 10:51:50 a.m. | 4 hr 30 min 15 sec |
 
 The desktop missed intervals, including the end of the requested window. These observations cannot establish ten hours of uninterrupted work or continuous backup. The hourly desktop save needs the Mac and its project available. A standalone macOS job was disabled after it could not read Documents. GitHub now schedules independent verification of the newest encrypted checkpoint at 02:17 and 14:17 UTC. A manual run exercised the same latest-checkpoint selection successfully. Fresh Leo data still comes from an authorized capture. [Latest-checkpoint test](https://github.com/timmymudryak/fhb-operations/actions/runs/46179924521)
+
+## November 30 intake, routing and training inventory
+
+The November 30 inventory compares both full acquisitions exports and follows active and funded contact candidates back to individual GHL property fields, dated survey activity, production campaign IDs and bank receipts. Different submitted addresses and conflicting tracking fields are shown on the private report. It separately compares the actual delivered numbers for manual, automation, bot and after-hours texts, and checks which resources the enrolled rep and manager could open on their existing assignments. The report records evidence without creating operating tasks. The original exports and contact history travel only in the encrypted report checkpoint.
