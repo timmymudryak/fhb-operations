@@ -73,7 +73,7 @@ def assemble(cfg,stage):
             if hashlib.sha256(original.read_bytes()).hexdigest()!=record["originalSha256"]:
                 raise ValueError("Historic parked case evidence has changed")
             copy(original,out/original.relative_to(f))
-        if inventory.name.endswith(("-property-evidence.json", "-agreement-evidence.json", "-parked-evidence.json", "-canceled-evidence.json")):
+        if inventory.name.endswith(("-property-evidence.json", "-agreement-evidence.json", "-parked-evidence.json", "-canceled-evidence.json", "-billing-evidence.json")):
             from inventory_funded import verify_packet
             receipt = json.loads(inventory.read_text())
             source = inventory.with_suffix(".zip")

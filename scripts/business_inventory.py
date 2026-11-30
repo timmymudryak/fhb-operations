@@ -80,7 +80,7 @@ def vendor_coverage(commercial):
 
 
 def render(base, edition=1):
-    if edition not in (1, 2, 3, 4, 5, 6, 7):
+    if edition not in (1, 2, 3, 4, 5, 6, 7, 8):
         raise ValueError("Unknown business inventory edition")
     root=base.parent
     def read(part):
@@ -188,12 +188,23 @@ def render(base, edition=1):
         lines[at:at] = intake_sections(read, base.parent, pt)
         at = lines.index("## Training, procedures and systems")
         lines[at:at] = routing(read, pt) + training(read, pt)
+    if edition >= 8:
+        from operating_costs import sections as cost_sections
+        from portfolio_summary import sections as portfolio_sections
+        at = lines.index("## What reconciles end to end")
+        lines[at:at] = portfolio_sections(read, pt)
+        at = lines.index("## Vendors, compensation and service periods")
+        lines[at:at] = cost_sections(read, base.parent, pt)
+        pos = next(i for i, text in enumerate(lines) if text.startswith("**Dispositions directory.**"))
+        lines[pos] = "**Dispositions directory.** The profile census and full breakdown by contact kind are in [[Leo portfolio inventory]]."
+        pos = next(i for i, text in enumerate(lines) if text.startswith("The rows below identify bank receipts"))
+        lines[pos] = "The rows below identify the original deposits and the fee classification for each property. The encrypted checkpoint retains the original bank and card row fields and verifies their fingerprints at recovery."
     return header + "\n".join(lines) + "\n"
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
-    parser.add_argument("--edition", type=int, choices=(1, 2, 3, 4, 5, 6, 7), default=1)
+    parser.add_argument("--edition", type=int, choices=(1, 2, 3, 4, 5, 6, 7, 8), default=1)
     args=parser.parse_args()
     print(render(args.capture, edition=args.edition),end="")

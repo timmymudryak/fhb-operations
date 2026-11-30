@@ -6,6 +6,7 @@ For the latest saved numbers, open the most recent successful recovery check and
 
 | Business question | Procedure | Workflow |
 | --- | --- | --- |
+| Where are owners, source fields and contact methods documented on the full portfolio? | [Business inventory map](../vault/FHB%20Operations/Reference/Business%20inventory%20map.md) | [Leo portfolio inventory](../n8n/portfolio.json) |
 | What needs an owner or a deadline? | [Tasks and handoffs](../vault/FHB%20Operations/Playbooks/Tasks%20and%20handoffs.md) | [Task ownership and deadlines](../n8n/tasks.json) |
 | Which signed deals need Tim or Cris? | [Owner decisions](../vault/FHB%20Operations/Playbooks/Owner%20decisions.md) | [Signed deal handoffs](../n8n/deals.json) |
 | Who is waiting on another person? | [Internal handoff intake](../vault/FHB%20Operations/Playbooks/Internal%20handoff%20intake.md) | [Handoff register](../n8n/handoffs.json) |
