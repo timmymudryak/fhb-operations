@@ -80,7 +80,7 @@ def vendor_coverage(commercial):
 
 
 def render(base, edition=1):
-    if edition not in range(1,13):
+    if edition not in range(1,14):
         raise ValueError("Unknown business inventory edition")
     root=base.parent
     def read(part):
@@ -217,12 +217,23 @@ def render(base, edition=1):
         from property_identity import overlap
         at = lines.index("## Why historical losses still appear on active files")
         lines[at:at] = overlap(read,base.parent)
+    if edition >= 13:
+        from funded_sources import build, total
+        from intake_review import display_money
+        _, _, funded_rows = build(read, base.parent)
+        supported = [r for r in funded_rows if r["group"] != "Unverified source"]
+        at = next(i for i, line in enumerate(lines) if line.startswith("## "))
+        lines[at:at] = [f"[[Funded deal sources]] traces {len(funded_rows)} funded properties from intake to bank receipt. "
+                        f"Source evidence supports {len(supported)} properties with {display_money(total(supported, 'revenues'))} in gross fees.", ""]
+        at = lines.index("## Which inquiries can be traced to these properties") + 2
+        lines[at:at] = ["This first comparison used only the original matched GHL contacts and a single dated campaign. "
+                        "[[Funded deal sources]] includes the subsequent investigation of the remaining funded properties and the all-time Google Ads campaign report.", ""]
     return header + "\n".join(lines) + "\n"
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
-    parser.add_argument("--edition", type=int, choices=range(1,13), default=1)
+    parser.add_argument("--edition", type=int, choices=range(1,14), default=1)
     args=parser.parse_args()
     print(render(args.capture, edition=args.edition),end="")

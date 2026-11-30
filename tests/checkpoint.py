@@ -41,6 +41,13 @@ def check(snapshot, summary=None):
         edition_match=re.fullmatch(r"<!-- inventory-edition (\d+) -->",second_line)
         edition=int(edition_match[1]) if edition_match else 1
         if render_inventory(capture,edition=edition)!=note:raise ValueError("The recovered business inventory differs from its evidence")
+        if edition >= 13:
+            from funded_sources import render as render_funded
+            def read_evidence(suffix):
+                return json.loads(capture.with_name(capture.stem + suffix + ".json").read_text())
+            saved_sources = inventory.with_name("Funded deal sources.md").read_text()
+            if render_funded(read_evidence, capture.parent) != saved_sources:
+                raise ValueError("The recovered funded-source report differs from its evidence")
     portfolio_note = snapshot / "vault/FHB Operations/Reports/Leo portfolio inventory.md"
     if portfolio_note.is_file():
         import re
