@@ -1,5 +1,7 @@
 # Fast Home Buyer operations
 
+[Open the company records in Google Drive](https://docs.google.com/document/d/1e-IdOAAjUnfalZujSHjspABvrNAgCJJsoWuUxQPg7sc/edit). Find a property, recording, operating decision, original instruction or recovery file from any device.
+
 [Operations desk on GitHub](docs/desk.md) · [Obsidian playbooks](vault/FHB%20Operations/Playbooks) · [Workflow definitions](n8n) · [Source register](sources/README.md) · [New-computer recovery](docs/recovery.md) · [Change history](https://github.com/timmymudryak/fhb-operations/commits/main/)
 
 This private repository preserves the system Tim and Cris use to review tasks, signed files, handoffs, finance, marketing and source coverage. Leo holds the operating records. Procedures, workflow definitions and recovery instructions have version history here.

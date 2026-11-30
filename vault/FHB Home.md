@@ -1,5 +1,7 @@
 # FHB operations
 
+[Open the company records in Google Drive](https://docs.google.com/document/d/1e-IdOAAjUnfalZujSHjspABvrNAgCJJsoWuUxQPg7sc/edit). Find a property, recording, operating decision, original instruction or recovery file from any device.
+
 **[[Operations desk|Open the operations desk]]** for current work, internal handoffs, finance and the local AI drafting desk.
 
 | I need to… | Open |

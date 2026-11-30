@@ -23,12 +23,22 @@ def render(task_report, signed_report):
     ]
     if "Generic-reminder review:" in signed_report:
         count, tim, cris, prepare, waiting = extract(signed_report, r"Generic-reminder review: (\d+) files · (\d+) Tim decision · (\d+) Cris intervention · (\d+) preparing terms · (\d+) needing evidence review")
-        if count != generic or tim + cris + prepare + waiting > count:
+        continued = re.search(r"^(\d+) previously reviewed files also remain under review\.", signed_report, re.MULTILINE)
+        monitored = count + (int(continued.group(1)) if continued else 0)
+        # A reviewed file can have a primary and an additional owner decision.
+        # Files awaiting fresh evidence are excluded from every verified route.
+        if count != generic or max(tim, cris, prepare) + waiting > monitored:
             raise ValueError("Signed-deal intervention counts do not reconcile.")
-        rows.extend([("Signed generic-reminder files needing Tim", tim),
-                     ("Signed generic-reminder files needing Cris to intervene", cris),
+        if "The person doing routine coordination" in signed_report:
+            for heading, expected in (("Tim’s decision queue", tim), ("Cris’s intervention queue", cris)):
+                section = re.search(r"^## " + re.escape(heading) + r"\n(.*?)(?=^## |\Z)", signed_report, re.MULTILINE | re.DOTALL)
+                ids = set(re.findall(r"^\| \[.*?\]\(https://leo\.sm3marketing\.com/leads/([a-zA-Z0-9-]+)\) \|", section.group(1), re.MULTILINE)) if section else set()
+                if len(ids) != expected:
+                    raise ValueError(heading + " does not match its reported number of distinct files.")
+        rows.extend([("Monitored signed files needing Tim", tim),
+                     ("Monitored signed files needing Cris to intervene", cris),
                      ("Signed files preparing terms for a decision", prepare),
-                     ("Generic-reminder files needing a new evidence review", waiting)])
+                     ("Monitored signed files needing a new evidence review", waiting)])
     if "This snapshot has no dated case review." in task_report:
         review = "This checkpoint predates the detailed overdue-task review."
     else:

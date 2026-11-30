@@ -1,5 +1,7 @@
 # Operations desk
 
+[Open the company records in Google Drive](https://docs.google.com/document/d/1e-IdOAAjUnfalZujSHjspABvrNAgCJJsoWuUxQPg7sc/edit). Find a property, recording, operating decision, original instruction or recovery file from any device.
+
 [Refresh operations](../../outputs/FHB%20Operations%20Studio/Refresh%20operations.command) · [New internal handoff](../../outputs/FHB%20Operations%20Studio/New%20handoff.command) · [Refresh handoffs](../../outputs/FHB%20Operations%20Studio/Refresh%20handoffs.command) · [Draft from playbooks](../../outputs/FHB%20Operations%20Studio/Draft%20from%20playbooks.command)
 
 ## What needs attention?
