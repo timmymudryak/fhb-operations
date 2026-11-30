@@ -58,6 +58,12 @@ def assemble(cfg,stage):
         copy(review_path,out/review_path.relative_to(f))
     for inventory in sorted((f/"evidence/business-inventory").glob("*.json")):
         copy(inventory,out/inventory.relative_to(f))
+        if inventory.name.endswith("-property-evidence.json"):
+            from inventory_funded import verify_packet
+            receipt = json.loads(inventory.read_text())
+            source = inventory.with_suffix(".zip")
+            verify_packet(source, receipt)
+            copy(source, out / source.relative_to(f))
     copy(leo,stage/"runtime/sources/leo.json")
     for p in (cfg["exchange"]/"input").glob("*.json"):copy(p,stage/"exchange/input"/p.name)
     for sub in ["Reports","Inbox"]:

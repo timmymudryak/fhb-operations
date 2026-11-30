@@ -80,7 +80,7 @@ def vendor_coverage(commercial):
 
 
 def render(base, edition=1):
-    if edition not in (1, 2, 3):
+    if edition not in (1, 2, 3, 4):
         raise ValueError("Unknown business inventory edition")
     root=base.parent
     def read(part):
@@ -149,10 +149,23 @@ def render(base, edition=1):
         at = lines.index("## Coverage by source")
         lines[at:at] = vendor_coverage(commercial)
         header += f"<!-- inventory-edition {edition} -->\n"
-    if edition == 3:
+    if edition >= 3:
         from inventory_contracts import sections
+        links = read("-file-links") if edition >= 4 else None
+        funded_links = None
+        if edition >= 4:
+            from inventory_funded import review
+            from inventory_workflows import sections as workflow_sections
+            source_lines, funded_links = review(read, base.parent, pt)
+            intake, reminders = workflow_sections(read("-setup"), pt)
+            at = lines.index("## From intake to funded cash")
+            lines[at:at] = intake
+            at = lines.index("## Training, procedures and systems")
+            lines[at:at] = reminders
         coverage, index = sections(read("-documents"), read("-document-layout"), read("-drive"),
-                                   read("-document-controls"), boards, pt)
+                                   read("-document-controls"), boards, pt, links, funded_links)
+        if edition >= 4:
+            coverage += source_lines
         at = lines.index("## Training, procedures and systems")
         lines[at:at] = coverage
         lines[-1:-1] = index
@@ -162,6 +175,6 @@ def render(base, edition=1):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
-    parser.add_argument("--edition", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("--edition", type=int, choices=(1, 2, 3, 4), default=1)
     args=parser.parse_args()
     print(render(args.capture, edition=args.edition),end="")
