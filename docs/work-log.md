@@ -45,6 +45,8 @@ The 8:56 p.m. Pacific Leo capture checked all 15 monitored deals. One new messag
 
 Between 8:58 and 9:06 p.m. Pacific the authenticated Base44 dashboard supplied fresh production exports for all 26 business tables. The independent database accepted 2,584 additions and 2,929 updates. A second pass proposed zero changes. The source comparison checked 9,369,024 fields across 446,666 records and found zero differing rows, missing records or additional records. The original and latest sources are recorded separately in Obsidian. The active-work counter had reached 3 hours 48 minutes at this checkpoint. Overnight gaps and hourly backup intervals add no credited work.
 
+The production Drive workflow was active. The live copy contained 91 matching procedure files and 713 matching library records. The full table archive also retained 35 historical snippets omitted from that Drive export. A clean GitHub restore verified the new capture. The project chat review recovered 113 prompted user replies across nine project chats, including the approval for encrypted recording backups. [Production restore](https://github.com/timmymudryak/fhb-operations/actions/runs/46359087343) · [Report restore](https://github.com/timmymudryak/fhb-operations/actions/runs/46359097791)
+
 Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.
 
 | What was checked | Observed result |

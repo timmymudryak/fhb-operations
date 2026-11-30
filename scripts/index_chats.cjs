@@ -21,8 +21,21 @@ function actual(text) {
 }
 async function index(input) {
   const counts={user:0,assistant:0}, hits={}, examples={};
+  let promptedReplies=0;
   const digest=crypto.createHash('sha256'); let first=null,last=null;
   function add(role,text,id,at) {
+    if(role==='user' && text.startsWith('<send_user_message_question_reply>')) {
+      const content=text.match(/^<send_user_message_question_reply>\s*([\s\S]+?)\s*<\/send_user_message_question_reply>$/);
+      if(!content)return;
+      let rows;
+      try {rows=JSON.parse(content[1]);} catch {return;}
+      if(!Array.isArray(rows))return;
+      const answers=rows.filter(r=>r && typeof r.question==='string' && typeof r.answer==='string' && r.answer.trim());
+      if(!answers.length)return;
+      // The question supplies context. Only the answer is the user's statement.
+      text=answers.map(r=>'Question: '+r.question+'\nUser answer: '+r.answer).join('\n');
+      promptedReplies++;
+    }
     if(!actual(text))return;
     counts[role]++;digest.update(JSON.stringify([role,id,text])+'\n');
     if(at){if(!first||at<first)first=at;if(!last||at>last)last=at;}
@@ -36,7 +49,8 @@ async function index(input) {
     }
   }
   if(input.record){
-    let stream=fs.createReadStream(input.record);
+    const size=fs.statSync(input.record).size;
+    let stream=fs.createReadStream(input.record,size?{end:size-1}:{});
     if(input.record.endsWith('.zst'))stream=stream.pipe(zlib.createZstdDecompress());
     for await(const line of readline.createInterface({input:stream,crlfDelay:Infinity})){
       const header=line.slice(0,550);
@@ -54,7 +68,7 @@ async function index(input) {
       }
     }
   }
-  return {id:input.id,title:input.title,kind:input.kind,project:input.project,archived:input.archived,counts,
+  return {id:input.id,title:input.title,kind:input.kind,project:input.project,archived:input.archived,counts,promptedReplies,
     hits,examples,first,last,sha256:digest.digest('hex')};
 }
 (async()=>{

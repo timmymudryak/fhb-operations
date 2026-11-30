@@ -22,8 +22,30 @@ def file_rows(path):
     if len(by)!=len(records):raise ValueError("Duplicate source record IDs")
     return by
 
+def write_chat_index(out,chats):
+    rows=["# Leo chat coverage","","Project membership and the working-folder match are recorded separately. Counts cover recoverable user messages and assistant replies. Tool calls, internal instructions, and the bodies of private conversations stay out of this index.","",
+          "| Source chat | Scope | User / assistant | Read through (UTC) |","| --- | --- | --- |"]
+    roster=[]
+    for t in chats:
+        direct=bool(t["project"])
+        # Minimize personal information from adjacent chats that shared the working folder.
+        personal=not direct and bool(re.search("passport|CDL|CLT to PDX|government job|US legal ad spend|Locate this|career earnings|Google Voice",t["title"],re.I))
+        label="Adjacent chat outside FHB procedures" if personal else t["title"]
+        scope="Leo project" if direct else "Related working folder"
+        if t["archived"]:scope+=" · archived"
+        dest=("https://chatgpt.com/c/" if t["kind"]=="chatgpt" else "codex://threads/")+t["id"]
+        rows.append("| "+linked(label,dest)+" | "+scope+" | "+str(t["counts"]["user"])+" / "+str(t["counts"]["assistant"])+" | "+str(t["last"] or "")[:19]+" |")
+        roster.append(dict(id=t["id"],title=label,kind=t["kind"],scope=scope,messages=t["counts"],first=t["first"],last=t["last"],prompted_replies=t.get("promptedReplies",0),conversation_fingerprint=t["sha256"],topics=[] if personal else sorted(t["hits"],key=t["hits"].get,reverse=True)[:5]))
+    put(out/"chats.md","\n".join(rows));put(out/"chat-index.json",json.dumps(roster,ensure_ascii=False,indent=2))
+
 def main():
+    import sys
     ap=argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2]==["chats"]:
+        ap.add_argument("chat_review",type=Path)
+        args=ap.parse_args(sys.argv[2:])
+        write_chat_index(ROOT/"sources",json.loads(args.chat_review.read_text()))
+        return
     for name in ("library","exports","previous","kb","kb-copy","chats","drive"):ap.add_argument("--"+name,required=True,type=Path)
     ap.add_argument("--date",required=True);args=ap.parse_args()
     out=ROOT/"sources";inventory=json.loads((args.library/"Inventory.json").read_text())
@@ -81,20 +103,7 @@ def main():
         kb_lines.extend([f"### Lines {start}–{end}","",*lines[start-1:end],""])
     put(out/"knowledge-base.md","\n".join(kb_lines))
     chats=json.loads(args.chats.read_text())
-    rows=["# Leo chat coverage","","Project membership and the working-folder match are recorded separately. Counts cover recoverable user messages and assistant replies. Tool calls, internal instructions, and the bodies of private conversations stay out of this index.","",
-          "| Source chat | Scope | User / assistant | Read through (UTC) |","| --- | --- | --- |"]
-    roster=[]
-    for t in chats:
-        direct=bool(t["project"])
-        # Minimize personal information from adjacent chats that shared the working folder.
-        personal=not direct and bool(re.search("passport|CDL|CLT to PDX|government job|US legal ad spend|Locate this|career earnings|Google Voice",t["title"],re.I))
-        label="Adjacent chat outside FHB procedures" if personal else t["title"]
-        scope="Leo project" if direct else "Related working folder"
-        if t["archived"]:scope+=" · archived"
-        dest=("https://chatgpt.com/c/" if t["kind"]=="chatgpt" else "codex://threads/")+t["id"]
-        rows.append("| "+linked(label,dest)+" | "+scope+" | "+str(t["counts"]["user"])+" / "+str(t["counts"]["assistant"])+" | "+str(t["last"] or "")[:19]+" |")
-        roster.append(dict(id=t["id"],title=label,kind=t["kind"],scope=scope,messages=t["counts"],first=t["first"],last=t["last"],conversation_fingerprint=t["sha256"],topics=[] if personal else sorted(t["hits"],key=t["hits"].get,reverse=True)[:5]))
-    put(out/"chats.md","\n".join(rows));put(out/"chat-index.json",json.dumps(roster,ensure_ascii=False,indent=2))
+    write_chat_index(out,chats)
     chatby={r["title"]:r for r in chats}
     cross=["# Playbook evidence","","Each entry identifies the source families used for its current operating rule. A draft or archived SOP supplies historical context. Tim’s later confirmed instruction governs the present process.",""]
     for name,flow,st,sections,ct,rule in rules:
