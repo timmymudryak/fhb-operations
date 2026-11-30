@@ -1,0 +1,28 @@
+[Unit]
+Description=FHB Nucleus team application
+After=network.target
+
+[Service]
+Type=exec
+User=fhb-nucleus
+Group=fhb-nucleus
+WorkingDirectory=/var/lib/fhb-nucleus/system
+Environment=FHB_NUCLEUS_SYSTEM=/var/lib/fhb-nucleus/system
+Environment=FHB_NUCLEUS_PORT=5797
+Environment=FHB_NUCLEUS_ORIGIN=@ORIGIN@
+EnvironmentFile=-/etc/fhb-nucleus/connections.env
+ExecStartPre=/usr/bin/test -s nucleus.sqlite
+ExecStartPre=/usr/bin/test -s dist/index.html
+ExecStartPre=/bin/sh -c 'test -s instance.id || /usr/bin/openssl rand -hex 24 > instance.id'
+ExecStart=@NODE@ server/main.mjs
+Restart=on-failure
+RestartSec=3
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/fhb-nucleus/system
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

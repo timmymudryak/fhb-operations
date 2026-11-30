@@ -26,6 +26,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.22.3'
+      - name: Prepare the private HTTPS listener
+        run: |
+          set -euo pipefail
+          if ! command -v nginx >/dev/null; then
+            sudo apt-get -qq update
+            mkdir "$RUNNER_TEMP/nginx-bin"
+            cd "$RUNNER_TEMP/nginx-bin"
+            apt-get download nginx
+            dpkg-deb -x nginx_*.deb .
+            test -x usr/sbin/nginx
+            echo "$PWD/usr/sbin" >> "$GITHUB_PATH"
+          fi
       - name: Find the private recovery package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,7 +78,7 @@ jobs:
           unset FHB_IDENTITY
           trap 'rm -f "$RUNNER_TEMP/identity" "$RUNNER_TEMP/nucleus-system.tar.gz.age" "$RUNNER_TEMP/nucleus-recordings.tar.gz.age"' EXIT
           export PATH="$RUNNER_TEMP/age-tools:$PATH"
-          python3 -B nucleus/verify_install.py "$RUNNER_TEMP/nucleus-system.tar.gz.age" "$RUNNER_TEMP/identity" --media "$RUNNER_TEMP/nucleus-recordings.tar.gz.age" >> "$GITHUB_STEP_SUMMARY"
+          python3 -B nucleus/verify_install.py "$RUNNER_TEMP/nucleus-system.tar.gz.age" "$RUNNER_TEMP/identity" --media "$RUNNER_TEMP/nucleus-recordings.tar.gz.age" --team-host >> "$GITHUB_STEP_SUMMARY"
           if [[ -n "$RECIPIENT" ]]; then
             [[ "$RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]]
             mkdir -m 700 "$RUNNER_TEMP/recipient-copy"

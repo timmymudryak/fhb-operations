@@ -1,0 +1,20 @@
+server {
+    listen @LISTEN@ ssl;
+    server_name @HOST@;
+    ssl_certificate @CERT@;
+    ssl_certificate_key @KEY@;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Sign-in callbacks and recording playback URLs contain temporary credentials.
+    access_log off;
+    client_max_body_size 512m;
+    location / {
+        proxy_pass http://127.0.0.1:5797;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_read_timeout 120s;
+    }
+}

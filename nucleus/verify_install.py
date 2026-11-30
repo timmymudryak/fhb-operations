@@ -252,7 +252,7 @@ def exercise(system, origin, media_hashes=None):
     return passed
 
 
-def run(package, identity, media=None):
+def run(package, identity, media=None, team_host=False):
     with tempfile.TemporaryDirectory() as tmp:
         system=Path(tmp)/"restored"
         restore(package,identity,system)
@@ -274,6 +274,12 @@ def run(package, identity, media=None):
             attach_media(system,source)
             media_hashes=json.loads((source/"recovery-manifest.json").read_text())["files"]
         (system/".disposable-operator-copy").touch(mode=0o600)
+        if team_host:
+            if (system/"server/google.mjs").is_file() and (system/"reports/Nucleus source reconciliation.md").is_file():
+                from verify_team_host import check_team_host
+                source_checks.append(check_team_host(system))
+            else:
+                source_checks.append("Historical checkpoint predates the team-host sign-in and source reconciliation checks.")
         return source_checks + isolated_operator_drill(system,media_hashes)
 
 
@@ -319,6 +325,7 @@ if __name__=="__main__":
     parser.add_argument("package",type=Path)
     parser.add_argument("identity",type=Path)
     parser.add_argument("--media",type=Path)
+    parser.add_argument("--team-host",action="store_true",help="Exercise the Linux service and HTTPS proxy on a clean GitHub runner.")
     args=parser.parse_args()
-    for item in run(args.package,args.identity,args.media):
+    for item in run(args.package,args.identity,args.media,args.team_host):
         print("Passed:",item)
