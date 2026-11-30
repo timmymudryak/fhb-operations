@@ -231,6 +231,17 @@ def exercise(system, origin, media_hashes=None):
         route=admin.function(key,{})["url"]
         check(route.endswith(name), "Map still points to the source vendor")
         check(len(admin.call(route,raw=True))>100_000,"Incomplete geography asset")
+    if (system/"server/locations.mjs").is_file():
+        from verify_locations import verify_locations
+        chrome=shutil.which("google-chrome") or ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" if sys.platform=="darwin" else None)
+        if chrome and Path(chrome).is_file():
+            node=Path.home()/"Library/Application Support/FHB Tools/node/bin/node"
+            with sqlite3.connect(system/"nucleus.sqlite") as db:
+                end=db.execute("SELECT max(json_extract(body,'$.date')) FROM records WHERE entity='LocationMetric'").fetchone()[0]
+            ui=subprocess.run([str(node) if node.is_file() else "node",Path(__file__).with_name("verify_locations_ui.mjs"),chrome,system,origin],
+                              input=json.dumps({"ticket":issue(system,owner["email"]),"end":end}),text=True,stdout=subprocess.PIPE,check=True,timeout=180)
+            passed.append(ui.stdout.strip())
+        passed.append(verify_locations(system,admin,viewer,empty))
     secret=admin.function("rotateAdsSecret",{})["secret"]
     packet={"reportDate":"2099-01-01","conversionActions":[{"externalId":"recovery-fixture","name":"Drill"}]}
     empty.call("/local/ads-ingest",{**packet,"secret":"wrong"},401)

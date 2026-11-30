@@ -10,7 +10,7 @@ For the latest saved numbers, open the most recent successful recovery check and
 | Which signed deals need Tim or Cris? | [Owner decisions](../vault/FHB%20Operations/Playbooks/Owner%20decisions.md) | [Signed deal handoffs](../n8n/deals.json) |
 | Who is waiting on another person? | [Internal handoff intake](../vault/FHB%20Operations/Playbooks/Internal%20handoff%20intake.md) | [Handoff register](../n8n/handoffs.json) |
 | What turned into real cash? | [Closing and cash](../vault/FHB%20Operations/Playbooks/Closing%20and%20cash.md) | [Finance and closing](../n8n/finance.json) |
-| Which acquisition period or channel produced a result? | [Marketing measurement](../vault/FHB%20Operations/Playbooks/Marketing%20measurement.md) | [Source and spend](../n8n/marketing.json) |
+| Which acquisition period or channel produced a result? | [Marketing measurement](../vault/FHB%20Operations/Playbooks/Marketing%20measurement.md) | [Source and spend](../n8n/marketing.json) · [Geographic coverage](ads-delivery.md) |
 | How current is the answer? | [Data corrections](../vault/FHB%20Operations/Playbooks/Data%20corrections%20and%20source%20changes.md) | [Source coverage](../n8n/health.json) |
 | How do I draft an internal answer from the playbook? | [Local drafting](../vault/FHB%20Operations/Playbooks/Using%20the%20local%20AI%20desk.md) | [Draft and verify quoted evidence](../n8n/ai.json) |
 | How do I test a process change? | [Systems workshop](../vault/FHB%20Operations/Playbooks/Systems%20workshop.md) | [Fictional onboarding workflow](../n8n/onboarding.json) |

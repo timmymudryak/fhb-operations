@@ -31,6 +31,16 @@ Open **FHB Operations → Reports → Nucleus source reconciliation** in Obsidia
 
 The account-change query uses up to 30 account-local calendar dates. At Google's 10,000-result limit the reader divides the interval and retries. It flags an interval that still exceeds the limit at one-second resolution. The receipt preserves the unresolved status. [Google Ads change events](https://developers.google.com/google-ads/api/docs/change-event) · [Google Ads resource change operations](https://developers.google.com/google-ads/api/reference/rpc/v26/ResourceChangeOperationEnum.ResourceChangeOperation)
 
+## Geographic coverage in the replacement
+
+Open **Operations desk → Marketing → Google Ads geographic coverage** or the Locations link in Settings. Pick a 7, 30 or 90 day window and a reporting date. The map shows the latest stored targeting snapshot on or before the chosen day. The heading identifies its date and the latest available performance date. A historical report uses the geographic footprint in effect at that time.
+
+For the period ending November 27, the source contained 2,881 performance rows over seven days, 14,085 over 30 days and 40,698 over 90 days. The archived screen requested at most 5,000 in each category. The replacement reads the whole selected period and its preceding comparison period. The national trend includes unattributed spend. A selected conversion action counts under either its Google resource name or corresponding action ID.
+
+**Changes** lists the full period in pages of 100. The 14-day before and after comparisons label how many dates have performance evidence. A confirmed zero is included. Dates awaiting a report carry no assumed spend or leads. The same map and charts remain available to joined users with geographic read access. The source's role-based settings and CSV import restrictions remain in force.
+
+An administrator can import a manual targeting or exclusion file. The replacement checks every row and publishes the complete snapshot together, retaining earlier daily and manual snapshots for historical lookup. An empty file or invalid direction leaves the previous snapshot available. Repeating a request after an interrupted response returns the saved import receipt.
+
 ## Transfer and acceptance
 
 1. Use the approved continuously running HTTPS installation. An administrator downloads the replacement and configures its intake address and sender credential in a separate private script. Keep the daily production schedule on the current sender during acceptance.

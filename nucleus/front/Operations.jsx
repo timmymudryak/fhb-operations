@@ -82,7 +82,7 @@ export default function Operations(){
         aria-current={desk===item.code?'page':undefined}
         className={'rounded-lg border px-3 py-2 text-sm '+(desk===item.code?'bg-primary text-primary-foreground':'bg-card')}>{item.label}</Link>)}
     </nav>
-    {desk==='marketing'&&<Link className="mb-4 inline-block text-sm underline" to="/channel-performance?view=archive">Historical Monday channel report</Link>}
+    {desk==='marketing'&&<nav className="mb-4 flex flex-wrap gap-4 text-sm underline"><Link to="/locations">Google Ads geographic coverage</Link><Link to="/channel-performance?view=archive">Historical Monday channel report</Link></nav>}
     <article className="doc-body mx-auto max-w-4xl space-y-4 pb-12">
       {desk==='signed'&&<SignedSchedule onReport={setReport}/>}
       {desk==='sourceaudit'&&<><DriveComparison/><ProcedureSources/><OriginalTraining/></>}

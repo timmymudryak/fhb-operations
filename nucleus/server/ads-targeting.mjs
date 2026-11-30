@@ -47,6 +47,7 @@ export function saveTargeting(store, date, rows, maps, resolveFips) {
   const load = d => d ? byDay.all(d).map(r=>JSON.parse(r.body)) : [];
   reconcile(geo, load(date), entries, identity);
   db.prepare('INSERT OR IGNORE INTO ads_snapshot_days VALUES(?)').run(date);
+  db.prepare("INSERT INTO geo_snapshot_receipts VALUES(?,'daily',?,?,NULL,?) ON CONFLICT(import_id) DO UPDATE SET row_count=excluded.row_count").run(date,date,now,entries.length);
   // A corrected older snapshot can also change the next snapshot's net difference.
   const neighboring = db.prepare(`SELECT day FROM ads_snapshot_days UNION
     SELECT DISTINCT json_extract(body,'$.importId') FROM records WHERE entity='GeoEntry'

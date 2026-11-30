@@ -49,7 +49,10 @@ test('reconciliation shows the dated evidence, intentional conversions and recor
   packet['formatted-procedures']={matched:15,spans:16,files:2,embedded_files:1,checked:when};
   packet.adsDelivery={queue:{completed:4,failed:1,pending:2},partialDays:1,lastCompleted:when,latest:{day:'2026-11-26',performance:'unknown'},
     attention:[{receipt:'fixture-receipt',state:'failed',attempts:2,received:when}]};
+  packet.geoPeriods={through:'2026-11-26',periods:[{days:30,from:'2026-10-28',performance:6532,conversions:70,changes:83}]};
   const sources=render('sourceaudit',packet);
+  assert.match(sources,/6,532/);
+  assert.match(sources,/most recent date with saved performance rows/);
   assert.match(sources,/4 stored deliveries · 2 pending · 1 rolled back · 1 incomplete/);
   assert.match(sources,/fixture-receipt/);
   assert.match(sources,/2026-11-26.*unknown/);

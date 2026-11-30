@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
+import {buildLocations} from './locations-build.mjs';
 import {currentGuidance} from './current_guidance.mjs';
 
 const home=resolve(process.argv[2]);
@@ -63,6 +64,7 @@ const contextSource=readFileSync(locationsContext,'utf8');
 if(!contextSource.includes('selectedActions.has(c.conversionActionId)'))throw Error('The source conversion action filter changed.');
 writeFileSync(locationsContext,contextSource.replaceAll('selectedActions.has(c.conversionActionId)',
   "(selectedActions.has(c.conversionActionId) || selectedActions.has(String(c.conversionActionId).split('/').pop()))"));
+buildLocations(base,app);
 writeFileSync(join(app,'vite.config.js'),"import {defineConfig} from 'vite';import react from '@vitejs/plugin-react';import {fileURLToPath} from 'node:url';export default defineConfig({plugins:[react()],resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))}}});");
 const nextServer=join(home,'server-next');
 mkdirSync(nextServer,{recursive:true});

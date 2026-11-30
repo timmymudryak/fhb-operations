@@ -1,10 +1,13 @@
 import http from 'node:http';
+import {gzip} from 'node:zlib';
+import {promisify} from 'node:util';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { join, resolve, sep, extname, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
 import { openStore, HttpError } from './data.mjs';
+import {prepareLocations,locationsReport,importLocations} from './locations.mjs';
 import { bindRequest, opaque, digest } from './sdk.mjs';
 import { mapName, saveMap } from './geography.mjs';
 import { adsInbox } from './ads.mjs';
@@ -25,6 +28,7 @@ const archive=originalLibrary(system);
 const store=openStore(join(system,'nucleus.sqlite'),archive);
 const port=Number(process.env.FHB_NUCLEUS_PORT||5797);
 const origin=process.env.FHB_NUCLEUS_ORIGIN||'http://127.0.0.1:'+port;
+const compressJson=promisify(gzip);
 const base=new URL(origin);
 const media=join(system,'media');
 mkdirSync(media,{mode:0o700,recursive:true});
@@ -38,6 +42,7 @@ administrative.delete('postKpiToSlack');
 const supportedEntityMethods=new Set(['list','get','filter','create','update','delete','bulkCreate','deleteMany']);
 const contentTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.json':'application/json'};
 store.db.exec("CREATE TABLE IF NOT EXISTS invites(email TEXT PRIMARY KEY,role TEXT NOT NULL,requested_by TEXT,created_at TEXT NOT NULL)");
+prepareLocations(store);
 let lastWrite=Promise.resolve();
 function serial(job){const next=lastWrite.then(job,job);lastWrite=next.catch(()=>{});return next;}
 function tx(job){return serial(async()=>{store.db.exec('BEGIN IMMEDIATE');try{const out=await job();store.db.exec('COMMIT');return out;}catch(e){store.db.exec('ROLLBACK');throw e;}});}
@@ -162,6 +167,20 @@ async function serve(req,res){
   }
   if(path.startsWith('/local/')){
     const user=signedIn(req);if(!user)throw new HttpError(401,'Sign in to Nucleus.');
+    if(path==='/local/locations' && req.method==='GET'){
+      const report=await tx(()=>locationsReport(store,user,url.searchParams.get('end'),Number(url.searchParams.get('days'))));
+      if(/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'] || '')){
+        const packed=await compressJson(JSON.stringify(report),{level:4});
+        res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip','Vary':'Accept-Encoding',
+          'Cache-Control':'private, no-store','Content-Length':packed.length});res.end(packed);
+      }else send(res,200,report);
+      return;
+    }
+    if(path==='/local/locations/import' && req.method==='POST'){
+      if(user.role!=='admin')throw new HttpError(403,'Administrator required to import targeting.');
+      const input=await body(req,64*1024*1024);
+      send(res,200,await tx(()=>importLocations(store,user,input)));return;
+    }
     if(path==='/local/ads-sender' && req.method==='GET'){
       if(user.role!=='admin')throw new HttpError(403,'Administrator required.');
       download(res,{bytes:readFileSync(join(system,'server/google-ads-sender.gs')),name:'fhb-locations.gs',type:'text/plain; charset=utf-8'});return;

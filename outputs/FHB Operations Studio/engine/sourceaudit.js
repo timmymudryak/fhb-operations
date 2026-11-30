@@ -44,6 +44,13 @@ if(data.adsDelivery){
   if(d.latest)line('Latest independent reporting date '+value(d.latest.day)+'. County performance: '+value(({zero:'confirmed zero rows',data:'data received',unknown:'unknown'})[d.latest.performance]||'unknown')+'.');
   if(d.attention?.length)table(['Receipt','Status','Attempts','Received'],d.attention.map(r=>[value(r.receipt),value(r.state),String(r.attempts),pt(r.received)]));
 }
+if(data.geoPeriods){
+  const p=data.geoPeriods;
+  title('Locations report coverage');
+  line('Periods end on '+value(p.through)+', the most recent date with saved performance rows. The dashboard also reads the preceding comparison period.');
+  table(['Period','Start','Performance rows','Conversion rows','Targeting changes'],p.periods.map(r=>[r.days+' days',value(r.from),r.performance.toLocaleString('en-US'),r.conversions.toLocaleString('en-US'),r.changes.toLocaleString('en-US')]));
+  if(p.url)line('[Open geographic coverage]('+p.url+')');
+}
 if(production)title('Original import baseline');
 const matched = s.source_rows - s.missing_rows - s.different_rows;
 line('**'+matched.toLocaleString('en-US')+' of '+s.source_rows.toLocaleString('en-US')+' original business records reconciled.** '+s.fields.toLocaleString('en-US')+' comparable fields across '+s.tables+' exported tables.');

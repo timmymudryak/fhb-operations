@@ -51,6 +51,10 @@ At 9:35 p.m. Pacific a new Linux machine restored the private release and opened
 
 At 10:09 p.m. Pacific the local Nucleus administrator downloaded the credential-free reporting script and n8n published the independent delivery queue to Obsidian. The Google Ads account ran its original daily job at 7:51 a.m. Its receipt for November 28 showed 52,338 targeting memberships and an unsuccessful account-changes query. The independent system had zero production deliveries. An isolated operator run exercised all six feeds and recovery from missing parts and rolled-back writes. The active-work counter reached four hours and 44 minutes. [Ads source and acceptance](ads-delivery.md)
 
+The first private restore of the account-sourced sender verified the credential-cleared original and tested the independent receiver, its six feeds, and its recovery from a rolled-back delivery. A separate private restore rebuilt the n8n reports. [System recovery](https://github.com/timmymudryak/fhb-operations/actions/runs/46364542798) · [Report recovery](https://github.com/timmymudryak/fhb-operations/actions/runs/46364555449)
+
+At 10:23 p.m. Pacific the installed Locations report reconciled all performance rows and costs in 7, 30 and 90 day windows ending November 27. The 90-day period had 40,698 performance rows and 15,733 targeting changes. The dashboard now opens from Marketing or Settings. The operator can select a report date to inspect the targeting then in effect. The private Obsidian source report lists coverage. The manual import check saved 5,003 fixture rows on an isolated copy, preserved earlier history and verified retry and role restrictions. [Geographic coverage and imports](ads-delivery.md)
+
 Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.
 
 | What was checked | Observed result |

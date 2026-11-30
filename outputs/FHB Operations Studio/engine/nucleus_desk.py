@@ -1,6 +1,6 @@
 """Refresh the independent Nucleus training handoffs in n8n and Obsidian."""
 import argparse
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -100,6 +100,18 @@ def audit_packet(system, batch):
                 delivery["partialDays"]=db.execute("""SELECT count(*) FROM
                     (SELECT run_id FROM ads_delivery_parts GROUP BY run_id HAVING count(*)<max(total))""").fetchone()[0]
             packet["adsDelivery"]=delivery
+        if "geo_snapshot_receipts" in tables:
+            date_field="json_extract(body,'$.date')"
+            latest=db.execute("SELECT max("+date_field+") FROM records WHERE entity='LocationMetric'").fetchone()[0]
+            if latest:
+                end=date.fromisoformat(latest)
+                periods=[]
+                for days in (7,30,90):
+                    start=(end-timedelta(days=days-1)).isoformat()
+                    counts=dict(db.execute("SELECT entity,count(*) FROM records WHERE entity IN ('LocationMetric','LocationConversion','TargetingChange') AND "+date_field+" BETWEEN ? AND ? GROUP BY entity",(start,latest)))
+                    periods.append({"days":days,"from":start,"performance":counts.get("LocationMetric",0),
+                                    "conversions":counts.get("LocationConversion",0),"changes":counts.get("TargetingChange",0)})
+                packet["geoPeriods"]={"through":latest,"periods":periods}
     proof=system/"audits/ads-sender-20261129.json"
     if proof.is_file():
         source=read_json(proof)
@@ -110,6 +122,8 @@ def audit_packet(system, batch):
 def refresh(system, origin, mode="training"):
     batch = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6]
     data = training_packet(system.resolve(), batch, origin) if mode=="training" else audit_packet(system.resolve(),batch)
+    if mode=="sourceaudit" and "geoPeriods" in data:
+        data["geoPeriods"]["url"]=origin.rstrip("/")+"/locations"
     save_json(EXCHANGE / "input" / (mode+".json"), data)
     dest = vault() / "FHB Operations/Reports"
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
