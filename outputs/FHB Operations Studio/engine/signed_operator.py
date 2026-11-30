@@ -7,7 +7,7 @@ import os
 import sys
 from uuid import UUID
 
-from case_drafting import make_packet,publish
+from case_drafting import SENSITIVE_SOURCE,make_packet,publish,safe_text
 from run import lock,read_json,save_json
 from signed_desk import DATES,FIELDS,STATE,WORK,apply_decisions,reviewed,triage
 
@@ -27,7 +27,13 @@ def choices(key,facts,previous,delta):
             rid=row.get("id") or (key if feed=="deal" else None)
             if not rid:continue
             at=next((row[k] for k in DATE_ORDER if k in DATES and isinstance(row.get(k),str) and row[k]),"Undated in source")
-            items.append({"type":feed,"id":rid,"at":at,"changed":(feed,rid) in changed,
+            linked={}
+            if feed=="linked_correspondence":
+                linked["sourceLeadId"]=row["leadId"]
+                body=row.get("body") or row.get("transcript") or ""
+                if body and not SENSITIVE_SOURCE.search(body):
+                    excerpts[feed,rid]=safe_text(body)[:840]
+            items.append({**linked,"type":feed,"id":rid,"at":at,"changed":(feed,rid) in changed,
                           "cited":(feed,rid) in selected,"excerpt":excerpts.get((feed,rid))})
     items.sort(key=lambda r:(r["type"],r["id"]))
     items.sort(key=lambda r:(r["changed"],r["cited"],bool(r["excerpt"]),r["at"] if r["at"]!="Undated in source" else ""),reverse=True)

@@ -96,3 +96,5 @@ The November 30 inventory compares both full acquisitions exports and follows ac
 ## November 30 transaction and migration inventory
 
 The independent Operations screen now serves the versioned playbooks, field dictionary and inventory section links to administrators. Edition 9 compares the complete task register, the transaction desk, individual checklists, showing requests and closing reports with their original sources. It traces historical intake labels and old lost dates through later owner decisions. On the funded files it shows the historical board fee, current Leo fee and profit, and bank-linked property contribution side by side. The signed-file desk separately records the source and time of each new review.
+
+Edition 10 adds the partner decision summary, case evidence for every overdue reminder, billing history for retired vendors and further historical intake matches. The signed desk detects changes in verified correspondence shared across two property files and shows the original property to the reviewer. The inventory and its supporting receipts travel in the encrypted recovery copy.

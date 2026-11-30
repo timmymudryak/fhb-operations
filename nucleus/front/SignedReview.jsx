@@ -50,6 +50,7 @@ function DecisionForm({data,onClose,onSaved}){
       {shown.map(r=><label className="flex items-start gap-2 text-sm" key={ident(r)}>
         <input type="checkbox" checked={selected.has(ident(r))} onChange={()=>toggle(r)}/>
         <span className="break-words">{r.type} · {r.at}{r.changed?' · changed':''}{r.historical?' · earlier external or missing citation':''}
+          {r.sourceLeadId&&<a className="block underline" href={'https://leo.sm3marketing.com/leads/'+encodeURIComponent(r.sourceLeadId)} target="_blank" rel="noreferrer">Open the property where Leo filed this message</a>}
           {r.excerpt&&<span className="block">{r.excerpt}</span>}<small className="block">{r.id}</small></span>
       </label>)}
       {sources.length>12&&<button type="button" className="underline" onClick={()=>setExpanded(!expanded)}>{expanded?'Show fewer records':'Show all '+sources.length+' records'}</button>}

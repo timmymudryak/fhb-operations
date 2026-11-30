@@ -140,6 +140,8 @@ def census(fetch, details=None):
     available=deals+[d for d in outside if d["id"] not in failed]
     evidence = collect_all(fetch, available, tasks, details, watched, fetched)
     activity=reconcile_recent_activity(fetch,available,tasks,details,evidence,started)
+    from linked_correspondence import apply_links
+    apply_links(fetch, FOUNDATION/"evidence/signed-source-links.json", details, evidence)
     evidence.update(failed)
     return dict(schema=1, deal_evidence=evidence, activity_check=activity, source="Leo open tasks and active deals desk", started_at=started,
                 captured_at=datetime.now(timezone.utc).isoformat(), complete=True,tasks=tasks,deals=deals,previously_reviewed_outside=outside)

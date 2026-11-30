@@ -14,6 +14,7 @@ from signed_desk import reviewed,WORK
 
 
 TEXT_FIELDS={
+    # Messages filed on a second property require a human to attribute them.
     "texts":("body","transcript"),"calls":("transcript","note","aiSummary","outcome"),
     "notes":("body",),"showings":("note","notes","status"),"appointments":("notes","outcome","title","status"),
     "task_history":("description","title"),"open_tasks":("description","title"),"files":("name",),

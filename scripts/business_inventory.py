@@ -80,7 +80,7 @@ def vendor_coverage(commercial):
 
 
 def render(base, edition=1):
-    if edition not in range(1,10):
+    if edition not in range(1,11):
         raise ValueError("Unknown business inventory edition")
     root=base.parent
     def read(part):
@@ -205,12 +205,19 @@ def render(base, edition=1):
         from transaction_inventory import task_sections, deal_sections
         at = lines.index("## What the complete Leo profiles show")
         lines[at:at] = task_sections(read,pt) + closing_history(read,pt) + deal_sections(read,pt) + original_intake(read,base.parent,pt)
+    if edition >= 10:
+        from owner_inventory import owner_summary, service_terms, shared_summary
+        from property_identity import sections as property_identities
+        at = next(i for i,line in enumerate(lines) if line.startswith("## "))
+        lines[at:at] = owner_summary(read,base.parent,pt) + service_terms(read) + shared_summary(read,pt)
+        at = lines.index("## Why historical losses still appear on active files")
+        lines[at:at] = property_identities(read,base.parent)
     return header + "\n".join(lines) + "\n"
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
-    parser.add_argument("--edition", type=int, choices=range(1,10), default=1)
+    parser.add_argument("--edition", type=int, choices=range(1,11), default=1)
     args=parser.parse_args()
     print(render(args.capture, edition=args.edition),end="")
