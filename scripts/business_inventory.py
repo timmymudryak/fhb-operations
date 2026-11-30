@@ -80,7 +80,7 @@ def vendor_coverage(commercial):
 
 
 def render(base, edition=1):
-    if edition not in (1, 2, 3, 4, 5):
+    if edition not in (1, 2, 3, 4, 5, 6):
         raise ValueError("Unknown business inventory edition")
     root=base.parent
     def read(part):
@@ -176,12 +176,17 @@ def render(base, edition=1):
         lines[at:at]=agreement_sections(read,base.parent,pt)+parked_sections(read,base,pt)
         old=next(i for i,line in enumerate(lines) if line.startswith("- Full signing-envelope coverage"))
         lines[old]="- The active agreement certificates and visible native Signed register have been matched to their properties. Older, outside and resale envelopes, later amendments, signer authority and county recording still have file-specific coverage."
+    if edition >= 6:
+        from canceled_inventory import sections as canceled_sections
+        from funded_cash import sections as bank_sections
+        at = lines.index("## Training, procedures and systems")
+        lines[at:at] = canceled_sections(read, base.parent, pt) + bank_sections(read, pt)
     return header + "\n".join(lines) + "\n"
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
-    parser.add_argument("--edition", type=int, choices=(1, 2, 3, 4, 5), default=1)
+    parser.add_argument("--edition", type=int, choices=(1, 2, 3, 4, 5, 6), default=1)
     args=parser.parse_args()
     print(render(args.capture, edition=args.edition),end="")

@@ -43,3 +43,15 @@ The private agreement packet contains only the selected property agreements. Eac
 ```sh
 python3 -B scripts/agreement_receipts.py "$FHB_INVENTORY_CAPTURE"
 ```
+
+## Rechecking cancellations and funded cash
+
+The canceled-file inventory matches each native stage record to its current operating roles, open-task list, note ID, note fingerprint, linked company folder and any external evidence actually reviewed. Its private source references distinguish an internal direction, a written notice, a bilateral settlement and a recorded release. The full company-folder count also accounts for the library, backup and other property folders.
+
+The funded review follows every linked receipt and direct-cost entry back to the original checking or card export. It verifies source file, line number, date and amount in cents and checks for reused rows. The private report reconciles deposits, returned advances, costs withheld at settlement, recognized revenue and separately paid direct costs. The accounting cutoff appears beside the report.
+
+The private restoration drill rebuilds both sections and verifies the digest of each supporting original. To print a saved edition from a restored checkpoint, point the following command to the dated inventory JSON.
+
+```sh
+python3 -B scripts/business_inventory.py "$FHB_INVENTORY_CAPTURE" --edition 6
+```

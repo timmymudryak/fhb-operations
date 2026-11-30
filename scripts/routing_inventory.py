@@ -18,14 +18,20 @@ def instant(value):
 
 
 def events(fetch,kind,since,until):
-    params={"since":since,"limit":200}
+    params={"since":since,"limit":80}
     if kind=="messages":
         params["include_logged"]="true"
     records={}
     cursors=set()
     pages=0
     while True:
-        data=fetch("leo_"+kind+"_list",params)
+        try:
+            data=fetch("leo_"+kind+"_list",params)
+        except json.JSONDecodeError:
+            # Some long message bodies exceed the connector's page size even without transcripts.
+            if params["limit"]<=1:raise
+            params["limit"]=max(1,params["limit"]//2)
+            continue
         pages+=1
         for r in data[kind]:
             at=r["createdAt"] if kind=="messages" else r["startedAt"]
