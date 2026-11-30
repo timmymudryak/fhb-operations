@@ -182,6 +182,8 @@ def validate_draft(row, current, facts, previous):
 
 
 def apply_decisions(draft, *, operator=None, request_id=None):
+    if operator is not None and (not isinstance(operator,dict) or not isinstance(operator.get("name"),str) or not operator["name"].strip()):
+        raise ValueError("An evidence reviewer needs a name")
     census = read_json(STATE / "sources/leo.json")
     pending = read_json(WORK / "review-input.json")
     if pending["captured_at"] != census["captured_at"]:

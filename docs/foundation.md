@@ -60,12 +60,12 @@ python3 -B scripts/business_inventory.py "$FHB_INVENTORY_CAPTURE" --edition 6
 
 ## Reading the complete transaction inventory
 
-Edition 11 traces the original Carrot opportunity exports into current Leo profiles and checks later decisions on reopened files. It compares the existing task register to the separate open and completed lists. It also compares individual transaction checklists and showings to the dispositions desk, executed agreements and actual deposits. The closing comparison carries each historical board fee into the current Leo closing report and the bank-linked ledger.
+Edition 12 traces the original Carrot opportunity exports into current Leo profiles and checks later decisions on reopened files. It compares the existing task register to the separate open and completed lists. It also compares individual transaction checklists and showings to the dispositions desk, executed agreements and actual deposits. The closing comparison carries each historical board fee into the current Leo closing report and the bank-linked ledger.
 
 Open **Business inventory** in the independent Operations screen. Use the section menu to reach a property table, an original-source comparison or the limits of coverage. The field dictionary and operating playbooks are available to administrators in the same screen. The encrypted report inputs support the same results on a replacement machine.
 
 ```sh
-python3 -B scripts/business_inventory.py "$FHB_INVENTORY_CAPTURE" --edition 11
+python3 -B scripts/business_inventory.py "$FHB_INVENTORY_CAPTURE" --edition 12
 ```
 
 The first section brings together existing overdue reminders and the signed-file review. It lists the accountable person, the underlying decision, the original evidence and the condition that would close the issue. The private inventory also tracks the last verified billing event for retired vendors.

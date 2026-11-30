@@ -44,7 +44,7 @@ def service_terms(read):
     return out+["","The book posting date and the provider’s payment date can differ. A renewal date in an email records the schedule as issued. A later account change needs its own receipt.",""]
 
 
-def owner_summary(read,directory,pt):
+def owner_summary(read,directory,pt,signed_source="-owner-view"):
     task=read("-task-recheck")
     cutoff=instant(task["ended"])
     overdue={r["id"]:r for r in task["rows"] if not r["completed_at"] and r["due_at"] and instant(r["due_at"])<cutoff}
@@ -65,7 +65,7 @@ def owner_summary(read,directory,pt):
     if set(saved)!=set(overdue) or set(cases)!=set(evidence):
         raise ValueError("The latest overdue portfolio was not completely reviewed")
     receipt=read("-overdue-evidence"); verify_packet(directory/receipt["name"],receipt)
-    signed=read("-owner-view")
+    signed=read(signed_source)
     routes=defaultdict(set)
     for r in signed["files"]:
         if r["state"]!="Reviewed" or not r["actions"] or not r["references"]:
