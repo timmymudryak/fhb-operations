@@ -41,6 +41,10 @@ At 9:55 a.m. Pacific the signed-deal capture found five files needing review. Tw
 
 A disposable operations installation ran the signed workflow and its administrator form through a mobile-width browser. A fictional case was routed to two separate owners, with the original source selection, signed-in reviewer, completion criteria, publication receipt and retry verified. The restored desk also completed this exercise without a finance database or a live Leo connection.
 
+The 8:56 p.m. Pacific Leo capture checked all 15 monitored deals. One new message and two due reviews were resolved. The published handoffs showed one Tim decision and seven Cris interventions across seven properties. No external messages were sent.
+
+Between 8:58 and 9:06 p.m. Pacific the authenticated Base44 dashboard supplied fresh production exports for all 26 business tables. The independent database accepted 2,584 additions and 2,929 updates. A second pass proposed zero changes. The source comparison checked 9,369,024 fields across 446,666 records and found zero differing rows, missing records or additional records. The original and latest sources are recorded separately in Obsidian. The active-work counter had reached 3 hours 48 minutes at this checkpoint. Overnight gaps and hourly backup intervals add no credited work.
+
 Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.
 
 | What was checked | Observed result |

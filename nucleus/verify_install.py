@@ -256,6 +256,15 @@ def run(package, identity, media=None):
     with tempfile.TemporaryDirectory() as tmp:
         system=Path(tmp)/"restored"
         restore(package,identity,system)
+        from production_snapshot import verify as verify_production
+        production = verify_production(system)
+        source_checks = []
+        if production:
+            summary = production["summary"]
+            saved = json.loads((system/"audits"/("production-check-"+production["snapshot"]+".json")).read_text())
+            for key in ("snapshot","plan","archive_sha256","summary","tables","changes"):
+                check(saved[key] == production[key], "Restored production comparison differs from its saved result: "+key)
+            source_checks.append(f"Restored the accepted Base44 capture and compared {summary['fields']} fields across {summary['source_rows']} source rows. Missing {summary['missing_rows']}, additional {summary['additional_rows']}, changed {summary['different_rows']}.")
         media_hashes=None
         if media:
             source=Path(tmp)/"recovered-media"
@@ -263,7 +272,7 @@ def run(package, identity, media=None):
             attach_media(system,source)
             media_hashes=json.loads((source/"recovery-manifest.json").read_text())["files"]
         (system/".disposable-operator-copy").touch(mode=0o600)
-        return isolated_operator_drill(system,media_hashes)
+        return source_checks + isolated_operator_drill(system,media_hashes)
 
 
 def isolated_operator_drill(system,media_hashes=None):

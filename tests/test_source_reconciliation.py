@@ -5,11 +5,13 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nucleus"))
 from migrate_assets import sha
 from reconcile_exports import compare_record, synchronize
+from production_snapshot import verify as verify_production
 
 
 class SourceReconciliation(unittest.TestCase):
@@ -100,6 +102,20 @@ class SourceReconciliation(unittest.TestCase):
         self.assertEqual(new_plan["action_counts"]["Update"],1)
         self.run_plan(new_plan["plan"],time="2026-01-03T00:00:00Z")
         self.assertEqual(self.get("Document","a")["body"],"Third version")
+
+    def test_recovery_binds_accepted_capture_to_the_exact_export_files(self):
+        self.assertIsNone(verify_production(self.system))
+        plan = self.run_plan()
+        self.run_plan(plan["plan"])
+        audit = {"checked":"2026-01-02T12:00:00Z","summary":{},
+                 "tables":{e:{"export_rows":n} for e,n in self.counts.items()}}
+        with patch("production_snapshot.compare",return_value=audit):
+            saved = verify_production(self.system,self.incoming)
+            self.assertEqual(verify_production(self.system),saved)
+            self.save("Document",self.documents[:1])
+            with self.assertRaisesRegex(ValueError,"differ from the accepted"):
+                verify_production(self.system,self.incoming)
+            self.assertEqual(verify_production(self.system)["snapshot"],plan["snapshot"])
 
     def test_truncated_or_duplicate_export_stops_the_entire_plan(self):
         self.save("Document",self.documents[:1])

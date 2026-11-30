@@ -58,6 +58,20 @@ def audit_packet(system, batch):
                              for r in audit["reference_coverage"] if r["unmatched"]],
             "tables":[{"name":name,**{k:row[k] for k in ("export_rows","independent_rows","missing_count","rows_with_field_differences")}}
                       for name,row in sorted(audit["tables"].items())]}
+    with sqlite3.connect((system/"nucleus.sqlite").as_uri()+"?mode=ro",uri=True) as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='source_sync_runs'").fetchone():
+            capture=db.execute("SELECT captured,snapshot FROM source_sync_runs ORDER BY captured DESC LIMIT 1").fetchone()
+            if capture:
+                captured,snapshot=capture
+                packet["production"]={"captured":captured}
+                proof=system/"audits"/("production-check-"+snapshot+".json")
+                if proof.is_file():
+                    verified=read_json(proof)
+                    if (verified["captured_at"],verified["snapshot"])!=(captured,snapshot):
+                        raise ValueError("Source export and production verification receipt differ")
+                    packet["production"].update(checked=verified["checked"],changes=verified["changes"],
+                        summary={k:verified["summary"][k] for k in ("tables","source_rows","fields",
+                                "missing_rows","additional_rows","different_rows")})
     for name,fields in (("drive-procedures",("checked","files","counts","extras","driveSnapshot")),
                         ("formatted-procedures",("checked","files","title_matches","embedded_files","all_spans_present","spans","matched"))):
         saved=sorted((system/"audits").glob(name+"-*.json"),key=lambda f:f.stat().st_mtime_ns)

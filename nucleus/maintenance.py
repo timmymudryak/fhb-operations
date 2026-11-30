@@ -128,8 +128,17 @@ def audit_and_report(system,cfg,state,rev,origin):
         result=compare(system,source if source.is_dir() else archive)
         write(latest,result)
         state["field_audit"]=audit_key
+    from production_snapshot import accepted, verify as compare_production
+    capture = accepted(system)
+    if capture:
+        snapshot = capture["snapshot"]
+        production_key = digest([audit_key, snapshot, sha(REPOSITORY/"nucleus/production_snapshot.py")])
+        production_receipt = system/"audits"/("production-check-"+snapshot+".json")
+        if state.get("production_audit") != production_key or not production_receipt.is_file():
+            write(production_receipt, compare_production(system))
+            state["production_audit"] = production_key
     engine=cfg["studio"]/"engine"
-    source_checks = [(f.name,sha(f)) for pattern in ("drive-procedures-*.json","formatted-procedures-*.json")
+    source_checks = [(f.name,sha(f)) for pattern in ("drive-procedures-*.json","formatted-procedures-*.json","production-check-*.json")
                      for f in sorted((system/"audits").glob(pattern))]
     report_key=digest([sha(latest),source_checks,sha(engine/"sourceaudit.js"),str(cfg["vault"])])
     if state.get("source_report")!=report_key or not (cfg["vault"]/"FHB Operations/Reports/Nucleus source reconciliation.md").is_file():

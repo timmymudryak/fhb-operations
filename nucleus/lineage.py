@@ -113,10 +113,13 @@ def training(source, archive):
 
 
 def export_bundle(db, source, archive):
-    target=archive/"original-business-exports.zip"
-    manifest={}
     originals=dict(db.execute("SELECT entity,source_sha256 FROM imports WHERE entity!='User'"))
-    with tempfile.TemporaryDirectory(dir=archive) as scratch:
+    return write_export_bundle(source, archive/"original-business-exports.zip", originals)
+
+
+def write_export_bundle(source, target, originals):
+    manifest={}
+    with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
         output=Path(scratch)/target.name
         with ZipFile(output,"w",ZIP_DEFLATED,compresslevel=5) as dest:
             for entity,wanted in sorted(originals.items()):

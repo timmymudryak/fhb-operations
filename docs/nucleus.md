@@ -90,6 +90,10 @@ Each installation opts in by setting its local machine configuration’s `nucleu
 
 ## Production handoff
 
+Use the production table counts in the Base44 dashboard to check every CSV before reconciliation. The source reconciliation tool takes a complete export folder, a JSON map of the observed table counts and a capture time with a time zone. Review its proposed changes and use the returned plan identifier when applying them. The independent copy preserves competing local edits and reports source deletions for review.
+
+After applying the plan, run `python3 nucleus/production_snapshot.py --system "$FHB_NUCLEUS_SYSTEM" --exports "$FHB_PRODUCTION_EXPORTS"` with the same export folder. It verifies that the files match the accepted import, retains the credential-cleared archive, and rereads every comparable field. The current result appears in the n8n reconciliation report. The GitHub restoration repeats the comparison and checks it against the result saved with that backup.
+
 The current custom domain still serves the Base44 production app. The independent system listens on the operations Mac. Shared team access requires a continuously running HTTPS host and approved sign-in configuration. Pending invitations need their own enrollment decisions. Slack delivery and search, Google Drive publication and the Google Ads sender each need their production connection rebound and tested before the original can be retired.
 
 Retain the source system during the comparison. Check the newest updates since the export by original ID, including changes and deletions. Confirm the roster, owner desk, SOP edits, rep training, authorized recording playback, Ads delivery and reporting against the intended host. Verify a complete new recovery checkpoint before changing the production domain.

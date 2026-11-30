@@ -1,4 +1,20 @@
 const s = data.summary;
+const production = data.production;
+if (production) {
+  title('Latest Base44 production comparison');
+  line('Production capture through '+pt(production.captured)+'.');
+  if (production.summary) {
+    const p=production.summary;
+    line(p.source_rows.toLocaleString('en-US')+' records across '+p.tables+' production tables. '+p.fields.toLocaleString('en-US')+' comparable fields checked '+pt(production.checked)+'.');
+    line('Missing records: '+p.missing_rows+'. Additional independent records: '+p.additional_rows+'. Records with different field values: '+p.different_rows+'.');
+    const changes=Object.entries(production.changes).sort(([a],[b])=>a.localeCompare(b));
+    if(changes.length)table(['Source table','Reconciliation result'],changes.map(([entity,actions])=>[
+      value(entity),Object.entries(actions).map(([name,n])=>value(name)+' '+n.toLocaleString('en-US')).join(' · ')
+    ]));
+    else line('The capture required no record changes.');
+  } else line('The accepted capture is awaiting a comparison against its archived source files.');
+  title('Original import baseline');
+}
 const matched = s.source_rows - s.missing_rows - s.different_rows;
 line('**'+matched.toLocaleString('en-US')+' of '+s.source_rows.toLocaleString('en-US')+' original business records reconciled.** '+s.fields.toLocaleString('en-US')+' comparable fields across '+s.tables+' exported tables.');
 line(s.missing_rows+' missing original records · '+s.additional_rows+' independent additions · '+s.different_rows+' records with changed fields, including '+s.different_rows_with_local_history+' with a recorded independent edit.');
@@ -35,4 +51,5 @@ table(['Export','Original rows','Independent rows','Missing','Changed'],data.tab
  value(t.name),t.export_rows.toLocaleString('en-US'),t.independent_rows.toLocaleString('en-US'),String(t.missing_count),String(t.rows_with_field_differences)
 ]));
 line('');line('[Open the private Nucleus recovery releases](https://github.com/timmymudryak/fhb-operations/releases) · [Open the source register](https://github.com/timmymudryak/fhb-operations/tree/main/sources)');
-return finish('Nucleus source reconciliation','Audit completed '+pt(data.checked)+' · Report rendered '+pt(data.prepared)+'.');
+return finish('Nucleus source reconciliation',
+  'Latest comparison '+pt(production?.checked||data.checked)+' · Report rendered '+pt(data.prepared)+'.');
