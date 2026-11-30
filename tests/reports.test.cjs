@@ -110,6 +110,14 @@ test('signed deal decisions require current matching evidence and generic tasks'
   const expired=result('deals',{...base,deals:[due]});
   assert.equal(JSON.parse(expired.ownerDesk).files[0].state,'Checkpoint due');
   assert.doesNotMatch(expired.markdown,/## Tim’s decision queue/);
+  assert.doesNotMatch(expired.markdown,/^## Tim decision$/m);
+  assert.match(expired.markdown,/^## Evidence review$/m);
+  assert.match(expired.markdown,/Previously reported immediate concerns awaiting verification/);
+  assert.match(expired.markdown,/\*\*Review owner\*\* Tim/);
+  assert.match(expired.markdown,/Look for Decision in file/);
+  const bothDue=render('deals',{...base,deals:[{...due,actionReview:{...shared.actionReview,review_after:due.actionReview.review_after}}]});
+  assert.match(bothDue,/Last reviewed action for Cris, pending recheck\*\* Resolve the access hold/);
+  assert.doesNotMatch(bothDue,/^## (Tim decision|Cris intervention)$/m);
   assert.match(render('deals',{...base,deals:[due]}),/Checkpoints that need fresh confirmation/);
   assert.doesNotMatch(render('deals',{...base,captured:'2026-11-27T18:59:59Z',deals:[due]}),/Checkpoints that need fresh confirmation/);
   assert.match(render('deals',{...base,deals:[{...due,evidenceCheck:null}]}),/Previously reported immediate concerns awaiting verification/);

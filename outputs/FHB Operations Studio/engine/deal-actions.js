@@ -42,7 +42,7 @@ function signedActions(cohort,activeGenericIds) {
   const byPriority=(a,b)=>Number(b.review?.priority==='immediate')-Number(a.review?.priority==='immediate')
     || String(a.review?.review_after||'9999').localeCompare(String(b.review?.review_after||'9999'));
   rows.sort(byPriority);
-  const unresolved=rows.filter(r=>!r.valid && r.review?.priority==='immediate');
+  const unresolved=rows.filter(r=>(!r.valid || r.due) && r.review?.priority==='immediate');
   if(unresolved.length){
     title('Previously reported immediate concerns awaiting verification');
     table(['File','Last accountable person','Last instruction','Evidence to confirm'],
@@ -70,18 +70,26 @@ function signedActions(cohort,activeGenericIds) {
   }
   const labelsInOrder = ['Tim decision','Cris intervention','Prepare for decision','Waiting on third party','Scheduled checkpoint','Routine execution','Evidence review'];
   for (const route of labelsInOrder) {
-    const group = rows.filter(r => r.valid ? r.review.route === route : route === 'Evidence review');
+    const group = rows.filter(r => r.valid && !r.due ? r.review.route === route : route === 'Evidence review');
     if (!group.length) continue;
     title(route);
-    for (const {d,review,changed,valid} of group) {
+    for (const {d,review,changed,valid,due} of group) {
       line('### '+leo(d.id,d.address));
-      if (!valid) {
-        const owner = d.tc || d.dispo || 'Unassigned';
+      if (!valid || due) {
+        const owner = (due ? review.owner : null) || d.tc || d.dispo || 'Unassigned';
         line('**Review owner** '+value(owner)+'.');
         const first = Object.keys(nextRead).find(k => changed.includes(k));
-        line('**Next action** '+(first ? nextRead[first] : 'Check the current deal evidence, assign the next action and record its proof and checkpoint.'));
-        line('**Reason** '+(!d.evidenceCheck?.complete ? 'The current evidence read is incomplete or unavailable.' : !review ? 'This property has entered the generic-reminder queue without an evidence-backed review.' : 'Evidence changed in '+value(changed.map(k=>labels[k]).join(', ') || 'the source definition')+'.'));
+        if (due) {
+          line('**Next action** Verify whether the last instruction was completed. Look for '+value(review.proof));
+          line('**Recheck due** '+pt(review.review_after)+'. The original evidence still matches the last review.');
+        } else {
+          line('**Next action** '+(first ? nextRead[first] : 'Check the current deal evidence, assign the next action and record its proof and checkpoint.'));
+          line('**Reason** '+(!d.evidenceCheck?.complete ? 'The current evidence read is incomplete or unavailable.' : !review ? 'This property has entered the generic-reminder queue without an evidence-backed review.' : 'Evidence changed in '+value(changed.map(k=>labels[k]).join(', ') || 'the source definition')+'.'));
+        }
         if (review) line('**Last reviewed action, pending recheck** '+value(review.action)+' ('+pt(review.reviewed_at)+').');
+        for (const action of review?.additional || []) {
+          line('**Last reviewed action for '+value(action.owner)+', pending recheck** '+value(action.action));
+        }
         if (d.changedRecords?.length) {
           line('**Records that changed since the last decision**');
           table(['Source','Change','Source timestamp','Record'],d.changedRecords.map(item=>[

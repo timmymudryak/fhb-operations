@@ -47,6 +47,8 @@ Between 8:58 and 9:06 p.m. Pacific the authenticated Base44 dashboard supplied f
 
 The production Drive workflow was active. The live copy contained 91 matching procedure files and 713 matching library records. The full table archive also retained 35 historical snippets omitted from that Drive export. A clean GitHub restore verified the new capture. The project chat review recovered 113 prompted user replies across nine project chats, including the approval for encrypted recording backups. [Production restore](https://github.com/timmymudryak/fhb-operations/actions/runs/46359087343) · [Report restore](https://github.com/timmymudryak/fhb-operations/actions/runs/46359097791)
 
+At 9:35 p.m. Pacific a new Linux machine restored the private release and opened it through nginx over HTTPS. All three joined profiles matched their records, the four invitation-only profiles were excluded, and the signed-deal report and owner session survived a service restart. The test checked Google’s authorization redirect with a staging client. Production Google sign-in and shared hosting still need their live connections. The active-work counter had reached four hours and eleven minutes. [Hosted team-access test](https://github.com/timmymudryak/fhb-operations/actions/runs/46360507096)
+
 Open the [operations desk](desk.md) for playbooks, source records and the latest hosted counts. The [change guide](changes.md) covers saving edits, resolving a collision and undoing a revision. The [recovery guide](recovery.md) covers a replacement computer, the private report inputs and registration of the new writer.
 
 | What was checked | Observed result |
