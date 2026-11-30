@@ -2,6 +2,10 @@
 
 Open **Signed deal handoff report** in Obsidian, or open **Signed deal desk** from Nucleus. Each reviewed property has one accountable person, a concrete next action, a follow-up time or event, and the evidence that closes the action. A file can also have a separate decision for the other owner. The owner totals overlap in that case.
 
+## Decision history
+
+Select **Decision history** on the signed desk or expand a property at the end of the Obsidian handoff. Each dated review preserves the owner, next action, timing, completion evidence and cited source records as they stood then. A later owner correction supersedes the earlier instruction on the active card. The history also shows when a recheck was scheduled or a file left monitoring. A historical owner is counted only in the historical entry. Older reviews can lack an attributed reviewer. The private release retains their original state.
+
 ## Run a fresh check
 
 Use **Check signed deals.command** in FHB Operations Studio. It checks the open task census and current signed transaction desk, reads the underlying Leo activity on each active file with only the generic reminder, and runs the signed-deal workflow in n8n. The report records its actual Leo capture time. Parked files and files with a specific outstanding task appear separately.

@@ -6,6 +6,8 @@ The desktop foundation joins source attribution, tasks and signed deals to opera
 
 The business runs from source and intake through underwriting, an executed agreement, dispositions, title, cash received and the accounting close. Each handoff needs a source record, time, accountable person and next action. See [the evidence map](../sources/playbook-evidence.md).
 
+The [business inventory map](../vault/FHB%20Operations/Reference/Business%20inventory%20map.md) traces each handoff from intake to accounting and identifies the evidence behind marketing, training, access, vendors and recovery. The private Obsidian **Business inventory** holds dated counts and cross-checks. Tim requested a complete inventory before additional tasks or assignments.
+
 ## Fields
 
 The dictionary defines 56 concepts, including the authoritative source, owner, timing and evidence needed to verify a change. [Data dictionary](../vault/FHB%20Operations/Reference/FHB%20data%20dictionary.md)

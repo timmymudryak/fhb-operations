@@ -19,23 +19,73 @@ FEEDS = {
 READS = {spec[0] for spec in FEEDS.values()} | {"leo_lead_get"}
 
 
-def read_decisions(directory):
-    def instant(value):
-        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if stamp.tzinfo is None:
-            raise ValueError("A saved review or checkpoint is missing its time zone")
-        return stamp.astimezone(timezone.utc)
+def review_instant(value):
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("A saved review or checkpoint is missing its time zone")
+    return stamp.astimezone(timezone.utc)
 
+
+def decision_timeline(rows, checkpoints):
+    pending=[]
+    for row in rows:
+        pending.append((review_instant(row["reviewed_at"]),0,row))
+    for mark in checkpoints:
+        pending.append((review_instant(mark["set_at"]),1,mark))
+    history, last = {}, {}
+    for at, kind, item in sorted(pending,key=lambda e:e[:2]):
+        key=item["lead_id"]
+        previous=last.get(key)
+        if kind:
+            if not previous or any(item[k]!=previous[k] for k in ("fingerprint","reviewed_at")):
+                continue
+            event={"kind":"Recheck scheduled","at":item["set_at"],"recheck":item.get("review_after"),
+                   "priority":item.get("priority"),"reviewer":(item.get("reviewed_by") or {}).get("name")}
+            events=history[key]["events"]
+            if events[-1]!=event:events.append(event)
+            continue
+        if previous and review_instant(previous["reviewed_at"])==at:
+            continue
+        last[key]=item
+        actions=[{k:a.get(k) for k in ("owner","route","action","checkpoint","proof")}
+                 for a in (item,*(item.get("additional") or []))]
+        prior_actions=history[key]["lastActions"] if previous else []
+        changed=[]
+        if previous:
+            for field,label in (("owner","Accountable person"),("route","Owner involvement"),("action","Next action"),
+                                ("checkpoint","Timing"),("proof","Completion criteria")):
+                if [a[field] for a in prior_actions]!=[a[field] for a in actions]:changed.append(label)
+            for field,label in (("waiting_on","Waiting on"),("escalation","Escalation condition"),("priority","Priority"),
+                                ("basis","Basis"),("fingerprint","Leo evidence")):
+                if previous.get(field)!=item.get(field):changed.append(label)
+        label="First recorded handoff" if not previous else "Handoff reviewed"
+        if item.get("monitoring")=="released":label="Monitoring released"
+        elif previous and previous.get("monitoring")=="released":label="Monitoring resumed"
+        ledger=history.setdefault(key,{"id":key,"address":item.get("address"),"events":[]})
+        if item.get("address"):ledger["address"]=item["address"]
+        ledger["lastActions"]=actions
+        ledger["events"].append({"at":item["reviewed_at"],"kind":label,"changes":changed,"actions":actions,
+            "reviewer":(item.get("reviewed_by") or {}).get("name"),"basis":item.get("basis"),
+            "waiting":item.get("waiting_on"),"reason":item.get("release_reason"),"recheck":item.get("review_after"),
+            "references":[{k:r.get(k) for k in ("type","id","at")} for r in item.get("references",[])]})
+    for ledger in history.values():del ledger["lastActions"]
+    return history
+
+
+def read_decisions(directory, history=None):
     records, checkpoints, indexes = {}, [], []
+    history_rows=[]
     for file in sorted(directory.glob("*.json")):
         batch=json.loads(file.read_text())
+        if history is not None:history_rows.extend(batch["decisions"])
         for row in batch["decisions"]:
             previous=records.get(row["lead_id"])
-            if previous is None or instant(row["reviewed_at"])>instant(previous["reviewed_at"]):
+            if previous is None or review_instant(row["reviewed_at"])>review_instant(previous["reviewed_at"]):
                 records[row["lead_id"]]=row
         checkpoints.extend(batch.get("checkpoints",[]))
         indexes.extend(batch.get("evidence_indexes",[]))
-    for mark in sorted(checkpoints,key=lambda item:instant(item["set_at"])):
+    if history is not None:history.update(decision_timeline(history_rows,checkpoints))
+    for mark in sorted(checkpoints,key=lambda item:review_instant(item["set_at"])):
         row=records.get(mark["lead_id"])
         if row and all(row[k]==mark[k] for k in ("fingerprint","reviewed_at")):
             row.update(review_after=mark["review_after"],priority=mark["priority"])

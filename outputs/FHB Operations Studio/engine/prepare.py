@@ -75,7 +75,8 @@ def signed_packet(leo):
     sr=max((FOUNDATION/'evidence/signed-deal-reviews').glob('*.json'),key=lambda p:p.name,default=None)
     reviewed=json.loads(sr.read_text()) if sr else {'cases':[],'rechecked_at':None}
     by_id={r['lead_id']:dict(bucket=r['bucket'],action=r['action']) for r in reviewed['cases']}
-    action_records = read_decisions(FOUNDATION/'evidence/signed-next-actions')
+    history={}
+    action_records = read_decisions(FOUNDATION/'evidence/signed-next-actions',history)
     def with_evidence(row):
         prior=action_records.get(row['id'])
         checked=leo.get('deal_evidence',{}).get(row['id'])
@@ -86,7 +87,7 @@ def signed_packet(leo):
     deals = [with_evidence(row) for row in leo['deals']]
     outside = [with_evidence(row) for row in leo.get('previously_reviewed_outside',[])]
     return dict(captured=leo['captured_at'],captureStarted=leo.get('started_at'),reviewAt=reviewed['rechecked_at'],
-                tasks=leo['tasks'],deals=deals,outsideDeals=outside)
+                tasks=leo['tasks'],deals=deals,outsideDeals=outside,signedHistory=list(history.values()))
 
 def packet(leo,batch,now,source_mode):
     if leo.get('schema')!=1 or leo.get('complete') is not True: raise ValueError('A complete Leo census is required')
@@ -133,7 +134,7 @@ def packet(leo,batch,now,source_mode):
         by_addr={r['id']:r['address'] for r in deals}
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]
         return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],captureStarted=leo.get('started_at'),sourceMode=source_mode,
-                    reviewAt=signed['reviewAt'],taskReview=task_review,tasks=tasks,deals=deals,outsideDeals=signed['outsideDeals'],finance=finance,marketing=marketing,
+                    reviewAt=signed['reviewAt'],taskReview=task_review,tasks=tasks,deals=deals,outsideDeals=signed['outsideDeals'],signedHistory=signed['signedHistory'],finance=finance,marketing=marketing,
                     intake=intake_records(v),gaps=rows(db,'select topic,coverage,next_evidence from gaps'),
                     foundation=(FOUNDATION/'Start Here.html').as_uri())
     finally:

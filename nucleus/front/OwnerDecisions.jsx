@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
+import DecisionHistory from './DecisionHistory';
 
 const choices=[['owners','Owner decisions'],['tim','Tim'],['cris','Cris'],['review','Needs review'],['team','Team and waiting']];
 const assigned={tim:'Tim decision',cris:'Cris intervention'};
@@ -29,25 +30,27 @@ function Evidence({file}){
 export default function OwnerDecisions({desk}){
   const [params,setParams]=useSearchParams();
   const [query,setQuery]=useState('');
-  const view=choices.some(([key])=>key===params.get('view'))?params.get('view'):'owners';
-  const selected=desk.files.filter(file=>relevant(file,view));
+  const views=desk.history?.length?[...choices,['history','Decision history']]:choices;
+  const view=views.some(([key])=>key===params.get('view'))?params.get('view'):'owners';
+  const selected=view==='history'?[]:desk.files.filter(file=>relevant(file,view));
   const visible=selected.filter(file=>(file.address||'').toLowerCase().includes(query.trim().toLowerCase()));
   const pending=desk.files.filter(file=>file.state!=='Reviewed');
   const prior=pending.filter(file=>view==='review'?false:view==='team'?!file.actions.some(a=>ownerRoute(a.route)):
     view==='owners'?file.actions.some(a=>ownerRoute(a.route)):file.actions.some(a=>a.route===assigned[view]));
-  function choose(key){const next=new URLSearchParams(params);next.set('view',key);setParams(next);setQuery('');}
+  function choose(key,file){const next=new URLSearchParams(params);next.set('view',key);if(file)next.set('file',file);else next.delete('file');setParams(next);setQuery('');}
   return <section aria-label="Signed deal decisions" className="space-y-4">
     <h1 className="text-2xl font-bold">Signed deal decisions</h1>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter handoffs">{choices.map(([key,label])=>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Filter handoffs">{views.map(([key,label])=>
       <button key={key} type="button" aria-pressed={view===key} onClick={()=>choose(key)}
         className={'rounded-md border px-3 py-2 text-sm '+(view===key?'bg-primary text-primary-foreground':'bg-card')}>
-        {label} ({desk.files.filter(f=>relevant(f,key)).length})</button>)}</div>
-    {prior.length>0&&<button className="rounded-md border p-3 text-left" onClick={()=>choose('review')}>
+        {label} ({key==='history'?desk.history.length:desk.files.filter(f=>relevant(f,key)).length})</button>)}</div>
+    {view==='history'&&<DecisionHistory history={desk.history} initial={params.get('file')}/>}
+    {view!=='history'&&prior.length>0&&<button className="rounded-md border p-3 text-left" onClick={()=>choose('review')}>
       {prior.length} previously assigned {prior.length===1?'file needs':'files need'} fresh evidence. Open the review queue.</button>}
     {selected.length>1&&<label className="block text-sm">Find a property
       <input className="ml-2 rounded border bg-background p-2" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Street or city"/>
     </label>}
-    {!visible.length&&<p role="status">{query?'No matching property.':view==='review'?'Every monitored file has a current review.':'No current files in this queue.'}</p>}
+    {view!=='history'&&!visible.length&&<p role="status">{query?'No matching property.':view==='review'?'Every monitored file has a current review.':'No current files in this queue.'}</p>}
     {visible.map(file=><article key={file.id} className="space-y-3 rounded-lg border p-4">
       <header><h2 className="text-lg font-semibold"><a className="underline" href={'https://leo.sm3marketing.com/leads/'+encodeURIComponent(file.id)}>{file.address||'Leo file'}</a></h2>
         <p className="text-sm">{[file.immediate?'Immediate attention':null,file.stage,file.state!=='Reviewed'?file.state:null].filter(Boolean).join(' · ')}</p></header>
@@ -61,6 +64,7 @@ export default function OwnerDecisions({desk}){
         </section>)}
       {file.recheck&&<p className="text-sm">Internal recheck {time(file.recheck)}.</p>}
       {(file.basis||file.references.length>0)&&<Evidence file={file}/>}
+      {desk.history?.some(h=>h.id===file.id)&&<button type="button" className="text-sm underline" onClick={()=>choose('history',file.id)}>View this property's decision history</button>}
     </article>)}
   </section>;
 }

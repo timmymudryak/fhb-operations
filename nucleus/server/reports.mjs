@@ -4,6 +4,7 @@ import {HttpError} from './data.mjs';
 
 const reports = [
   {code:'signed',label:'Signed deals',file:'Signed deal handoff report.md',departments:['Dispositions','Transaction Management']},
+  {code:'inventory',label:'Business inventory',file:'Business inventory.md'},
   {code:'signeddraft',label:'Signed deal evidence drafts',file:'Signed deal evidence drafts.md'},
   {code:'tasks',label:'Task ownership',file:'Task ownership and deadlines.md'},
   {code:'handoffs',label:'Internal handoffs',file:'Internal handoff register.md'},
@@ -25,8 +26,8 @@ export function readReport(folder,user,code='signed'){
   const file=join(folder,report.file);
   if(!existsSync(file))throw new HttpError(409,'Refresh the FHB operations reports or restore their encrypted checkpoint.');
   const markdown=readFileSync(file,'utf8');
-  const run=markdown.match(/^<!-- fhb-generated ([\w-]+) -->/);
-  if(!run)throw new HttpError(409,'The source does not contain a verified n8n result.');
+  const run=code==='inventory'?markdown.match(/^<!-- fhb-inventory ([\w-]+) -->/):markdown.match(/^<!-- fhb-generated ([\w-]+) -->/);
+  if(!run)throw new HttpError(409,'The report has no identifiable source capture.');
   let ownerDesk=null;
   if(code==='signed'){
     const packet=join(folder,'Signed deal owner decisions.json');

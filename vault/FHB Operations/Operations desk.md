@@ -6,6 +6,7 @@
 
 | Question | Where to look |
 | --- | --- |
+| What do we know from first inquiry through cash, and where does the evidence stop? | [[Business inventory]] · [[Business inventory map]] |
 | Which tasks lack owners or deadlines? | [[Task ownership and deadlines]] |
 | Which signed files depend on Tim or Cris? | [[Signed deal handoff report]] |
 | What evidence changed on a signed deal awaiting review? | [[Signed deal evidence drafts]] |

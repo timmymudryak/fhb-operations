@@ -29,6 +29,15 @@ def check(snapshot, summary=None):
 
     leo = json.loads((snapshot / "runtime/sources/leo.json").read_text())
     checked = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    inventory=snapshot/"vault/FHB Operations/Reports/Business inventory.md"
+    if inventory.is_file():
+        from business_inventory import render as render_inventory
+        import re
+        note=inventory.read_text()
+        match=re.match(r"^<!-- fhb-inventory ([0-9TZ-]+) -->",note)
+        if not match:raise ValueError("The private business inventory is missing its capture identifier")
+        capture=snapshot/"foundation/evidence/business-inventory"/(match[1]+".json")
+        if render_inventory(capture)!=note:raise ValueError("The recovered business inventory differs from its evidence")
     data = packet(leo, "recovery", checked, "Recovered saved capture")
     reports = {}
     for key, (_, _, title, _) in REPORTS.items():

@@ -79,6 +79,16 @@ try {
   await until(()=>evaluate("!!document.querySelector('a[href=\"/locations\"]')"),'The marketing desk has no link to Locations.');
   await evaluate("document.querySelector('a[href=\"/locations\"]').click()");
   await until(()=>evaluate(loaded),'The marketing desk link did not open Locations.');
+  const path=join(system,'reports/Signed deal owner decisions.json');
+  const record=existsSync(path)?JSON.parse(readFileSync(path,'utf8')):{};
+  if(record.history?.length){
+    const file=record.history.find(f=>f.events.length>1) || record.history[0];
+    await send('Page.navigate',{url:origin+'/operations?desk=signed&view=history&file='+encodeURIComponent(file.id)});
+    await until(()=>evaluate("!!document.querySelector('section[aria-label=\"Decision history\"] select')"),'The property history could not be opened.');
+    const details=await evaluate(`(()=>{const s=document.querySelector('section[aria-label="Decision history"]');return {id:s.querySelector('select').value,count:s.querySelectorAll('ol > li').length};})()`);
+    assert.deepEqual(details,{id:file.id,count:file.events.length});
+    console.log('The restored signed desk opened the correct property and each dated historical event through the normal browser route.');
+  }
   console.log('Browser verified the marketing desk link, county map, daily chart, three periods and '+(hasNext?'next and previous pages of targeting changes.':'the available targeting changes.'));
 } finally {
   socket?.close();

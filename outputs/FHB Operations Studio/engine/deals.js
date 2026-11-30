@@ -20,7 +20,32 @@ table(['File','Stage','Dispositions / TC','Recorded target','Open task coverage'
 title('Parked files');
 table(['File','Stage','Tasks','Prior review'],parked.map(d=>[leo(d.id,d.address),value(d.stage),current(d).length,value(d.review?.bucket||'Unreviewed')]));
 line('A stage or historical contract date alone cannot establish fully executed terms. Use [[Signed deal to closing]] for the documents to check.');
+const history=(data.signedHistory||[]).filter(h=>h.events?.length).sort((a,b)=>(a.address||'').localeCompare(b.address||''));
+if(history.length){
+  title('Decision history by property');
+  const events=history.flatMap(h=>h.events);
+  line(history.length+' properties · '+events.filter(e=>e.kind!=='Recheck scheduled').length+' recorded reviews · '+events.filter(e=>e.kind==='Recheck scheduled').length+' checkpoint changes. Open a property to see its instructions at each review. The current owner queues are above.');
+  for(const h of history){
+    line('');
+    line('> [!info]- '+value(h.address||h.id)+' · '+h.events.length+' records');
+    for(const e of [...h.events].reverse()){
+      line('>');line('> **'+pt(e.at)+' · '+value(e.kind)+'**');
+      line('> '+(e.reviewer?'Reviewed by '+value(e.reviewer)+'.':'Reviewer identity was not recorded.'));
+      if(e.changes?.length)line('> Changed since the prior review · '+e.changes.map(value).join(', ')+'.');
+      for(const a of e.actions||[]){
+        line('>');line('> **'+value(a.owner)+' · '+value(a.route)+'** '+value(a.action));
+        if(a.checkpoint)line('> When · '+value(a.checkpoint));
+        if(a.proof)line('> Done when · '+value(a.proof));
+      }
+      if(e.waiting)line('> Waiting on · '+value(e.waiting));
+      if(e.basis)line('> Basis · '+value(e.basis));
+      if(e.reason)line('> Release reason · '+value(e.reason));
+      if(e.recheck)line('> Internal recheck · '+pt(e.recheck));
+      if(e.references?.length)line('> Evidence · '+e.references.map(r=>value(r.type)+' '+value(r.id)+' ('+value(r.at)+')').join(' · '));
+    }
+  }
+}
 const captureWindow=data.captureStarted?'Leo records read from '+pt(data.captureStarted)+' through '+pt(data.captured):'Leo transaction desk captured '+pt(data.captured);
 const report=finish('Signed deal handoff report',captureWindow+'. Each record reflects its individual read time. The desk includes stuck and memorandum files.');
-report[0].json.ownerDesk=JSON.stringify({schema:1,batch:data.batch,captured:data.captured,started:data.captureStarted||null,files});
+report[0].json.ownerDesk=JSON.stringify({schema:1,batch:data.batch,captured:data.captured,started:data.captureStarted||null,files,history});
 return report;

@@ -5,13 +5,29 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "outputs/FHB Operations Studio/engine"))
-from deal_evidence import changes_since_review,read_decisions,record_index
+from deal_evidence import changes_since_review,decision_timeline,read_decisions,record_index
 from signed_desk import triage
 from signed_desk import timestamp
 from signed_schedule import due_time
 
 
 class SignedCheckpoints(unittest.TestCase):
+    def test_decision_history_keeps_original_owners_and_excludes_stale_rechecks(self):
+        first={"lead_id":"a","address":"Demo","owner":"Team","route":"Routine execution","action":"Check title.",
+               "reviewed_at":"2026-11-28T08:00:00-08:00","fingerprint":"v1","references":[]}
+        second={**first,"reviewed_at":"2026-11-28T19:00:00Z","fingerprint":"v2","owner":"Cris",
+                "route":"Cris intervention","additional":[{"owner":"Tim","route":"Tim decision","action":"Read terms."}]}
+        mark={"lead_id":"a","reviewed_at":first["reviewed_at"],"fingerprint":"v1","set_at":"2026-11-28T18:00:00Z",
+              "review_after":"2026-11-29T14:00:00Z","priority":"normal"}
+        released={**second,"reviewed_at":"2026-11-29T20:00:00Z","monitoring":"released","release_reason":"Recorded close."}
+        events=decision_timeline([second,first,second,released],[mark,{**mark,"set_at":"2026-11-29T19:00:00Z"}])["a"]["events"]
+        self.assertEqual([e["kind"] for e in events],["First recorded handoff","Recheck scheduled","Handoff reviewed","Monitoring released"])
+        self.assertEqual(events[0]["actions"][0]["owner"],"Team")
+        self.assertEqual([a["owner"] for a in events[2]["actions"]],["Cris","Tim"])
+        self.assertIn("Accountable person",events[2]["changes"])
+        self.assertIsNone(events[0]["reviewer"])
+        self.assertEqual(events[3]["reason"],"Recorded close.")
+
     def test_runner_uses_pacific_hours_and_catches_a_missed_slot_once(self):
         last={"captured_at":"2026-11-28T16:05:00Z"}
         now=timestamp("2026-11-28T22:06:00Z")

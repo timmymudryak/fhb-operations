@@ -165,3 +165,15 @@ test('training hands an eligible submission to its manager and preserves a prior
   records.User[0].status_pending_deletion=true;
   assert.doesNotMatch(render('training',packet),/Review the submitted evidence/);
 });
+
+test('dated decision history survives release without returning a property to an owner queue',()=>{
+  const file={id:'demo',address:'Practice file',events:[{at:when,kind:'Monitoring released',reason:'Filed closing evidence.',
+    actions:[{owner:'Tim',route:'Tim decision',action:'Read the deed.',checkpoint:'Before signing',proof:'Signed copy'}],references:[]}]};
+  const out=result('deals',{batch:'history',captured:when,reviewAt:when,deals:[],tasks:[],signedHistory:[file]});
+  const published=JSON.parse(out.ownerDesk);
+  assert.equal(published.files.length,0);
+  assert.deepEqual(published.history,[file]);
+  assert.match(out.markdown,/Decision history by property/);
+  assert.match(out.markdown,/Reviewer identity was not recorded/);
+  assert.match(out.markdown,/Filed closing evidence/);
+});

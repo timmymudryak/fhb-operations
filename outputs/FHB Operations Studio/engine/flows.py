@@ -5,7 +5,7 @@ from paths import ROOT, EXCHANGE, atomic
 # Name, native workflow ID, report name, data passed to this workflow.
 REPORTS = {
     'tasks': ('Task ownership and deadlines','FHBTaskDesk00001','Task ownership and deadlines',['captured','tasks','taskReview']),
-    'deals': ('Signed deal handoffs','FHBDealDesk00001','Signed deal handoff report',['captured','captureStarted','reviewAt','tasks','deals','outsideDeals']),
+    'deals': ('Signed deal handoffs','FHBDealDesk00001','Signed deal handoff report',['captured','captureStarted','reviewAt','tasks','deals','outsideDeals','signedHistory']),
     'finance': ('Closing and finance controls','FHBFinance000001','Finance and closing controls',['finance','foundation']),
     'marketing': ('Marketing source and spend','FHBMarketing0001','Marketing source and spend',['marketing','foundation']),
     'handoffs': ('Internal handoff intake','FHBHandoff000001','Internal handoff register',['intake']),

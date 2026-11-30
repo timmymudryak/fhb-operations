@@ -56,6 +56,8 @@ def assemble(cfg,stage):
     for review_path in sorted((f/"evidence/operations-task-updates").glob("*.json")) + sorted((f/"evidence/signed-next-actions").glob("*.json")):
         # Keep the dated owner decision and its limited evidence references in the encrypted checkpoint.
         copy(review_path,out/review_path.relative_to(f))
+    for inventory in sorted((f/"evidence/business-inventory").glob("*.json")):
+        copy(inventory,out/inventory.relative_to(f))
     copy(leo,stage/"runtime/sources/leo.json")
     for p in (cfg["exchange"]/"input").glob("*.json"):copy(p,stage/"exchange/input"/p.name)
     for sub in ["Reports","Inbox"]:
