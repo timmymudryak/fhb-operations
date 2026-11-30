@@ -80,7 +80,7 @@ def vendor_coverage(commercial):
 
 
 def render(base, edition=1):
-    if edition not in (1, 2):
+    if edition not in (1, 2, 3):
         raise ValueError("Unknown business inventory edition")
     root=base.parent
     def read(part):
@@ -142,19 +142,26 @@ def render(base, edition=1):
             "- Hosted recovery verified the replacement against saved data. The public production host, live external writers, team enrollment and each remaining production connection still have distinct acceptance evidence.","",
             "[[Business inventory map]] · [[Operations desk]] · [[Nucleus source reconciliation]]"]
     header = f"<!-- fhb-inventory {base.stem} -->\n"
-    if edition == 2:
+    if edition >= 2:
         commercial = read("-commercial")
         at = lines.index("## Communications, transaction support and contact inventory")
         lines[at:at] = source_to_cash(read("-attribution"), commercial, boards)
         at = lines.index("## Coverage by source")
         lines[at:at] = vendor_coverage(commercial)
-        header += "<!-- inventory-edition 2 -->\n"
+        header += f"<!-- inventory-edition {edition} -->\n"
+    if edition == 3:
+        from inventory_contracts import sections
+        coverage, index = sections(read("-documents"), read("-document-layout"), read("-drive"),
+                                   read("-document-controls"), boards, pt)
+        at = lines.index("## Training, procedures and systems")
+        lines[at:at] = coverage
+        lines[-1:-1] = index
     return header + "\n".join(lines) + "\n"
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture",type=Path)
-    parser.add_argument("--edition", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--edition", type=int, choices=(1, 2, 3), default=1)
     args=parser.parse_args()
     print(render(args.capture, edition=args.edition),end="")
