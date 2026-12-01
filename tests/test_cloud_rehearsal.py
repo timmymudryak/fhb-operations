@@ -1,0 +1,55 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "deployment/oracle"))
+import rehearse_backup as backup
+
+
+class RehearsalTest(unittest.TestCase):
+    def test_retry_restores_the_same_release_and_skips_verified_inputs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "cloud-jobs").mkdir()
+            calls = []
+            watched = []
+
+            def fake_gh(*args):
+                calls.append(args)
+                if args[0] == "repo":
+                    return json.dumps({"visibility": "PRIVATE", "nameWithOwner": backup.REPO})
+                if args[0] == "workflow":
+                    return "https://github.com/timmymudryak/fhb-operations/actions/runs/123"
+                if args[:2] == ("run", "watch"):
+                    watched.append(args)
+                    if len(watched) == 1:
+                        raise subprocess.CalledProcessError(1, "gh")
+                return ""
+
+            with patch.object(backup, "load_config", return_value={"runtime": root}), \
+                 patch.object(backup, "saved_inputs_stamp", return_value=[["example", 1, 4]]), \
+                 patch.object(backup, "seal", side_effect=lambda p: p.write_bytes(b"example")), \
+                 patch.object(backup, "gh", side_effect=fake_gh), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    backup.main()
+                backup.main()
+                backup.main()
+            releases = [a for a in calls if a[:2] == ("release", "create")]
+            self.assertEqual(len(releases), 1)
+            self.assertRegex(releases[0][2], r"^oracle-test-\d{8}T\d{6}Z-[a-f0-9]{8}$")
+            self.assertIn("--prerelease", releases[0])
+            self.assertIn("--latest=false", releases[0])
+            self.assertEqual(len(watched), 2)
+            receipt = json.loads((root / "cloud-jobs/rehearsal.json").read_text())
+            self.assertTrue(receipt["verified"])
+            self.assertEqual(receipt["tag"], releases[0][2])
+
+
+if __name__ == "__main__":
+    unittest.main()

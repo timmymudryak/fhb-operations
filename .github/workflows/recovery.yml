@@ -33,7 +33,9 @@ jobs:
           if [[ -z "$CHECKPOINT" ]]; then
             CHECKPOINT="$(gh release list --limit 100 --json tagName,isDraft --jq '[.[] | select(.isDraft == false and (.tagName | test("^checkpoint-[0-9TZ-]+$"))) | .tagName] | sort | reverse | .[0] // empty')"
           fi
-          [[ "$CHECKPOINT" =~ ^checkpoint-[0-9TZ-]+$ ]]
+          # An explicitly named Oracle rehearsal can be verified without changing
+          # which release is selected as the current production checkpoint.
+          [[ "$CHECKPOINT" =~ ^checkpoint-[0-9TZ-]+$ || "$CHECKPOINT" =~ ^oracle-test-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}$ ]]
           echo "Checkpoint: \`$CHECKPOINT\`" >> "$GITHUB_STEP_SUMMARY"
           gh release download "$CHECKPOINT" -p report-inputs.tar.gz.age -D "$RUNNER_TEMP"
           python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
