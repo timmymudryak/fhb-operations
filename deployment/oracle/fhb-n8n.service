@@ -1,0 +1,29 @@
+[Unit]
+Description=FHB cloud n8n scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fhb
+Group=fhb
+WorkingDirectory=/srv/fhb/repo
+EnvironmentFile=/etc/fhb/n8n-host.env
+Environment=N8N_LISTEN_ADDRESS=127.0.0.1
+Environment=N8N_HOST=localhost
+Environment=N8N_PORT=5678
+Environment=N8N_USER_FOLDER=/srv/fhb/scheduler
+Environment=N8N_CUSTOM_EXTENSIONS=/srv/fhb/repo/deployment/oracle
+Environment=GENERIC_TIMEZONE=America/Los_Angeles
+Environment=N8N_DIAGNOSTICS_ENABLED=false
+Environment=N8N_VERSION_NOTIFICATIONS_ENABLED=false
+Environment=FHB_CLOUD_SYSTEM=/srv/fhb/system
+ExecStart=/srv/fhb/repo/runtime/node_modules/.bin/n8n start
+Restart=on-failure
+RestartSec=10
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
