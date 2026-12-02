@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from restore import environment
 
 
-def run_job(action):
+def run_job(action, force=False):
     os.umask(0o077)
     system = Path(os.environ["FHB_CLOUD_SYSTEM"]).resolve(strict=True)
     cfg = {k: Path(v) for k, v in json.loads((system / "machine.json").read_text()).items()}
@@ -35,7 +35,7 @@ def run_job(action):
                 key = env.get("FHB_LEO_READ_KEY_FILE")
                 if not key or not Path(key).is_file():
                     raise ValueError("A host-owned Leo read credential is required")
-                subprocess.run([sys.executable, "-B", str(cfg["studio"] / "engine/signed_schedule.py")],
+                subprocess.run([sys.executable, "-B", str(cfg["studio"] / "engine/signed_schedule.py"), *(["--now"] if force else [])],
                                env=env, stdout=log, stderr=log, check=True)
                 record = json.loads((cfg["runtime"] / "operations/signed-desk/schedule-health.json").read_text())
                 checked = datetime.fromisoformat(record["checked"])

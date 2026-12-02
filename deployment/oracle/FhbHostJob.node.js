@@ -14,15 +14,17 @@ class FhbHostJob {
       options: [
         { name: 'Check signed files', value: 'signed' },
         { name: 'Back up company operations', value: 'backup' },
+        { name: 'Check owner handoffs and deliver Slack updates', value: 'handoffs' },
       ],
     }],
   };
 
   async execute() {
     const operation = this.getNodeParameter('operation', 0);
-    if (!['signed', 'backup'].includes(operation)) throw new Error('Unknown FHB operation');
+    if (!['signed', 'backup', 'handoffs'].includes(operation)) throw new Error('Unknown FHB operation');
     try {
-      const { stdout } = await run('python3', ['-B', path.join(__dirname, 'job.py'), operation], {
+      const args = operation === 'handoffs' ? [path.join(__dirname, 'operations_dm.py')] : [path.join(__dirname, 'job.py'), operation];
+      const { stdout } = await run('python3', ['-B', ...args], {
         maxBuffer: 8192,
       });
       return [[{ json: JSON.parse(stdout) }]];
