@@ -26,11 +26,19 @@ class RehearsalTest(unittest.TestCase):
                     return json.dumps({"visibility": "PRIVATE", "nameWithOwner": backup.REPO})
                 if args[0] == "workflow":
                     return "https://github.com/timmymudryak/fhb-operations/actions/runs/123"
-                if args[:2] == ("run", "watch"):
+                if args == ("api", f"repos/{backup.REPO}/actions/runs/123"):
                     watched.append(args)
                     if len(watched) == 1:
                         raise subprocess.CalledProcessError(1, "gh")
-                return ""
+                    return json.dumps({"id": 123, "path": ".github/workflows/recovery.yml",
+                                       "event": "workflow_dispatch", "head_branch": "main",
+                                       "status": "completed", "conclusion": "success"})
+                if args == ("api", f"repos/{backup.REPO}/actions/runs/123/jobs"):
+                    return json.dumps({"jobs": [{"name": "recover", "conclusion": "success", "steps": [
+                        {"name": "Verify every recovered input and report", "conclusion": "success"}]}]})
+                if args[:2] == ("release", "create"):
+                    return ""
+                self.fail(f"Unexpected GitHub request: {args}")
 
             with patch.object(backup, "load_config", return_value={"runtime": root}), \
                  patch.object(backup, "saved_inputs_stamp", return_value=[["example", 1, 4]]), \
@@ -46,9 +54,17 @@ class RehearsalTest(unittest.TestCase):
             self.assertIn("--prerelease", releases[0])
             self.assertIn("--latest=false", releases[0])
             self.assertEqual(len(watched), 2)
+            self.assertEqual(len([a for a in calls if a[0] == "workflow"]), 1)
             receipt = json.loads((root / "cloud-jobs/rehearsal.json").read_text())
             self.assertTrue(receipt["verified"])
             self.assertEqual(receipt["tag"], releases[0][2])
+
+    def test_skipped_recovery_job_is_not_a_verified_restore(self):
+        run = {"id": 123, "path": ".github/workflows/recovery.yml", "event": "workflow_dispatch",
+               "head_branch": "main", "status": "completed", "conclusion": "success"}
+        skipped = {"jobs": [{"name": "recover", "conclusion": "skipped", "steps": []}]}
+        with patch.object(backup, "gh", side_effect=[json.dumps(run), json.dumps(skipped)]):
+            self.assertFalse(backup.restored("123"))
 
 
 if __name__ == "__main__":

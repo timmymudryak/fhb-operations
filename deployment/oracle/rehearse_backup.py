@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +21,27 @@ REPO = "timmymudryak/fhb-operations"
 
 def gh(*args):
     return subprocess.check_output(["gh", *args], cwd=ROOT, text=True).strip()
+
+def restored(run_id):
+    route = f"repos/{REPO}/actions/runs/{run_id}"
+    deadline = time.monotonic() + 150
+    while True:
+        run = json.loads(gh("api", route))
+        if (run["id"], run["path"], run["event"], run["head_branch"]) != (
+            int(run_id), ".github/workflows/recovery.yml", "workflow_dispatch", "main"
+        ):
+            raise ValueError("Unexpected recovery run")
+        if run["status"] == "completed":
+            break
+        if time.monotonic() >= deadline:
+            raise TimeoutError("Restore is still waiting on GitHub")
+        time.sleep(8)
+    if run["conclusion"] != "success":
+        return False
+    jobs = json.loads(gh("api", route + "/jobs"))["jobs"]
+    return any(job["name"] == "recover" and job["conclusion"] == "success" and
+               any(step["name"] == "Verify every recovered input and report" and
+                   step["conclusion"] == "success" for step in job["steps"]) for job in jobs)
 
 
 def main():
@@ -49,13 +71,18 @@ def main():
         prior = {"tag": tag, "inputs": before, "uploaded": True}
         write(receipt, json.dumps(prior))
     print("Encrypted rehearsal release:", tag, flush=True)
-    url = gh("workflow", "run", "recovery.yml", "--repo", REPO, "--ref", "main", "-f", "checkpoint=" + tag)
+    url = prior.get("run") or gh("workflow", "run", "recovery.yml", "--repo", REPO, "--ref", "main", "-f", "checkpoint=" + tag)
     run = re.fullmatch(r"https://github\.com/timmymudryak/fhb-operations/actions/runs/(\d+)", url)
     if not run:
         raise ValueError("GitHub did not return the exact restore run")
+    prior["run"] = url
+    write(receipt, json.dumps(prior))
     print(url, flush=True)
-    gh("run", "watch", run[1], "--repo", REPO, "--exit-status", "--interval", "8")
-    write(receipt, json.dumps({**prior, "verified": True, "run": url}))
+    if not restored(run[1]):
+        del prior["run"]
+        write(receipt, json.dumps(prior))
+        raise RuntimeError("GitHub did not complete the encrypted restore verification")
+    write(receipt, json.dumps({**prior, "verified": True}))
 
 
 if __name__ == "__main__":
