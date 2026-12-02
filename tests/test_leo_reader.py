@@ -66,6 +66,14 @@ class LeoReader(unittest.TestCase):
             params={"id":"11111111-1111-4111-8111-111111111111"} if name in ("leo_lead_files_list","leo_lead_showings_list") else {}
             self.assertTrue(endpoint(name,params).startswith("https://api.leo.sm3marketing.com/v1/"))
 
+    def test_confirmed_link_can_read_messages_by_contact(self):
+        contact="11111111-1111-4111-8111-111111111111"
+        params={"contact_id":contact,"since":"2026-11-27T00:00:00Z","include_logged":"true","limit":40}
+        url=urlsplit(endpoint("leo_messages_list",params))
+        self.assertEqual(url.path,"/v1/messages")
+        self.assertEqual(parse_qs(url.query),{key:[str(value)] for key,value in params.items()})
+        with self.assertRaises(ValueError):endpoint("leo_messages_list",{"contact_id":"invalid"})
+
     def test_rate_limit_recovers_and_denied_access_stays_closed(self):
         def problem(code,wait=None):
             return HTTPError("https://example.invalid",code,"status",{"Retry-After":wait} if wait else {},BytesIO())

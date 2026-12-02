@@ -20,7 +20,7 @@ ROUTES = {
     "leo_reports_active_deals": ("reports/active-deals", set()),
     "leo_lead_get": ("leads/{id}", set()),
     "leo_notes_list": ("notes", {"lead_id","updated_since","limit","cursor"}),
-    "leo_messages_list": ("messages", {"lead_id","since","updated_since","include_logged","limit","cursor"}),
+    "leo_messages_list": ("messages", {"lead_id","contact_id","since","updated_since","include_logged","limit","cursor"}),
     "leo_calls_list": ("calls", {"lead_id","since","include","limit","cursor"}),
     "leo_lead_files_list": ("leads/{id}/files", set()),
     "leo_appointments_list": ("appointments", {"lead_id","from","limit","cursor"}),
@@ -56,8 +56,9 @@ def endpoint(name, params):
         route=route.format(id=str(UUID(params.pop("id"))))
     if set(params)-allowed:
         raise ValueError("Unexpected parameter for the Leo read.")
-    if "lead_id" in params:
-        params["lead_id"]=str(UUID(params["lead_id"]))
+    for field in ("lead_id","contact_id"):
+        if field in params:
+            params[field]=str(UUID(params[field]))
     return BASE+"/"+route+("?"+urlencode(params) if params else "")
 
 
