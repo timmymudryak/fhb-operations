@@ -134,6 +134,9 @@ def run(lid,field,value,profile,mode,*,fetch=None,invoke=None,pause=time.sleep):
 
 
 def write_blank(lid,field,value,profile):
+    if field in {"property_beds","property_baths","property_sqft","property_year_built","list_price"}:
+        from field_provider import write_blank as write_conditional
+        return write_conditional(lid,field,value,profile)
     return run(lid,field,value,profile,"write")
 
 
