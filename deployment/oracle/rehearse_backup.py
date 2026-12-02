@@ -61,7 +61,7 @@ DAILY = re.compile(r"(?:state|health|writer-health)\.json|[1-9]\d*\.preflight\.j
 JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:property_beds|property_baths|property_sqft|"
                      r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition))"
                      r"(?:\.\d{4}-\d{2}-\d{2}T[0-9.+-]{8,36}\.presubmit)?\.json|review-required\.json")
-REVIEWED_IMPORT = re.compile(r"reviewed-six-native-text-fields\.json|[0-9a-f]{64}\.(?:receipt|review)\.json|"
+REVIEWED_IMPORT = re.compile(r"reviewed-six-native-text-fields(?:\.[0-9a-f]{64})?\.json|[0-9a-f]{64}\.(?:receipt|review)\.json|"
                             r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-device-asr\.json")
 THREAD = re.compile(r"\d{10}\.\d{6}(?:\.[0-9a-f]{64})?\.json\.gz")
 PREFIX = "oracle-state/cloud-jobs/"
