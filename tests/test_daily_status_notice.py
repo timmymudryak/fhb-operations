@@ -6,6 +6,11 @@ sys.path.insert(0,str(root/"deployment/oracle"))
 from operations_dm import daily_health_issue
 
 class DailyHealth(unittest.TestCase):
+    def test_shared_reader_accepts_existing_tc_identity_and_message_direction(self):
+        from leo_http import endpoint
+        self.assertIn("/users?status=active",endpoint("leo_users_list",{"status":"active"}))
+        self.assertIn("direction=outbound",endpoint("leo_messages_list",{"direction":"outbound"}))
+
     def test_new_retries_stay_quiet_old_missed_run_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             cloud=Path(tmp);daily=cloud/"daily-evidence";daily.mkdir()
