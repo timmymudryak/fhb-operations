@@ -92,6 +92,17 @@ def native_state(request, profile):
         return "identity or target unsupported"
 
 
+def retryable_presubmit(reason):
+    """Call only for a durable submitted=False receipt. A fresh source and native read are always required."""
+    if reason in {"service browser is in use","current native identity or field read unavailable",
+                  "native editor or current blank could not be verified"}:
+        return True
+    return isinstance(reason,str) and bool(re.fullmatch(
+        r"service browser (?:launch|new-page|login-open|login-page-ready|login-submit|account-ready|deal-open|"
+        r"acquisitions-panel|editor-discovery|open-blank-editor|focused-blank-editor|live-evidence-guard|blank-recheck) "
+        r"(?:TimeoutError|ProtocolError|TargetCloseError|AbortError|EAGAIN|ETIMEDOUT|unavailable)",reason))
+
+
 def browser(request, mode):
     # The outer record journal holds operations-dm.lock. TC takes only tc-submit.lock at its click guard.
     # The child guard exclusively reads Leo and never takes either lock again.

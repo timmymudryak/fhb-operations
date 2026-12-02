@@ -51,7 +51,8 @@ function assess({r,action,base,user,account}) {
 }
 
 async function main(mode=process.argv[2]) {
-  let browser,submitted=false;
+  let browser,submitted=false,stage='request';
+  const progress=step=>{stage=step;if(mode==='probe' && process.env.FHB_FIELD_PROBE_TRACE==='1')console.error('probe '+step);};
   const reply=(state,reason)=>console.log(JSON.stringify({state,submitted,...(reason?{reason}:{})}));
   try {
     const r=JSON.parse(fs.readFileSync(0,'utf8'));
@@ -59,43 +60,58 @@ async function main(mode=process.argv[2]) {
     if((r.review_fingerprint && !reviewed) || (r.field==='custom_fields.reason_for_selling' && !reviewed) || !['probe','write'].includes(mode) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.lid)
       || !Object.hasOwn(labels,r.field) || labels[r.field]!==r.label || typeof r.value!=='string' ||
       !r.value || r.value.length>(reviewed?500:160) || !r.address || !r.street || !r.contact || !r.phone) throw Error('invalid target');
+    progress('service-profile');
     const profile=path.join(keys,'leo-tc-profile');
     const stat=fs.lstatSync(profile);
     if(!stat.isDirectory() || stat.uid!==process.getuid() || (stat.mode & 0o077)) throw Error('invalid service profile');
     const puppeteer=require('/opt/fhb-tc-browser/node_modules/puppeteer-core');
+    progress('launch');
     browser=await puppeteer.launch({browser:'firefox',executablePath:'/usr/bin/firefox',headless:true,userDataDir:profile,
       defaultViewport:{width:1600,height:1000},timeout:110000,protocolTimeout:70000,
       extraPrefsFirefox:{'dom.ipc.processCount':1,'dom.ipc.processCount.webIsolated':1,'browser.shell.checkDefaultBrowser':false}});
+    progress('new-page');
     const page=await browser.newPage();
     page.setDefaultTimeout(95000);
     page.setDefaultNavigationTimeout(90000);
+    progress('login-open');
     await page.goto(base,{waitUntil:'domcontentloaded'});
+    progress('login-page-ready');
     await page.waitForFunction(s=>document.querySelector('input[type=password]') || document.querySelector(s)?.title,{},account);
     if(new URL(page.url()).origin!==base) throw Error('unexpected login origin');
     if(await page.$('input[type=password]')) {
+      progress('login-submit');
       const identity=JSON.parse(fs.readFileSync(path.join(keys,'leo-tc-identity.json'),'utf8'));
       await page.locator('input[type=email]').fill(identity.email);
       await page.locator('input[type=password]').fill(fs.readFileSync(path.join(keys,'leo-tc-password'),'utf8'));
       await openNamed(page,'Sign in');
     }
+    progress('account-ready');
     await page.waitForFunction((s,user)=>document.querySelector(s)?.title===user,{},account,user);
+    progress('deal-open');
     await page.goto(base+'/leads/'+r.lid,{waitUntil:'domcontentloaded'});
+    progress('acquisitions-panel');
     await openNamed(page,'Acquisitions');
     const ctx={r,base,account,user};
+    progress('editor-discovery');
     await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(e=>e.getBoundingClientRect().height>0 &&
       [e.title,e.getAttribute('aria-label')].includes('Edit '+label)),{},r.label);
     const checked=action=>page.evaluate(assess,{...ctx,action});
+    progress('open-blank-editor');
     const opened=await checked('open');
     if(opened!=='opened') {reply('held',opened);return;}
+    progress('focused-blank-editor');
     await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')===label,{},r.label);
     const state=await checked('blank');
     if(state!=='ready'){reply('held',state);return;}
-    if(mode==='probe') {await page.keyboard.press('Escape');reply('open');return;}
+    progress('live-evidence-guard');
     execFileSync('/usr/bin/python3',['-B',path.join(__dirname,'field_browser.py'),'guard'],
       {input:JSON.stringify(r),stdio:['pipe','ignore','ignore'],timeout:90000});
+    progress('blank-recheck');
     const final=await checked('blank');
     if(final!=='ready'){reply('held',final);return;}
+    if(mode==='probe') {await page.keyboard.press('Escape');reply('open');return;}
     // Any edit may be persisted on blur. From this point every error requires independent readback.
+    progress('native-entry');
     submitted=true;
     await page.keyboard.type(r.value);
     if(await checked('typed')!=='ready'){await page.keyboard.press('Escape');reply('unverified','entered value changed');return;}
@@ -106,11 +122,14 @@ async function main(mode=process.argv[2]) {
       await page.keyboard.press('Escape');reply('unverified','native field changed while the editor was open');return;
     }
     if(await checked('typed')!=='ready'){await page.keyboard.press('Escape');reply('unverified','native editor changed before save');return;}
+    progress('native-save');
     await page.keyboard.press('Enter');
     await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')!==label,{timeout:12000},r.label);
     reply('submitted');
-  } catch {
-    reply(submitted?'unverified':'held',submitted?'native submission uncertain':'native editor or current blank could not be verified');
+  } catch(error) {
+    const known=new Set(['TimeoutError','ProtocolError','TargetCloseError','AbortError']);
+    const kind=known.has(error?.name)?error.name:['EACCES','ENOENT','EAGAIN','ETIMEDOUT'].includes(error?.code)?error.code:'unavailable';
+    reply(submitted?'unverified':'held','service browser '+stage+' '+kind);
   } finally {
     if(browser) await browser.close().catch(()=>{});
   }

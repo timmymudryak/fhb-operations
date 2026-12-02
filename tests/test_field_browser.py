@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from subprocess import CompletedProcess
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"deployment/oracle"))
-from field_browser import browser, run, target
+from field_browser import browser, retryable_presubmit, run, target
 
 LID="84b116bc-93c4-46b9-be9e-ba7892a2d45c"
 VALUE="On 2026-11-23, the seller reported that some roof shingles needed repair."
@@ -56,6 +56,13 @@ class TestNativeFieldBrowser(unittest.TestCase):
         out,calls=self.exercise(p,[p,p,saved],uncertain);self.assertEqual(out,{"state":"verified","submitted":True});self.assertEqual(len(calls),1)
         out,calls=self.exercise(p,[p,p,p,p],uncertain);self.assertEqual(out["state"],"unverified");self.assertEqual(len(calls),1)
         out,calls=self.exercise(p,[saved],{});self.assertEqual(out,{"state":"already_present","submitted":False});self.assertFalse(calls)
+
+    def test_only_proven_pre_entry_browser_failures_can_be_retried(self):
+        self.assertTrue(retryable_presubmit("service browser account-ready TimeoutError"))
+        self.assertTrue(retryable_presubmit("native editor or current blank could not be verified"))
+        for reason in ("service browser native-entry TimeoutError","native submission uncertain","visible value is protected",
+                       "native field changed while the editor was open"):
+            self.assertFalse(retryable_presubmit(reason))
 
     def test_tc_shared_profile_lock_contention_is_provably_pre_submit(self):
         with patch("field_browser.subprocess.run",return_value=CompletedProcess([],75,"","")) as invoke:
