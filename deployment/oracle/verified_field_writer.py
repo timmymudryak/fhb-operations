@@ -87,6 +87,9 @@ def record_lock(cloud):
         fcntl.flock(handle,fcntl.LOCK_EX)
         yield
 
+class DivergentReadback(RuntimeError):
+    """Another native field or outward activity changed during a submitted write."""
+
 def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
     lid=str(UUID(c["lead_id"]));field=c["field"]
     if field not in LIMITS and field not in CUSTOM:
@@ -136,7 +139,11 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
         entry.update(status="Verified" if verified else "Hold for readback",after=after,after_activity=after_effects,verified_at=now.isoformat())
         save(journal,entry)
         if not verified:
-            raise RuntimeError("A field write requires source and side-effect review")
+            # Stop other records only for unexpected native changes or outward activity.
+            # An unchanged target after an interrupted submission is held locally.
+            if not only_expected(entry["before"],after,field) or entry["baseline"]!=after_effects:
+                raise DivergentReadback("Field save coincided with unexpected activity")
+            return "held"
         return "verified"
 
 def run_enrolled(cloud,fetch,now,execution):
@@ -174,9 +181,9 @@ def run_enrolled(cloud,fetch,now,execution):
             counts["held"]+=1;continue
         try:
             result=process(cloud,folder,fetch,now,candidate,earlier,refresh_candidate if name=="acquisitions" else refresh_transaction,write_blank,atomic)
-        except Exception:
-            # A side-effect mismatch or uncertain outcome needs independent reconciliation.
-            # Preserve the original journal; halt new writes until resolved.
+        except DivergentReadback:
+            # Pause new writes only on a verified unexpected effect. A transport
+            # error preserves its intent for read-only recovery at the next tick.
             atomic(folder/"review-required.json",{"at":now.isoformat(),"execution":execution,
                   "lead":candidate.get("lead_id"),"field":candidate.get("field")})
             raise
