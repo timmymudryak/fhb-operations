@@ -1,0 +1,45 @@
+name: Build n8n for the Oracle micro server
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/oracle-runtime.yml
+      - runtime/package-lock.json
+      - runtime/package.json
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: oraclelinux:9
+    timeout-minutes: 25
+    steps:
+      - name: Install Linux build tools
+        run: dnf -y --setopt=install_weak_deps=False install git-core tar gzip xz gcc-c++ make python3 findutils which
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
+      - name: Install and verify the locked runtime
+        run: |
+          set -eu
+          npm ci --prefix runtime --no-audit --no-fund
+          export N8N_USER_FOLDER="$(mktemp -d)"
+          runtime/node_modules/.bin/n8n --version
+          runtime/node_modules/.bin/n8n list:workflow
+      - name: Package Linux x86-64 dependencies
+        run: |
+          set -eu
+          mkdir -p build
+          tar -czf build/oracle9-n8n-x64.tar.gz -C runtime node_modules
+          (cd build && sha256sum oracle9-n8n-x64.tar.gz > SHA256SUMS)
+          sha256sum runtime/package-lock.json > build/runtime-lock.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: oracle9-n8n-x64
+          path: build/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
