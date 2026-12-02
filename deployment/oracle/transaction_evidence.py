@@ -8,6 +8,9 @@ import json
 import re
 
 from cris_handoffs import instant, pages
+import original_evidence as originals
+
+UNSET = object()
 
 HISTORY_BATCH = 48
 VERSION = 1
@@ -180,7 +183,7 @@ def indexed_rows(fetch, lid, data, params):
     return list(grouped.values())
 
 
-def examine(fetch, lid, now):
+def examine(fetch, lid, now, catalog=UNSET, previous=None):
     profile = fetch("leo_lead_get", {"id": lid})
     lead = profile["lead"]
     if profile.get("lead_id") != lid or lead.get("id") != lid:
@@ -189,6 +192,10 @@ def examine(fetch, lid, now):
     docs = fetch("leo_lead_files_list", {"id": lid})
     if docs.get("next_cursor") or len(docs["files"]) >= 500:
         raise ValueError("File list may be incomplete")
+    if catalog is UNSET:
+        catalog = originals.host_catalog()
+    file_records, original_counts = originals.reconcile(lid, docs["files"], catalog, (previous or {}).get("originals", {}))
+    original_readbacks = originals.readback_status(catalog, file_records, profile) if catalog else []
     files = document_index(docs["files"])
     messages = indexed_rows(fetch, lid, "messages", {"include_logged": "true"})
     notes = indexed_rows(fetch, lid, "notes", {})
@@ -247,6 +254,12 @@ def examine(fetch, lid, now):
         relevant_files = {"listing", "agreement"} if field == "list_price" else {"agreement", "title or funds"}
         possible_changes.extend(ref for ref in files if relevant_files.intersection(ref["categories"])
                                 and (not ref["at"] or instant(ref["at"]) >= at))
+        unresolved = [entry for entry in file_records.values() if entry["review_state"] not in {originals.REVIEWED, originals.METADATA}]
+        other_ids = {ref["id"] for ref in possible_changes}
+        for entry in unresolved:
+            if entry["file_id"] not in other_ids and (entry["review_state"] == originals.CHANGED
+                    or not entry["uploaded_at"] or instant(entry["uploaded_at"]) >= at):
+                possible_changes.append(source("Leo unreviewed original", entry["file_id"], entry["uploaded_at"]))
         why = None
         permission = None
         if field == "list_price":
@@ -295,17 +308,27 @@ def examine(fetch, lid, now):
             holds.append({**item, "reason": why})
         else:
             candidates.append(item)
-    if files:
-        holds.append({"reason": "Original document pages have not been verified by this scanner", "sources": files})
+    if catalog:
+        groups = defaultdict(list)
+        for entry in sorted(file_records.values(), key=lambda row: row["file_id"]):
+            state = entry["review_state"]
+            if state != originals.REVIEWED:
+                groups[state].append({**source("Leo file", entry["file_id"], entry["uploaded_at"]), "sha256": entry.get("sha256")})
+        for state, refs in groups.items():
+            holds.append({"reason": "Original document review status", "document_status": state, "sources": refs})
+    elif files:
+        holds.append({"reason": "Original catalog unavailable; source pages not verified in this run", "sources": files})
     counts = {"messages": len(messages), "notes": len(notes), "calls": len(calls),
               "transcripts": sum(bool(row.get("transcript")) for row in calls),
               "files": len(docs["files"]), "indexed_documents": len(files)}
+    counts.update({"original_" + key: value for key, value in original_counts.items()})
     common = {"lead_id": lid, "property_address": profile.get("property_address")}
     candidates = [{**common, **item} for item in candidates]
     for item in candidates:
         item["fingerprint"] = fingerprint(item)
     return {"checked": now.isoformat(), "counts": counts, "board": board,
-            "candidates": candidates, "holds": [{**common, **item} for item in holds]}
+            "originals": file_records, "original_field_readbacks": original_readbacks,
+            "original_catalog_sha256": catalog["catalog_sha256"] if catalog else None, "candidates": candidates, "holds": [{**common, **item} for item in holds]}
 
 
 def refresh_candidate(fetch, now, candidate):
@@ -333,7 +356,9 @@ def scan(fetch, now, previous):
     population = set()
     live, batch, selected = [], [], []
     native_board = set()
+    catalog = None
     try:
+        catalog = originals.host_catalog()
         rows = pages(fetch, "leo_leads_list", {"archived": "any", "limit": 200}, "leads")
         # Leo orders by last update. An edit mid-walk can move an unseen lead ahead
         # of the paginated cursor. Repeat from the scan start and merge the delta.
@@ -360,7 +385,7 @@ def scan(fetch, now, previous):
         selected = sorted(live_set | proposals | set(batch))
         for lid in selected:
             try:
-                entry = examine(fetch, lid, now)
+                entry = examine(fetch, lid, now, catalog, ledger.get(lid))
                 ledger[lid] = entry
                 checked.append(lid)
                 for kind, count in entry["counts"].items():
@@ -376,6 +401,8 @@ def scan(fetch, now, previous):
         "coverage": {"complete": complete, "portfolio": len(population), "active_transactions": len(live),
                      "native_active_deal_report": len(native_board), "historical_selected": len(batch), "selected": len(selected), "checked": len(checked),
                      "portfolio_reviewed_to_date": len(ledger), "source_counts_this_run": dict(totals),
+                     "original_catalog": {"sha256": catalog["catalog_sha256"], "counts": catalog["counts"]}
+                                        if catalog else {"status": "not_enrolled"},
                      "limits": "Only a broker-reported current MLS list price with written seller authorization can advance. Seller closing schedules and original-document references are review-only."},
         "errors": errors, "ledger": ledger,
         "candidates": [item for lid in checked for item in ledger[lid]["candidates"]] if complete else [],
