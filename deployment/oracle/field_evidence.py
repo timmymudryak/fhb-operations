@@ -8,7 +8,10 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import hashlib
 import json
+import os
+from pathlib import Path
 import re
+from uuid import UUID
 
 
 ALIASES = {
@@ -93,7 +96,7 @@ def subject(profile, content):
     groups = list(ADDRESS_TOKEN.finditer(data))
     if any(not street.startswith(m[0]) and not m[0].startswith(street) for m in groups):
         return False
-    if not unit and re.search(r"\bunit [a-z0-9]+\b",data) and not re.search(r"\bunit [a-z0-9]+\b",street):
+    if not unit and re.search(r"\bunit (?:[a-z]\b|[a-z0-9]*\d[a-z0-9]*\b)",data) and not re.search(r"\bunit (?:[a-z]\b|[a-z0-9]*\d[a-z0-9]*\b)",street):
         return False
     # A qualifier identifying an additional property invalidates even an otherwise exact street match.
     if re.search(r"\b(?:other (?:house|property|address)|second (?:house|property)|comparable|subject to|comp at)\b",data):
@@ -111,10 +114,23 @@ def extract(text, year):
     facts = []
     if re.search(r"\b(?:example|hypothetical|comparable|other property|other house)\b",text,re.I):
         return facts
+    # A correction, completed repair, hypothetical, or a different structure cannot support an unresolved repair.
+    repair_uncertain = re.search(r"\b(?:had (?:them|the shingles?) (?:replaced|fixed|repaired)|already (?:repaired|fixed|replaced)|"
+            r"(?:fixed|repaired|replaced) (?:them|the (?:missing )?shingles?|already)|no (?:more |missing )?shingles? (?:missing|need)|"
+            r"no (?:missing|damaged) shingles?|shingles? (?:are|were) (?:all )?(?:repaired|fixed)|hypothetical|suppose|"
+            r"other (?:house|roof)|garage only)\b",text,re.I)
+    # Adjacent sentences from a single seller turn can identify the object and then describe damage.
+    if (not repair_uncertain and re.search(r"\bshingle tabs?\b.{0,180}\bblew (?:a (?:few|couple) (?:of )?(?:the )?)?(?:shingles?|tabs?) off\b",text,re.I)
+            and not re.search(r"\b(?:if|suppose|hypothetical|already repaired|no tabs were lost)\b",text,re.I)):
+        facts.append(("property_condition","Some roof shingles need repair."))
     for line in re.split(r"(?:[!?;\n]|(?<!\d)\.\s+|(?<=\d)\.\s+(?=[A-Z]))", text):
         line = line.strip().strip(".").strip()
         if not line or MODIFIERS.search(line):
             continue
+        if (not repair_uncertain and re.search(r"\b(?:shingles?|shingle tabs?)\b",line,re.I)
+                and re.search(r"\b(?:missing|need(?:s)? (?:to be )?(?:replaced|replacing|replacement)|blown off|blew (?:a (?:few|couple) (?:of )?(?:the )?)?(?:shingles?|tabs?) off)\b",line,re.I)
+                and not re.search(r"\b(?:previously repaired|fixed|replaced already|repaired already|were replaced|no missing|roof on another)\b",line,re.I)):
+            facts.append(("property_condition","Some roof shingles need repair."))
         combo = re.fullmatch(r"(?:(?:my|our|the) (?:house|home|property) has|it has)\s+(\d{1,2}) (?:bedrooms?|beds?) and (\d{1,2}(?:\.5)?) (?:bathrooms?|baths?)",line,re.I)
         if combo:
             facts.extend([("property_beds",int(combo[1])),("property_baths",float(combo[2]))])
@@ -218,11 +234,14 @@ def attributed(profile, lid, row, phone):
 
 def field_values(profile,field):
     lead=profile["lead"]
-    if field=="mortgage":
-        rows=[r for r in profile.get("additional_details",[]) if r.get("key")=="mortgage"]
+    if field in {"mortgage","property_condition"}:
+        rows=[r for r in profile.get("additional_details",[]) if r.get("key")==field]
         if len(rows)!=1:
             return None
-        return [rows[0].get("value"),(lead.get("custom_fields") or {}).get("mortgage"),profile.get("mortgage")]
+        values=[rows[0].get("value"),(lead.get("custom_fields") or {}).get(field),profile.get(field)]
+        if field=="property_condition":
+            values.extend([profile.get("condition"),lead.get("condition"),(lead.get("property_edits") or {}).get("condition")])
+        return values
     if field not in lead:
         return None
     values=[lead[field],profile.get(field)]
@@ -368,7 +387,7 @@ def screen(fetch,lid,events,now,start,underwriting=None):
         values={v for v,r in items}
         refs=sorted({(r["type"],r["id"]):r for _,r in items}.values(),key=lambda r:(r["type"],r["id"]))
         base={"lead_id":lid,"contact_id":profile["lead"].get("contact_id"),"address":profile.get("property_address"),
-              "field":"custom_fields.mortgage" if field=="mortgage" else field,"sources":refs,"read_at":profile.get("delivered_at")}
+              "field":"custom_fields."+field if field in {"mortgage","property_condition"} else field,"sources":refs,"read_at":profile.get("delivered_at")}
         if not any(r["type"] in ("messages","calls") for r in refs):
             holds.append({**base,"reason":"no original seller statement"});continue
         # A later price correction, renegotiation or ambiguous price must invalidate an earlier firm ask.
@@ -386,6 +405,17 @@ def screen(fetch,lid,events,now,start,underwriting=None):
                         ambiguous=True
             if ambiguous:
                 holds.append({**base,"reason":"seller price has a later or same-window qualification"});continue
+        if field=="property_condition":
+            earliest=min(direct_at)
+            changed=False
+            for kind,row,body,t,phone,conversation in events:
+                if kind=="notes" or instant(t)<earliest or not attributed(profile,lid,row,phone):continue
+                for line in source_statements(kind,body):
+                    if re.search(r"\b(?:shingles?|roof)\b.{0,40}\b(?:have been (?:fixed|replaced)|are fixed|were just fixed|no longer need repair)\b|"
+                                 r"\b(?:just|now|already) (?:repaired|fixed|replaced) (?:the |those |all )?(?:shingles?|roof)\b",line,re.I):
+                        changed=True
+            if changed:
+                holds.append({**base,"reason":"seller also reported a roof repair or correction"});continue
         if len(values)!=1:
             holds.append({**base,"reason":"different original values in source window"});continue
         value=next(iter(values))
@@ -403,6 +433,8 @@ def screen(fetch,lid,events,now,start,underwriting=None):
         if not matched and len(kinds)<2:
             holds.append({**base,"reason":"independent corroboration missing"});continue
         at=max((r["at"] for r in refs if r["type"] in ("messages","calls")),key=instant)
+        if field=="property_condition":
+            value=f"On {at[:10]}, the seller reported that some roof shingles needed repair."
         if field=="mortgage":
             value=f"Seller reported a mortgage balance of ${value:,.2f} on {at[:10]}."
         source_refs=refs+([parcel] if matched else [])
@@ -411,13 +443,51 @@ def screen(fetch,lid,events,now,start,underwriting=None):
             holds.append({**base,"reason":"multiple or missing source phone identities"});continue
         candidate={**base,"value":value,"before":None,"event_at":at,"sources":source_refs,
                    "phone":next(iter(seller_phones)),"evidence_from":start.isoformat(),
-                   "state":"evidence only; no authorized field writer"}
+                   "state":"verified evidence for a blank native field"}
         candidate["fingerprint"]=digest({k:candidate[k] for k in ("lead_id","contact_id","phone","address","field","value","event_at","sources")})
         candidates.append(candidate)
     return candidates,holds,True
 
 
-def scan(fetch, now, previous, *, underwriting=None):
+def history_window(fetch, now, previous, seeds):
+    """Revisit one queued source checkpoint and two portfolio records each day, including archived records."""
+    old=(previous or {}).get("historical") or {}
+    today=now.date().isoformat()
+    if old.get("date")==today:
+        return old
+    if seeds is None:
+        folder=Path(os.environ.get("FHB_CLOUD_SYSTEM","/srv/fhb/system"))/"runtime-state/cloud-jobs"
+        seedfile=folder/"field-evidence-replay.json"
+        seeds=json.loads(seedfile.read_text()) if seedfile.exists() else {"version":1,"records":[]}
+    if seeds.get("version")!=1 or not isinstance(seeds.get("records"),list):
+        raise ValueError("Invalid historical source-checkpoint index")
+    indexed=seeds["records"]
+    batch=[]
+    offset=int(old.get("seed_offset",0))
+    if indexed:
+        entry=indexed[offset%len(indexed)]
+        if set(entry)!={"lead_id","since","witnesses"} or not entry["witnesses"]:
+            raise ValueError("Historical seed must name source records, without proposed values")
+        UUID(entry["lead_id"])
+        instant(entry["since"])
+        if any(set(w)!={"type","id"} or w["type"] not in {"calls","messages","notes","slack_underwriting"} or not w["id"] for w in entry["witnesses"]):
+            raise ValueError("Historical seed has an unknown witness")
+        batch.append(entry)
+        offset=(offset+1)%len(indexed)
+    args={"limit":2,"archived":"any"}
+    if old.get("next_cursor"):
+        args["cursor"]=old["next_cursor"]
+    page=fetch("leo_leads_list",args)
+    if "next_cursor" not in page or not isinstance(page.get("leads"),list):
+        raise ValueError("Incomplete historical portfolio page")
+    for row in page["leads"]:
+        lid=str(UUID(row["id"]))
+        if any(e["lead_id"]==lid for e in batch):continue
+        batch.append({"lead_id":lid,"since":"1970-01-01T00:00:00+00:00","witnesses":[]})
+    return {"date":today,"batch":batch,"seed_offset":offset,"next_cursor":page["next_cursor"]}
+
+
+def scan(fetch, now, previous, *, underwriting=None, replay=None):
     """Read current sources and recheck native blanks. A failed pass never advances the prior cursor."""
     if now.tzinfo is None:
         raise ValueError("An aware run timestamp is required")
@@ -428,7 +498,7 @@ def scan(fetch, now, previous, *, underwriting=None):
     counts=Counter()
     result={"cursor":prior,"candidates":[],"holds":[],"coverage":{"complete":False,"from":start.isoformat(),
             "through":now.isoformat(),"counts":counts,"live_writes":0,"scope":"read-only Leo seller texts and existing call transcripts; identified human notes may corroborate",
-            "unsupported":["Slack processing requires a separately available matched underwriting archive","date-safe native Acquisitions field writer is not provisioned",
+            "unsupported":["Slack processing requires a separately available matched underwriting archive","this source reader cannot submit changes",
                            "late transcripts from calls before the overlap cannot be discovered by call modification date",
                            "ARV, MAO, official payoff, offer delivery, signature, funding, closed profit and general free-form outcomes are not derived"]}}
     try:
@@ -439,6 +509,26 @@ def scan(fetch, now, previous, *, underwriting=None):
             counts["fresh_native_profiles"]+=int(checked)
             result["candidates"].extend(candidates)
             result["holds"].extend(holds)
+        historical=history_window(fetch,now,previous,replay)
+        result["historical"]=historical
+        for checkpoint in historical["batch"]:
+            lid=checkpoint["lead_id"]
+            since=instant(checkpoint["since"])
+            past_counts=Counter()
+            past=read_sources(fetch,now,since,past_counts,lid)
+            cc,hh,checked=screen(fetch,lid,past.get(lid,[]),now,since,underwriting)
+            counts["historical_deals"]+=1
+            counts["historical_native_profiles"]+=int(checked)
+            counts["historical_source_records"]+=sum(past_counts[k] for k in PAGE_LIMIT)
+            # Broader history supersedes the daily partial view for this record.
+            result["candidates"]=[r for r in result["candidates"] if r["lead_id"]!=lid]
+            result["holds"]=[r for r in result["holds"] if r["lead_id"]!=lid]
+            for candidate in cc:
+                refs={(ref["type"],ref["id"]) for ref in candidate["sources"]}
+                if any((w["type"],w["id"]) not in refs for w in checkpoint["witnesses"]):
+                    hh.append({"lead_id":lid,"field":candidate["field"],"reason":"audited checkpoint witnesses do not support this candidate"})
+                else:result["candidates"].append(candidate)
+            result["holds"].extend(hh)
         result["cursor"]=now.isoformat()
         result["coverage"]["complete"]=True
     except (KeyError,TypeError,ValueError,RuntimeError,OSError) as error:
