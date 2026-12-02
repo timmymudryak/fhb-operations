@@ -16,7 +16,7 @@ from cris_handoffs import pages
 LIMITS = {"property_beds": (1, 30), "property_baths": (.5, 30),
           "property_sqft": (150, 65000), "property_year_built": (1700, 2200),
           "asking_price": (1, 100000000), "list_price": (1, 100000000)}
-CUSTOM = "custom_fields.mortgage"
+CUSTOM = {"custom_fields.mortgage", "custom_fields.property_condition"}
 ALIASES = {"property_beds":"bedrooms","property_baths":"bathrooms",
            "property_year_built":"yearBuilt","property_sqft":"livingArea"}
 
@@ -32,7 +32,7 @@ def same(a,b):
         return a == b
 
 def valid_value(field,value):
-    if field == CUSTOM:
+    if field in CUSTOM:
         return isinstance(value,str) and 0 < len(value.strip()) <= 1600
     if field not in LIMITS or type(value) not in (int,float):
         return False
@@ -41,12 +41,16 @@ def valid_value(field,value):
 
 def native_values(profile,field):
     lead=profile["lead"]
-    if field == CUSTOM:
-        cell=[x for x in profile["additional_details"] if x["key"]=="mortgage"]
+    if field in CUSTOM:
+        key=field.split(".",1)[1]
+        cell=[x for x in profile["additional_details"] if x["key"]==key]
         if len(cell)!=1 or "value" not in cell[0]:
-            raise ValueError("Missing native mortgage field")
-        return [cell[0]["value"],(lead.get("custom_fields") or {}).get("mortgage"),profile.get("mortgage")]
-    values=[lead[field]]
+            raise ValueError("Missing native custom field")
+        values=[cell[0]["value"],(lead.get("custom_fields") or {}).get(key),profile.get(key)]
+        if key=="property_condition":
+            values.extend((profile.get("condition"),lead.get("property_condition")))
+        return values
+    values=[lead[field],profile.get(field)]
     if field in ALIASES:
         for group in ("property_edits","property_facts"):
             obj=lead.get(group) or {}
@@ -71,9 +75,9 @@ def only_expected(before,after,field):
     b=before["lead"].copy(); a=after["lead"].copy()
     for k in ("updated_at",field):
         b.pop(k,None);a.pop(k,None)
-    if field==CUSTOM:
+    if field in CUSTOM:
         for obj in (a,b):
-            obj["custom_fields"]={k:v for k,v in (obj.get("custom_fields") or {}).items() if k!="mortgage"}
+            obj["custom_fields"]={k:v for k,v in (obj.get("custom_fields") or {}).items() if k!=field.split(".",1)[1]}
     guard=("owners","stage","board","phones","marketing","money","tags","related_contacts")
     return b==a and all(before.get(k)==after.get(k) for k in guard)
 
@@ -85,7 +89,7 @@ def record_lock(cloud):
 
 def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
     lid=str(UUID(c["lead_id"]));field=c["field"]
-    if field not in LIMITS and field!=CUSTOM:
+    if field not in LIMITS and field not in CUSTOM:
         return "held"
     journal=folder/(lid+"."+field+".json")
     if (lid,field) in earlier:
@@ -144,7 +148,7 @@ def run_enrolled(cloud,fetch,now,execution):
     if settings.get("operation")!="verified-blank-native-fields-v1":
         raise ValueError("Unknown field enrollment")
     allowed=set(settings["fields"])
-    if not allowed or allowed-set(LIMITS)-{CUSTOM}:
+    if not allowed or allowed-set(LIMITS)-CUSTOM:
         raise ValueError("Unexpected enrolled fields")
     folder=cloud/"field-writes";folder.mkdir(mode=0o700,exist_ok=True)
     if (folder/"review-required.json").exists():
