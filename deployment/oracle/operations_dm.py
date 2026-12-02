@@ -14,10 +14,11 @@ from urllib.request import Request, build_opener
 from uuid import UUID, uuid5, NAMESPACE_URL
 from zoneinfo import ZoneInfo
 
-from cris_handoffs import HOLD, SHOW, STOP, YES, instant, pages, seller_result, visit_candidates, visit_result
+from cris_handoffs import HOLD, SHOW, STOP, YES, instant, explicit_slot, pages, seller_result, visit_candidates, visit_result
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'outputs/FHB Operations Studio/engine'))
 from leo_http import SameOriginOnly,direct_reader
+from record_upkeep import ASK,seller_pairs,TC_RECEIPTS,PLATFORM,property_zone,safe_confirmation,tc_snapshot,tc_evidence,fresh_slot,reconcile_showing,write_showing
 TEAM="T06GCSTE2UX"
 TIM="U0AEB0ATT89"
 DM="D0AEB0BL9KK"
@@ -36,9 +37,10 @@ def digest(value):
 def issue(owner,summary,lid=None,address=None):
     return {"owner":owner,"summary":summary,"lead":lid,"address":address}
 
-def scan(fetch,previous,now):
+def scan(fetch,previous,now,board_data=None):
     since=(instant(previous["checked"])-timedelta(minutes=5) if previous else now-timedelta(days=3))
-    board={r["lead_id"]:r for r in fetch('leo_reports_active_deals',{})['deals']}
+    board_data=board_data or fetch('leo_reports_active_deals',{})
+    board={r['lead_id']:r for r in board_data['deals']}
     visits=pages(fetch,'leo_appointments_list',{'from':now.isoformat(),'limit':200},'appointments')
     signals=previous.get('signals',{}).copy()
     for tool,field in [('leo_messages_list','messages'),('leo_notes_list','notes')]:
@@ -47,7 +49,11 @@ def scan(fetch,previous,now):
             k=field+':'+r['id']; signals.pop(k,None)
             lid=r.get('leadId') or r.get('lead_id')
             body=r.get('body') or ''
-            if lid not in board or not SHOW.search(body):continue
+            if lid not in board:continue
+            if field=='messages' and r.get('direction')=='outbound' and SHOW.search(body) and ASK.search(body):
+                if not r.get('logged') and not r.get('isReaction'):
+                    signals[k]={'id':r['id'],'lead':lid,'body':body,'contact':r.get('contactId'),'source':'dialogue','created':r['createdAt']}
+            if not SHOW.search(body):continue
             if field=='messages' and (r.get('direction')!='inbound' or r.get('logged') or r.get('isReaction')):continue
             if not (YES.search(body) or STOP.search(body)):continue
             signals[k]={'id':r['id'],'lead':lid,'body':body,'contact':r.get('contactId'),'source':field,'created':r.get('createdAt') or r.get('created_at') or now.isoformat()}
@@ -73,30 +79,103 @@ def scan(fetch,previous,now):
                     summary=seller['summary']+(' Clock starts at '+label+'.' if label else '')
                     report['issues']['seller:'+lid]=issue(seller['owner'],summary,lid,row['address'])
             if not (apps or candidates):continue
-            zone=ZoneInfo(profile['lead']['timezone'])
+            zone=property_zone(profile['lead'])
+            if not zone:
+                report['ambiguous_showings']+=1
+                continue
             people={profile['contact']['id']}|{c.get('contact_id') for c in profile.get('related_contacts',[]) if c.get('role') in {'realtor','agent','seller','buyer'}}
-            trusted=[r for r in candidates if r['source']=='notes' or r.get('contact') in people]
+            trusted=[r for r in candidates if r['source']=='notes' or (r['source']=='messages' and r.get('contact') in people)]
+            dialogue=[r for r in candidates if r['source']=='dialogue' and r['contact']==profile['contact']['id'] and ASK.search(r['body'])
+                      and instant(r['created'])>=now-timedelta(days=30) and (explicit_slot(r['body'],zone,r['created']) or now-timedelta(days=1))>=now]
+            paired=[]
+            if dialogue:
+                since_request=min(instant(r['created']) for r in dialogue)-timedelta(minutes=1)
+                thread=pages(fetch,'leo_messages_list',{'lead_id':lid,'since':since_request.isoformat(),'limit':100},'messages')
+                paired=seller_pairs(thread,lid,profile['contact']['id'],zone,now)
+
             slots,unknown=visit_candidates(apps,trusted,zone,now)
             report['ambiguous_showings']+=unknown
-            if not slots:continue
+            if not (slots or paired):continue
             native=fetch('leo_lead_showings_list',{'id':lid})['showings']
+            for entry in paired:
+                at=instant(entry['at'])
+                entry['state']=visit_result(at,native,zone,now)
+                report['showings'][lid+':'+entry['at']]=entry
             for at,source,reference in slots:
                 key=lid+':'+at.isoformat()
                 uncertain=any(STOP.search(r['body']) and instant(r['created'])<=at and
                     (r['id']!=reference) and (not explicit_other_date(r['body'],zone,at)) for r in trusted)
                 state='Verify cancellation or new time' if uncertain else visit_result(at,native,zone,now)
-                report['showings'][key]={'state':state,'at':at.isoformat(),'source':source,'ref':reference}
-                if state!='Time recorded':
-                    when=at.astimezone(zone).strftime('%b %d at %I:%M %p %Z')
-                    msg={'Missing showing':'Confirmed visit has no matching Leo showing time. Verify the visitor and log the showing.',
-                         'Verify showing status':'The visit time matches a Leo showing with a conflicting or pending status. Verify it.',
-                         'Verify cancellation or new time':'A possible cancellation or time change also appears in Leo. Reconcile before logging the visit.'}[state]
-                    report['issues']['show:'+key]=issue('Cris',when+'. '+msg,lid,row['address'])
+                evidence=next((a for a in apps if a['id']==reference),None)
+                if evidence:
+                    body=(evidence.get('title') or '')+' '+(evidence.get('notes') or '')
+                    recorded=evidence.get('createdAt')
+                    primary=False
+                else:
+                    evidence=next(r for r in trusted if r['id']==reference)
+                    body=evidence['body']
+                    recorded=evidence['created']
+                    primary=evidence['source']=='messages' and evidence['contact']==profile['contact']['id']
+                platform=PLATFORM.search(body)
+                entry={'state':state,'at':at.isoformat(),'lead':lid,'zone':zone.key,'source':source,'ref':reference,
+                       'recorded':recorded,'approval':bool(recorded and safe_confirmation(body,primary)),
+                       'platform':platform.group(0) if platform else None}
+                # Prefer the source that actually documents seller or platform approval.
+                prior=report['showings'].get(key)
+                if not prior or (entry['approval'] and not prior['approval']):report['showings'][key]=entry
         except (KeyError,ValueError,RuntimeError,TimeoutError,OSError,TypeError) as error:
             report['reads_incomplete'].append(lid)
             for k,v in previous.get('issues',{}).items():
-                if v.get('lead')==lid:report['issues'][k]=v
+                if v.get('lead')==lid and not k.startswith('show:'):report['issues'][k]=v
     return report
+
+def refresh_checklists(folder,fetch,board,now):
+    path=folder/'tc-checklists.json'
+    previous=read(path,{})
+    snapshot=tc_snapshot(board,previous,now)
+    rebuild=not previous.get('reconciled') or now-instant(previous['reconciled'])>=timedelta(days=1)
+    cutoff=now-timedelta(days=30)
+    since=cutoff if rebuild else max(cutoff,instant(previous['checked'])-timedelta(minutes=5))
+    notes=pages(fetch,'leo_notes_list',{'updated_since':since.isoformat(),'limit':200},'notes')
+    receipts={} if rebuild else {k:v for k,v in previous.get('notes',{}).items() if instant(v['createdAt'])>=cutoff}
+    for row in notes:
+        receipts.pop(row['id'],None)
+        if row.get('leadId') not in snapshot['files'] or not row.get('createdAt') or instant(row['createdAt'])<cutoff:continue
+        if not any(re.fullmatch(p+r'[.!]?',(row.get('body') or '').strip(),re.I) for _,p in TC_RECEIPTS):continue
+        receipts[row['id']]={k:row[k] for k in ('id','leadId','createdAt','body')}
+    snapshot['notes']=receipts
+    snapshot['reconciled']=now.isoformat() if rebuild else previous['reconciled']
+    by_lead={}
+    for note in receipts.values():by_lead.setdefault(note['leadId'],[]).append(note)
+    appointments=pages(fetch,'leo_appointments_list',{'from':now.isoformat(),'limit':200},'appointments')
+    snapshot['supported_open_steps']=tc_evidence(snapshot,by_lead,appointments,now)
+    save(path,snapshot)
+
+
+def maintain_showings(folder,fetch,report,now):
+    path=folder/'showing-write-receipts.json'
+    ledger=read(path,{})
+    for slot in report['showings'].values():
+        if slot['lead'] in report['reads_incomplete']:continue
+        wall=instant(slot['at']).astimezone(ZoneInfo(slot['zone'])).strftime('%Y-%m-%dT%H:%M')
+        prior=ledger.get(slot['lead']+':'+wall)
+        if slot['state']!='Missing showing':
+            if prior and prior['state']=='Pending':
+                slot['upkeep']=reconcile_showing(slot['lead'],slot,fetch,write_showing,ledger,lambda:save(path,ledger),now)
+            continue
+        if not slot['approval']:
+            slot['upkeep']='Review seller approval'
+            continue
+        try:
+            if not fresh_slot(fetch,slot['lead'],slot,now):
+                slot['upkeep']='Review changed or conflicting evidence'
+                continue
+            slot['upkeep']=reconcile_showing(slot['lead'],slot,fetch,write_showing,ledger,lambda:save(path,ledger),now)
+        except (KeyError,OSError,RuntimeError,ValueError):
+            slot['upkeep']='Write or readback needs verification'
+    # Keep uncertainty and the proof on Oracle. Showing paperwork is not a DM.
+    return ledger
+
 
 def explicit_other_date(body,zone,at):
     from cris_handoffs import explicit_slot
@@ -153,6 +232,12 @@ def notify(folder,current,health,backup):
     token=key_from_file(token_path)
     identity=slack('auth.test',token,{})
     if identity.get('team_id')!=TEAM or identity.get('user_id')!=TIM:raise ValueError('Unexpected Slack identity')
+    # Retire the old showing reminders, including a retry queued before deployment.
+    if any(k.startswith('show:') for k in ledger['sent']) or any(
+            k.startswith('show:') for k in (ledger.get('pending') or {}).get('updates',{})):
+        ledger['sent']={k:v for k,v in ledger['sent'].items() if not k.startswith('show:')}
+        ledger.pop('pending',None)
+        save(path,ledger)
     first=not ledger.get('started')
     items={k:digest(v) for k,v in current.items()}
     while True:
@@ -201,19 +286,28 @@ def main():
             if r.get('complete') and instant(r['finished'])>=now-timedelta(days=2):
                 detail={'signed':'Fresh signed-deal read completed.','backup':'Encrypted GitHub backup verified.','both':'Fresh signed-deal read and encrypted backup verified.'}[r['mode']]
                 jobs['request:'+key]=issue('Operations','Requested check '+key+' completed. '+detail)
+        tc_ok=False
         try:
-            report=scan(direct_reader(Path(os.environ['FHB_LEO_READ_KEY_FILE'])),previous,now)
+            fetch=direct_reader(Path(os.environ['FHB_LEO_READ_KEY_FILE']))
+            board=fetch('leo_reports_active_deals',{})
+            try:
+                refresh_checklists(folder,fetch,board,now)
+                tc_ok=True
+            except (KeyError,TypeError,ValueError,RuntimeError,OSError):
+                tc_ok=False
+            report=scan(fetch,previous,now,board)
+            maintain_showings(folder,fetch,report,now)
             save(path,report)
             if report['reads_incomplete']:jobs['source:partial']=issue('Operations',str(len(report['reads_incomplete']))+' Leo file(s) could not be checked completely. Oracle will retry.')
         except (KeyError,ValueError,OSError,RuntimeError) as error:
             report=previous
             jobs['source:error']=issue('Operations','The seller and showing evidence read is incomplete. Oracle will retry.')
-        current={**report.get('issues',{}),**jobs}
+        current={k:v for k,v in {**report.get('issues',{}),**jobs}.items() if not k.startswith('show:')}
         # Identical evidence-review counts stay quiet. Direct owner decisions appear above.
         if health.get('awaitingReview'):
             jobs['desk:review']=issue('Operations',str(health['awaitingReview'])+' of '+str(health.get('monitored','?'))+' signed files need evidence review before ownership can be confirmed.')
             current['desk:review']=jobs['desk:review']
-        result={'at':now.isoformat(),'delivery':'Pending','issues':len(current),'board':report.get('board_count'),'sellers':len(report.get('sellers',{})),'showing_slots':len(report.get('showings',{})),'source_ok':'source:error' not in current,'partial':len(report.get('reads_incomplete',[]))}
+        result={'at':now.isoformat(),'tc_current':tc_ok,'delivery':'Pending','issues':len(current),'board':report.get('board_count'),'sellers':len(report.get('sellers',{})),'showing_slots':len(report.get('showings',{})),'source_ok':'source:error' not in current,'partial':len(report.get('reads_incomplete',[]))}
         try:
             result['delivery']=notify(folder,current,health,backup)
         finally:
