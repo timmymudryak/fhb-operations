@@ -1,4 +1,8 @@
 import contextlib
+import gzip
+import hashlib
+import shutil
+import sqlite3
 import io
 import json
 from pathlib import Path
@@ -67,6 +71,81 @@ class RehearsalTest(unittest.TestCase):
         with patch.object(backup,"gh",side_effect=[pending,json.dumps(run),json.dumps(jobs)]), patch.object(backup.time,"sleep") as sleep:
             self.assertTrue(backup.restored("123"))
             sleep.assert_called_once()
+
+    def source_fixture(self,cloud):
+        daily=cloud/"daily-evidence";daily.mkdir(parents=True)
+        fname="2026-12-02.101.acquisitions.json.gz"
+        (daily/fname).write_bytes(gzip.compress(b'{"candidates":[],"holds":[]}'))
+        scan={"sources":{"acquisitions":{"artifact":fname,"sha256":backup.file_hash(daily/fname)}},
+              "last_complete":{"receipt":"2026-12-02.101.receipt.json"}}
+        (daily/"state.json").write_text(json.dumps(scan))
+        (daily/"2026-12-02.101.receipt.json").write_text("{}")
+        slack=cloud/"underwriting-slack";(slack/"threads").mkdir(parents=True)
+        ts="1780958925.919059"
+        thread='threads/'+ts+'.'+'a'*64+'.json.gz'
+        (slack/thread).write_bytes(gzip.compress(b'{"text":"private test evidence"}'))
+        (slack/"index.json").write_text(json.dumps({"threads":{ts:{"artifact":thread,"sha256":backup.file_hash(slack/thread)}}}))
+        (cloud/"field-writes").mkdir()
+        (cloud/"field-writes/review-required.json").write_text("{}")
+        (cloud/"field-writer-enrollment.json").write_text('{"private":"do not export"}')
+        (cloud/"daily-evidence/scan.lock").touch()
+        (slack/"credentials.json").write_text("do not export")
+        return daily
+
+    def test_daily_coverage_uses_allowlisted_private_sources_and_stable_digests(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);cloud=root/"cloud-jobs";daily=self.source_fixture(cloud)
+            captured=backup.evidence_manifest(cloud)
+            self.assertEqual(len(captured),6)
+            self.assertFalse(any("enrollment" in k or "credentials" in k or "lock" in k for k in captured))
+            with patch.object(backup,"saved_inputs_stamp",return_value=[]):
+                start,_=backup.evidence_stamp({"runtime":root})
+                (daily/"health.json").write_text('{"status":"Complete"}')
+                changed,_=backup.evidence_stamp({"runtime":root})
+                self.assertNotEqual(start,changed)
+            (daily/"2026-12-02.101.acquisitions.json.gz").write_bytes(b"wrong")
+            with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
+
+    def test_no_readthrough_symlink_or_dangling_source_pointer(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);cloud=root/"cloud-jobs";daily=self.source_fixture(cloud)
+            (daily/"health.json").symlink_to(cloud/"field-writer-enrollment.json")
+            with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
+            (daily/"health.json").unlink()
+            (cloud/"underwriting-slack/index.json").write_text(json.dumps({"threads":{"1780958925.919059":{"artifact":"../elsewhere","sha256":"invalid"}}}))
+            with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
+
+    def test_actual_age_roundtrip_recovers_source_files_without_credentials(self):
+        age=shutil.which("age") or str(Path.home()/".local/bin/age")
+        keygen=shutil.which("age-keygen") or str(Path.home()/".local/bin/age-keygen")
+        if not Path(age).is_file() or not Path(keygen).is_file():
+            self.skipTest("Real age binary unavailable")
+        from backup import unpack
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);cloud=root/"runtime/cloud-jobs";self.source_fixture(cloud)
+            expected=backup.evidence_manifest(cloud)
+            def base(cfg,stage):
+                f=stage/"foundation";f.mkdir()
+                with sqlite3.connect(f/"FHB.sqlite") as db:db.execute("create table demo(id)")
+                (stage/"manifest.json").write_text(json.dumps({"schema":1,"leo_at":"2026-12-02T20:00:00Z","files":{"foundation/FHB.sqlite":backup.file_hash(f/"FHB.sqlite")}}))
+            identity=root/"test.key"
+            subprocess.run([keygen,"-o",str(identity)],capture_output=True,check=True)
+            public=subprocess.check_output([keygen,"-y",str(identity)],text=True).strip()
+            (root/"recovery-recipient.txt").write_text(public)
+            target=root/"packed.age"
+            with patch.object(backup,"ROOT",root), patch.object(backup,"assemble",side_effect=base):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    backup.seal_host(target,{"runtime":root/"runtime"},expected)
+            self.assertTrue(target.read_bytes().startswith(b"age-encryption.org/"))
+            plain=root/"plain.tgz"
+            subprocess.run([age,"-d","-i",str(identity),"-o",str(plain),str(target)],capture_output=True,check=True)
+            checked=root/"verified"
+            with contextlib.redirect_stdout(io.StringIO()):unpack(plain,checked)
+            restored=root/"replacement-state"
+            self.assertEqual(backup.recover_evidence(checked,restored),len(expected))
+            self.assertEqual(backup.evidence_manifest(restored),expected)
+            self.assertFalse((restored/"field-writer-enrollment.json").exists())
+            with self.assertRaises(ValueError):backup.recover_evidence(checked,restored)
 
     def test_skipped_recovery_job_is_not_a_verified_restore(self):
         run = {"id": 123, "path": ".github/workflows/recovery.yml", "event": "workflow_dispatch",
