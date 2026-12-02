@@ -22,6 +22,9 @@ class RehearsalTest(unittest.TestCase):
         self.assertIsNotNone(backup.JOURNAL.fullmatch(name+".json"))
         self.assertIsNotNone(backup.JOURNAL.fullmatch(name+".2026-12-02T23-20-06.123456+00-00.presubmit.json"))
         self.assertIsNone(backup.JOURNAL.fullmatch(name+".credentials.json"))
+        self.assertTrue(backup.REVIEWED_IMPORT.fullmatch("a"*64+".receipt.json"))
+        self.assertTrue(backup.REVIEWED_IMPORT.fullmatch("reviewed-six-native-text-fields.json"))
+        self.assertFalse(backup.REVIEWED_IMPORT.fullmatch("field-writer-enrollment.json"))
 
     def test_retry_restores_the_same_release_and_skips_verified_inputs(self):
         with tempfile.TemporaryDirectory() as folder:

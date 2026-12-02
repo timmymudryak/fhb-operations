@@ -100,7 +100,7 @@ def check(snapshot, summary=None):
                     for lane in ("acquisitions","transactions"):
                         found=int(receipt["sources"][lane]["candidates"])
                         counts+=f" {lane.capitalize()} candidates: {found}."
-            journals=list((restored/"field-writes").glob("*.json"))
+            journals=list((restored/"field-writes").glob("*.json"))+list((restored/"reviewed-field-once").glob("*.receipt.json"))
             verified=sum(json.loads(j.read_text()).get("status")=="Verified" for j in journals)
             counts+=f" Verified native field edits in the recovered Oracle journal: {verified}."
     if summary:
