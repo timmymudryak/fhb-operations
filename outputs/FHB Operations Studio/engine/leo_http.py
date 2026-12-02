@@ -7,13 +7,12 @@ from pathlib import Path
 import stat
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 BASE = "https://api.leo.sm3marketing.com/v1"
 ROUTES = {
-    "leo_users_list": ("users", {"status"}),
     "leo_tasks_list": ("tasks", {"lead_id","status","limit","cursor"}),
     "leo_leads_list": ("leads", {"archived", "updated_since", "limit", "cursor"}),
     "leo_contacts_list": ("contacts", {"updated_since", "limit", "cursor"}),
@@ -21,7 +20,7 @@ ROUTES = {
     "leo_reports_active_deals": ("reports/active-deals", set()),
     "leo_lead_get": ("leads/{id}", set()),
     "leo_notes_list": ("notes", {"lead_id","updated_since","limit","cursor"}),
-    "leo_messages_list": ("messages", {"lead_id","contact_id","direction","since","updated_since","include_logged","limit","cursor"}),
+    "leo_messages_list": ("messages", {"lead_id","contact_id","since","updated_since","include_logged","limit","cursor"}),
     "leo_calls_list": ("calls", {"lead_id","since","include","limit","cursor"}),
     "leo_lead_files_list": ("leads/{id}/files", set()),
     "leo_appointments_list": ("appointments", {"lead_id","from","limit","cursor"}),
@@ -76,12 +75,31 @@ def wait_seconds(hint, attempt):
 
 
 def direct_reader(path, *, opener=None, sleep=time.sleep):
-    key=key_from_file(path)
+    return authenticated_reader({"X-Leo-Api-Key":key_from_file(path)}, opener, sleep)
+
+
+def desktop_full_page_reader():
+    """Retry a clipped desktop tool response through the same Leo account and origin."""
+    try:
+        import tomllib
+    except ImportError:  # The installed macOS Python 3.9 includes pip's TOML reader.
+        from pip._vendor import tomli as tomllib
+    connection=tomllib.loads((Path.home()/".codex/config.toml").read_text(encoding="utf-8"))["mcp_servers"]["leo"]
+    origin=urlsplit(connection["url"])
+    if (origin.scheme,origin.netloc)!=(urlsplit(BASE).scheme,urlsplit(BASE).netloc):
+        raise ValueError("The configured Leo connection is not on the authorized API host.")
+    bearer=connection.get("http_headers",{}).get("Authorization","")
+    if not bearer.startswith("Bearer ") or not bearer[7:].strip():
+        raise ValueError("The configured Leo connection has no reusable authorization.")
+    return authenticated_reader({"Authorization":bearer}, None, time.sleep)
+
+
+def authenticated_reader(headers, opener, sleep):
     transport=opener or build_opener(SameOriginOnly())
 
     def fetch(name, args):
         url=endpoint(name,args)
-        request=Request(url,method="GET",headers={"Accept":"application/json","X-Leo-Api-Key":key})
+        request=Request(url,method="GET",headers={"Accept":"application/json",**headers})
         for attempt in range(4):
             try:
                 with transport.open(request,timeout=55) as response:
