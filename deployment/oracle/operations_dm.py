@@ -313,6 +313,12 @@ def main():
             except (OSError,RuntimeError,TypeError,ValueError,KeyError):
                 outcomes={"checked":now.isoformat(),"state":"Incomplete"}
             save(folder/"showing-outcomes-health.json",outcomes)
+            from pending_showings import maintain as maintain_requests
+            try:
+                pending=maintain_requests(folder,fetch,board,datetime.now(timezone.utc),read,save)
+            except (OSError,RuntimeError,TypeError,ValueError,KeyError):
+                pending={"checked":now.isoformat(),"state":"Incomplete"}
+            save(folder/"pending-showings-health.json",pending)
             if report['reads_incomplete']:jobs['source:partial']=issue('Operations',str(len(report['reads_incomplete']))+' Leo file(s) could not be checked completely. Oracle will retry.')
         except (KeyError,ValueError,OSError,RuntimeError) as error:
             report=previous
