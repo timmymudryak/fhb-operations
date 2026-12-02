@@ -13,6 +13,7 @@ from uuid import UUID
 
 BASE = "https://api.leo.sm3marketing.com/v1"
 ROUTES = {
+    "leo_users_list": ("users", {"status"}),
     "leo_tasks_list": ("tasks", {"lead_id","status","limit","cursor"}),
     "leo_leads_list": ("leads", {"archived", "updated_since", "limit", "cursor"}),
     "leo_contacts_list": ("contacts", {"updated_since", "limit", "cursor"}),
@@ -20,7 +21,7 @@ ROUTES = {
     "leo_reports_active_deals": ("reports/active-deals", set()),
     "leo_lead_get": ("leads/{id}", set()),
     "leo_notes_list": ("notes", {"lead_id","updated_since","limit","cursor"}),
-    "leo_messages_list": ("messages", {"lead_id","contact_id","since","updated_since","include_logged","limit","cursor"}),
+    "leo_messages_list": ("messages", {"lead_id","contact_id","direction","since","updated_since","include_logged","limit","cursor"}),
     "leo_calls_list": ("calls", {"lead_id","since","include","limit","cursor"}),
     "leo_lead_files_list": ("leads/{id}/files", set()),
     "leo_appointments_list": ("appointments", {"lead_id","from","limit","cursor"}),
