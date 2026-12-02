@@ -126,7 +126,7 @@ def property_roots(read):
         if cursor:args["cursor"]=cursor
         page=read("leo_leads_list",args)
         for row in page["leads"]:
-            address=row.get("property_address") or row.get("address") or ""
+            address=row.get("property_address") or row.get("propertyAddress") or row.get("address") or ""
             lid=row.get("id") or row.get("lead_id")
             if address and lid:result.setdefault(" ".join(re.findall(r"[a-z0-9]+",address.casefold())),set()).add(str(UUID(lid)))
         cursor=page.get("next_cursor")
