@@ -91,6 +91,7 @@ class DivergentReadback(RuntimeError):
     """Another native field or outward activity changed during a submitted write."""
 
 def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
+    from field_browser import retryable_presubmit
     lid=str(UUID(c["lead_id"]));field=c["field"]
     if field not in LIMITS and field not in CUSTOM:
         return "held"
@@ -104,7 +105,7 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
         # Only pre-submit transport/lock failures can be tried with entirely fresh proof.
         # A lost UI response or a possible submission always follows the read-only path.
         if (entry.get("status")=="No submission" and entry.get("submitted") is False
-                and entry.get("reason") in {"service browser is in use","current native identity or field read unavailable"}):
+                and retryable_presubmit(entry.get("reason"))):
             save(folder/(journal.stem+"."+entry["at"].replace(":","-")+".presubmit.json"),entry)
             entry={}
         if entry and entry.get("status")!="Submitted":

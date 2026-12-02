@@ -195,7 +195,7 @@ def process(row,mode,fetch):
         after=read()
         valid=(field_browser.native_state(req,after)=="matches" and unchanged(entry["before"],after,field)
                and activity(fetch,lid,entry["cut"])==entry["baseline"])
-        entry.update(status="Verified" if valid else "Unverified",after=after);atomic(journal,entry)
+        entry.update(status="Verified" if valid else "Unverified",after=after,verified_at=datetime.now(timezone.utc).isoformat());atomic(journal,entry)
         return {"state":entry["status"],"submitted":False}
     if state!="blank":return {"state":state,"submitted":False}
     cut=datetime.now(timezone.utc).isoformat()
@@ -209,7 +209,7 @@ def process(row,mode,fetch):
         return outcome
     after=read();later=activity(fetch,lid,cut)
     valid=field_browser.native_state(req,after)=="matches" and unchanged(before,after,field) and effects==later
-    entry.update(status="Verified" if valid else "Unverified",after=after,after_activity=later,result=outcome)
+    entry.update(status="Verified" if valid else "Unverified",after=after,after_activity=later,result=outcome,verified_at=datetime.now(timezone.utc).isoformat())
     atomic(journal,entry)
     return {"state":entry["status"],"submitted":True}
 
