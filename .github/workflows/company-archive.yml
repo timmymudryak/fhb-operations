@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && startsWith(inputs.archive, 'operations-archive-')
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && !startsWith(inputs.archive, 'leo-native-evidence-')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
