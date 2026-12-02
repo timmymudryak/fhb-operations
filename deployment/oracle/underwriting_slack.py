@@ -33,6 +33,8 @@ def for_lead(lead_id):
         if not TS.fullmatch(ts):
             raise ValueError("Unexpected thread reference")
         item=data["threads"][ts]
+        if item.get("excluded"):
+            continue
         blob=(p/item["artifact"]).read_bytes()
         if hashlib.sha256(blob).hexdigest()!=item["sha256"]:
             raise ValueError("Underwriting archive checksum differs")
@@ -112,18 +114,22 @@ def sync():
         marker=[parent.get("latest_reply"),parent.get("reply_count",0),(parent.get("edited") or {}).get("ts")]
         # Rotate a full re-read as replies may be edited without a new latest_reply.
         last=data.get("live_day_by_thread",{}).get(ts)
-        if ref.get("marker")==marker and last and (datetime.fromisoformat(day)-datetime.fromisoformat(last)).days<7:continue
+        if not ref.get("excluded") and ref.get("marker")==marker and last and (datetime.fromisoformat(day)-datetime.fromisoformat(last)).days<7:continue
         existing=json.loads(gzip.decompress((p/ref["artifact"]).read_bytes()))
         messages=all_messages(fetch,"conversations.replies",{"channel":CHANNEL,"ts":ts})
         if not messages or messages[0]["ts"]!=ts or len(messages)-1!=int(parent.get("reply_count",0)):
             raise ValueError("Incomplete or changing underwriting thread")
         if any(m.get("thread_ts",ts)!=ts for m in messages):raise ValueError("Mixed underwriting thread")
         if not existing.get("root_text") or existing["root_text"].strip()!=parent.get("text","").strip():
+            data["threads"][ts]={**ref,"excluded":"Root address or identity changed"}
+            atomic(index,data)
             unmatched+=1;continue
         existing["messages"]=[{k:m.get(k,"") for k in ("ts","user","text")} for m in sorted(messages,key=lambda m:Decimal(m["ts"]))]
         ref={**save_thread(p,existing),"marker":marker}
         data["threads"][ts]=ref;data.setdefault("live_day_by_thread",{})[ts]=day;updated+=1
         atomic(index,data)
+    for ts in set(data["threads"])-visible:
+        data["threads"][ts]["excluded"]="Original thread no longer visible"
     data.update(live_at=datetime.now(timezone.utc).isoformat(),live_date=day,unmatched_parents=unmatched,missing_historical=len(set(data["threads"])-visible))
     atomic(index,data)
     return {"status":"Current matched threads","threads":len(visible),"refreshed":updated,"unmatched_parents":unmatched,
