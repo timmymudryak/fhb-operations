@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime,timezone
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"deployment/oracle"))
-from showing_outcomes import matching,proof,trusted
+from showing_outcomes import matching,proof,trusted,maintain
 from tc_writer import contemporaneous
 
 class ShowingOutcomes(unittest.TestCase):
@@ -34,6 +34,32 @@ class ShowingOutcomes(unittest.TestCase):
             with self.subTest(field=field):
                 old=copy.deepcopy(self.show);self.show[field]=value;self.assertIsNone(self.make());self.show=old
         self.seller["contactId"]="different";self.assertIsNone(self.make())
+    def test_late_seller_contradiction_holds_write_and_flags_existing_one(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        late = {**self.seller, "id": "denial", "direction": "inbound", "status": "received",
+                "createdAt": "2026-12-02T00:00:00Z", "body": "They were turned away."}
+        seller_rows = [self.seller, late]
+        def fetch(name, args):
+            if name == "leo_messages_list":
+                return {"messages": self.rows if "contact_id" in args else seller_rows, "next_cursor": None}
+            return self.fetch(name, args)
+        self.assertIsNone(proof(fetch, self.board, self.rows, self.done, self.provider, self.now))
+        for changes in ({"contactId":"other"}, {"leadId":"other"}, {"logged":True}, {"createdAt":"2026-11-29T20:00:00Z"}):
+            seller_rows[1] = {**late, **changes}
+            self.assertIsNotNone(proof(fetch, self.board, self.rows, self.done, self.provider, self.now))
+        seller_rows[1] = late
+        entry = {"lead":"l","showing":"s","before":self.show,"state":"Verified"}
+        book = {"d": entry}
+        with TemporaryDirectory() as tmp, patch("showing_outcomes.update") as writer:
+            for _ in range(2):
+                result = maintain(Path(tmp), fetch, self.board, self.now,
+                                  lambda p, default: self.provider if "provider" in p.name else book,
+                                  lambda p, data: None)
+                self.assertEqual(result["review"], 1)
+            self.assertEqual(entry["review_sources"], ["denial"])
+            writer.assert_not_called()
+
     def test_historical_ticks_and_date_boundaries(self):
         for stamp,allow in [("2026-12-02T17:54:00Z",True),("2026-12-01T18:00:00Z",False),("2026-12-02T18:30:00Z",False),(None,False)]:
             self.assertEqual(contemporaneous(stamp,self.now,{"property_state":"MN"}),allow)
