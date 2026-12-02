@@ -1,10 +1,17 @@
 import copy
+import runpy
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"deployment/oracle"))
 from tc_writer import cma_proof, DECISION, eligible
+
+
+class ScheduledEntryPoint(unittest.TestCase):
+    def test_handoff_module_loads_without_starting_a_job(self):
+        path = Path(__file__).resolve().parents[1] / "deployment/oracle/operations_dm.py"
+        self.assertTrue(callable(runpy.run_path(str(path))["main"]))
 
 
 class Proof(unittest.TestCase):

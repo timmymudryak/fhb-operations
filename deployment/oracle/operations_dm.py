@@ -304,7 +304,6 @@ def main():
                     save(folder/'tc-writer-health.json',{"at":now.isoformat(),**tc_writer_result})
             except (KeyError,TypeError,ValueError,RuntimeError,OSError):
                 tc_ok=False
-        tc_writer_result={"status":"Awaiting enrollment"}
             report=scan(fetch,previous,now,board)
             maintain_showings(folder,fetch,report,now)
             save(path,report)
