@@ -1,0 +1,24 @@
+{
+  "display_information": {
+    "name": "FHB Underwriting Evidence",
+    "description": "Read the underwriting channel for matched Leo property evidence."
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "FHB Underwriting Evidence",
+      "always_online": false
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "channels:history"
+      ]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

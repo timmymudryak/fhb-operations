@@ -45,6 +45,8 @@ def for_lead(lead_id):
     return out
 
 def client(key):
+    if not key.startswith("xoxb-"):
+        raise ValueError("The underwriting reader needs its own channel-member bot")
     transport=build_opener(SameOriginOnly())
     def fetch(method,args):
         if method not in ("auth.test","conversations.history","conversations.replies"):
@@ -57,8 +59,7 @@ def client(key):
             scopes={x.strip() for x in resp.headers.get("x-oauth-scopes","").split(",") if x.strip()}
         if not data.get("ok"):
             raise RuntimeError("Slack underwriting read was denied or unavailable")
-        if method=="auth.test" and (data.get("team_id")!=WORKSPACE or not scopes or not scopes.issubset(
-                {"channels:history","groups:history","identify"}) or not scopes.intersection({"channels:history","groups:history"})):
+        if method=="auth.test" and (data.get("team_id")!=WORKSPACE or not data.get("bot_id") or scopes!={"channels:history"}):
             raise ValueError("Unexpected underwriting Slack grant")
         return data
     return fetch
