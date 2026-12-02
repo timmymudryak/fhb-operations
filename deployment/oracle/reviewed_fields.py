@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 from uuid import UUID
 
-PACKAGE_HASH="c259bcd4d59b3e59962b4b6e96a6117de3386c80c49d3743890aa4f7b352d441"
+PACKAGE_HASH="8a86121cc11dc80e8c0e2aa2549164a26998edff8b208191b1cc590a3db9aac3"
 OWNER_HASH={
     "9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b":"9ad8512a68ccd9dbdade65a3bfca142d9a27b50ca5b99c78e5decb9779712c5e",
     "eaff296c4a953e1270e2fd24bf849425e2e1ca759526c97acb9ca13a3850b929":"9fb45c0d7189faee061c11390d6cd0dc2846668d409a5950ddcf55406a6f7902",
