@@ -150,6 +150,7 @@ def refresh_checklists(folder,fetch,board,now):
     appointments=pages(fetch,'leo_appointments_list',{'from':now.isoformat(),'limit':200},'appointments')
     snapshot['supported_open_steps']=tc_evidence(snapshot,by_lead,appointments,now)
     save(path,snapshot)
+    return snapshot
 
 
 def maintain_showings(folder,fetch,report,now):
@@ -287,14 +288,23 @@ def main():
                 detail={'signed':'Fresh signed-deal read completed.','backup':'Encrypted GitHub backup verified.','both':'Fresh signed-deal read and encrypted backup verified.'}[r['mode']]
                 jobs['request:'+key]=issue('Operations','Requested check '+key+' completed. '+detail)
         tc_ok=False
+        tc_writer_result={"status":"Awaiting enrollment"}
         try:
             fetch=direct_reader(Path(os.environ['FHB_LEO_READ_KEY_FILE']))
             board=fetch('leo_reports_active_deals',{})
             try:
-                refresh_checklists(folder,fetch,board,now)
+                snapshot=refresh_checklists(folder,fetch,board,now)
                 tc_ok=True
+                from tc_writer import IDENTITY, maintain
+                if IDENTITY.is_file():
+                    try:
+                        tc_writer_result=maintain(folder,fetch,snapshot,now,read,save)
+                    except (KeyError,TypeError,ValueError,RuntimeError,OSError,subprocess.SubprocessError):
+                        tc_writer_result={"status":"Incomplete"}
+                    save(folder/'tc-writer-health.json',{"at":now.isoformat(),**tc_writer_result})
             except (KeyError,TypeError,ValueError,RuntimeError,OSError):
                 tc_ok=False
+        tc_writer_result={"status":"Awaiting enrollment"}
             report=scan(fetch,previous,now,board)
             maintain_showings(folder,fetch,report,now)
             save(path,report)
@@ -307,7 +317,7 @@ def main():
         if health.get('awaitingReview'):
             jobs['desk:review']=issue('Operations',str(health['awaitingReview'])+' of '+str(health.get('monitored','?'))+' signed files need evidence review before ownership can be confirmed.')
             current['desk:review']=jobs['desk:review']
-        result={'at':now.isoformat(),'tc_current':tc_ok,'delivery':'Pending','issues':len(current),'board':report.get('board_count'),'sellers':len(report.get('sellers',{})),'showing_slots':len(report.get('showings',{})),'source_ok':'source:error' not in current,'partial':len(report.get('reads_incomplete',[]))}
+        result={'at':now.isoformat(),'tc_current':tc_ok,'tc_writer':tc_writer_result,'delivery':'Pending','issues':len(current),'board':report.get('board_count'),'sellers':len(report.get('sellers',{})),'showing_slots':len(report.get('showings',{})),'source_ok':'source:error' not in current,'partial':len(report.get('reads_incomplete',[]))}
         try:
             result['delivery']=notify(folder,current,health,backup)
         finally:
