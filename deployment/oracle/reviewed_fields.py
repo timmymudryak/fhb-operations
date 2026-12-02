@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 from uuid import UUID
 
-PACKAGE_HASH="955e0d6760165cdec3127342acf82ae1348f804407eee0c837c0a02f7e120ac8"
+PACKAGE_HASH="2d61058f3c9af42002ff1972fef09318c7f2ac61ada59cb9e902ff6e1010e609"
 OWNER_HASH={
     "9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b":"9ad8512a68ccd9dbdade65a3bfca142d9a27b50ca5b99c78e5decb9779712c5e",
     "eaff296c4a953e1270e2fd24bf849425e2e1ca759526c97acb9ca13a3850b929":"9fb45c0d7189faee061c11390d6cd0dc2846668d409a5950ddcf55406a6f7902",
@@ -57,7 +57,9 @@ def private(path,maximum=2500000):
 
 
 def load():
-    raw=private(folder()/"reviewed-six-native-text-fields.json")
+    versioned=folder()/("reviewed-six-native-text-fields."+PACKAGE_HASH+".json")
+    path=versioned if versioned.exists() else folder()/"reviewed-six-native-text-fields.json"
+    raw=private(path)
     require(sha(raw)==PACKAGE_HASH,"reviewed package bytes changed")
     info=json.loads(raw);rows=info["rows"]
     require(info["schema"]==1 and len(rows)==6,"unexpected review schema")
