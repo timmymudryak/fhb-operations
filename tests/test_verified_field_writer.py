@@ -42,6 +42,13 @@ class SignedFieldWrites(unittest.TestCase):
         self.profile["lead"]["property_beds"]=None
         self.assertEqual(self.run_one(),"noop")
         self.assertEqual(len(self.writes),1)
+    def test_verified_pre_submit_lock_contention_can_retry(self):
+        self.assertEqual(self.run_one(write=lambda *args:{"submitted":False,"state":"held","reason":"service browser is in use"}),"held")
+        self.assertEqual(self.run_one(),"verified")
+        self.assertEqual(self.run_one(),"noop")
+        self.assertEqual(len(self.writes),1)
+        self.assertEqual(len(list(self.p.glob("*.presubmit.json"))),1)
+
     def test_zero_false_and_mismatched_identity(self):
         for value in [0,False,5]:
             self.profile["lead"]["property_beds"]=value

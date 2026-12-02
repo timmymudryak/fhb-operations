@@ -101,6 +101,12 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
         entry=private_json(journal) if journal.exists() else {}
         if entry.get("status")=="Verified":
             return "noop"
+        # Only pre-submit transport/lock failures can be tried with entirely fresh proof.
+        # A lost UI response or a possible submission always follows the read-only path.
+        if (entry.get("status")=="No submission" and entry.get("submitted") is False
+                and entry.get("reason") in {"service browser is in use","current native identity or field read unavailable"}):
+            save(folder/(journal.stem+"."+entry["at"].replace(":","-")+".presubmit.json"),entry)
+            entry={}
         if entry and entry.get("status")!="Submitted":
             return "held"
         if not entry:
@@ -126,7 +132,7 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
             save(journal,entry)
             outcome=write(lid,field,entry["value"],before)
             if outcome.get("submitted") is False:
-                entry.update(status="No submission",reason=outcome.get("reason") or outcome.get("state"))
+                entry.update(status="No submission",submitted=False,reason=outcome.get("reason") or outcome.get("state"))
                 save(journal,entry)
                 return "noop" if outcome.get("state")=="already_present" else "held"
         # Interrupted requests are resolved by a fresh native read, never a second patch.
