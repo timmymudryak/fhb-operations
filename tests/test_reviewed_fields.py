@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import os
 import sys
+import types
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -47,6 +48,23 @@ class ReviewedTest(unittest.TestCase):
                 with self.assertRaises(ValueError):browser.target(LID,r['field'],r['value'],p)
                 with self.assertRaises(ValueError):rf.row_for(LID,r['field'],r['value'],rows[-1]['fingerprint_sha256'])
                 f.write_bytes(f.read_bytes()+b' ');self.assertRaises(ValueError,rf.load)
+
+    def test_fresh_full_slack_thread_rejects_edits_and_new_replies_before_form_entry(self):
+        witness={"ts":"1.1","user":"person","text":"original receipt"}
+        thread={"lead_id":LID,"address":"14 Pine Rd","contact_id":"p","phone":"+12025550110",
+                "channel":"C0B92TL2H2S","thread_ts":"1.1","messages":[witness]}
+        mod=types.SimpleNamespace(for_lead=lambda _: [thread],folder=lambda:Path("/private-test"),
+            client=lambda _:lambda *_:None,key_from_file=lambda _:"fake",KEY=Path("/fake"))
+        row={k:thread[k] for k in ("lead_id","address","contact_id","phone")}
+        row["slack"]={"thread_ts":"1.1","channel":thread["channel"],"archive_sha256":"a","refs":[
+            {"ts":"1.1","user":"person","sha256":rf.sha(witness["text"].encode())}]}
+        with patch.dict(sys.modules,underwriting_slack=mod),patch.object(rf,"private",return_value=b'{"threads":{"1.1":{"sha256":"a"}}}'):
+            mod.all_messages=lambda *_:[dict(witness)]
+            rf.verify_slack(row)
+            mod.all_messages=lambda *_:[{**witness,"text":"changed"}]
+            self.assertRaises(ValueError,rf.verify_slack,row)
+            mod.all_messages=lambda *_:[witness,{"ts":"1.2","user":"person","text":"new condition"}]
+            self.assertRaises(ValueError,rf.verify_slack,row)
 
     def test_original_artifacts_are_private_and_a_protected_native_field_is_not_disguised_as_expected(self):
         with tempfile.TemporaryDirectory() as t:
