@@ -59,6 +59,15 @@ class RehearsalTest(unittest.TestCase):
             self.assertTrue(receipt["verified"])
             self.assertEqual(receipt["tag"], releases[0][2])
 
+    def test_dispatch_visibility_retry_requires_verified_restore_step(self):
+        run={"id":123,"path":".github/workflows/recovery.yml","event":"workflow_dispatch",
+             "head_branch":"main","status":"completed","conclusion":"success"}
+        jobs={"jobs":[{"name":"recover","conclusion":"success","steps":[{"name":"Verify every recovered input and report","conclusion":"success"}]}]}
+        pending=subprocess.CalledProcessError(1,["gh","api"],stderr="gh: Not Found (HTTP 404)")
+        with patch.object(backup,"gh",side_effect=[pending,json.dumps(run),json.dumps(jobs)]), patch.object(backup.time,"sleep") as sleep:
+            self.assertTrue(backup.restored("123"))
+            sleep.assert_called_once()
+
     def test_skipped_recovery_job_is_not_a_verified_restore(self):
         run = {"id": 123, "path": ".github/workflows/recovery.yml", "event": "workflow_dispatch",
                "head_branch": "main", "status": "completed", "conclusion": "success"}

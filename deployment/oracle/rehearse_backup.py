@@ -20,13 +20,20 @@ REPO = "timmymudryak/fhb-operations"
 
 
 def gh(*args):
-    return subprocess.check_output(["gh", *args], cwd=ROOT, text=True).strip()
+    return subprocess.check_output(["gh", *args], cwd=ROOT, text=True, stderr=subprocess.PIPE).strip()
 
 def restored(run_id):
     route = f"repos/{REPO}/actions/runs/{run_id}"
     deadline = time.monotonic() + 150
     while True:
-        run = json.loads(gh("api", route))
+        try:
+            run = json.loads(gh("api", route))
+        except subprocess.CalledProcessError as err:
+            # Workflow dispatch can return an ID before the run is visible to the API.
+            if "HTTP 404" not in (err.stderr or "") or time.monotonic() >= deadline:
+                raise
+            time.sleep(8)
+            continue
         if (run["id"], run["path"], run["event"], run["head_branch"]) != (
             int(run_id), ".github/workflows/recovery.yml", "workflow_dispatch", "main"
         ):
