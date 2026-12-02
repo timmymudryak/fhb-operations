@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,6 +80,29 @@ def check(snapshot, summary=None):
     if set(reports) != {"tasks", "deals", "finance", "marketing", "handoffs", "health"}:
         raise ValueError("Expected all six operations reports.")
     counts = render(reports["tasks"], reports["deals"])
+    cloud=snapshot/"oracle-state/cloud-jobs"
+    if cloud.is_dir():
+        sys.path.insert(0,str(ROOT/"deployment/oracle"))
+        from rehearse_backup import recover_evidence
+        with tempfile.TemporaryDirectory() as tmp:
+            restored=Path(tmp)/"restored"
+            total=recover_evidence(snapshot,restored)
+            counts+="\n## Oracle daily evidence\n\n"+f"Restored and rechecked {total:,} private evidence files."
+            folder=restored/"daily-evidence"
+            if (folder/"state.json").is_file():
+                state=json.loads((folder/"state.json").read_text())
+                complete=state.get("last_complete")
+                if complete:
+                    receipt=json.loads((folder/complete["receipt"]).read_text())
+                    date=datetime.fromisoformat(receipt["verified_at"]).date().isoformat()
+                    execution=int(receipt["execution"])
+                    counts+=f" Last completed server scan: {date} (n8n run {execution})."
+                    for lane in ("acquisitions","transactions"):
+                        found=int(receipt["sources"][lane]["candidates"])
+                        counts+=f" {lane.capitalize()} candidates: {found}."
+            journals=list((restored/"field-writes").glob("*.json"))
+            verified=sum(json.loads(j.read_text()).get("status")=="Verified" for j in journals)
+            counts+=f" Verified native field edits in the recovered Oracle journal: {verified}."
     if summary:
         with summary.open("a") as output:
             output.write(counts + "\n")
