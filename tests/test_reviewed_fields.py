@@ -49,6 +49,12 @@ class ReviewedTest(unittest.TestCase):
                 with self.assertRaises(ValueError):rf.row_for(LID,r['field'],r['value'],rows[-1]['fingerprint_sha256'])
                 f.write_bytes(f.read_bytes()+b' ');self.assertRaises(ValueError,rf.load)
 
+    def test_every_named_original_is_checked_including_a_second_call(self):
+        case={"call":{"id":"first"},"additional_call":{"id":"second"}}
+        with patch.object(rf,"link_profile"),patch.object(rf,"verify_slack"),patch.object(rf,"verify_call") as check:
+            rf.prove(case,{},None)
+            self.assertEqual([tuple(inv.args) for inv in check.call_args_list],[(case,None),(case,None,case["additional_call"])])
+
     def test_fresh_full_slack_thread_rejects_edits_and_new_replies_before_form_entry(self):
         witness={"ts":"1.1","user":"person","text":"original receipt"}
         thread={"lead_id":LID,"address":"14 Pine Rd","contact_id":"p","phone":"+12025550110",

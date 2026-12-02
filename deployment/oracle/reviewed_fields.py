@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 from uuid import UUID
 
-PACKAGE_HASH="2d61058f3c9af42002ff1972fef09318c7f2ac61ada59cb9e902ff6e1010e609"
+PACKAGE_HASH="c259bcd4d59b3e59962b4b6e96a6117de3386c80c49d3743890aa4f7b352d441"
 OWNER_HASH={
     "9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b":"9ad8512a68ccd9dbdade65a3bfca142d9a27b50ca5b99c78e5decb9779712c5e",
     "eaff296c4a953e1270e2fd24bf849425e2e1ca759526c97acb9ca13a3850b929":"9fb45c0d7189faee061c11390d6cd0dc2846668d409a5950ddcf55406a6f7902",
@@ -68,7 +68,15 @@ def load():
         fingerprint=r["fingerprint_sha256"]
         require(canonical({k:v for k,v in r.items() if k!="fingerprint_sha256"})==fingerprint,"review row differs")
         require(str(UUID(r["lead_id"]))==r["lead_id"] and r["field"] in LABELS and r["before"] is None,"unexpected review target")
-        require(r["call"]["original_sha256"] in OWNER_HASH and r["call"]["started_at"]==r["event_at"],"unrecognized source")
+        primary=r["call"];additional=r.get("additional_call")
+        allowed_dates={primary["started_at"]}
+        if additional:
+            require(r["field"]=="custom_fields.property_condition" and
+                    primary["original_sha256"]=="9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b" and
+                    additional["original_sha256"]=="3a59022b44bef87cefecff0ebb55a2bdfad54941590a00e49169d280fa09b453" and
+                    additional["id"]!=primary["id"] and additional["ranges"],"unknown additional recorded witness")
+            allowed_dates.add(additional["started_at"])
+        require(primary["original_sha256"] in OWNER_HASH and r["event_at"] in allowed_dates,"unrecognized source")
         require(0<len(r["value"])<=500 and len(r["slack"]["refs"]) and r["call"]["ranges"],"incomplete evidence")
         slots.add((r["lead_id"],r["field"]));records.add(r["lead_id"])
     require(len(slots)==6 and len(records)==2,"review package has duplicate or missing records")
@@ -114,9 +122,9 @@ def verify_slack(row):
         require(len(witness)==1 and sha(witness[0]["text"].encode())==ref["sha256"],"Slack message author or original text differs")
 
 
-def verify_call(row,fetch):
+def verify_call(row,fetch,c=None):
     from leo_http import SameOriginOnly
-    c=row["call"]; lid=row["lead_id"]; source=c["id"]; cid=row["contact_id"]
+    c=c or row["call"]; lid=row["lead_id"]; source=c["id"]; cid=row["contact_id"]
     require(c["lead_id"]==lid and c["contact_id"]==cid and c["primary_phone"]==row["phone"],"call review identity differs")
     observed=[];args={"lead_id":lid,"since":c["started_at"],"limit":100};seen=set()
     while True:
@@ -152,6 +160,8 @@ def verify_call(row,fetch):
 def prove(row,profile,fetch):
     link_profile(row,profile)
     verify_slack(row);verify_call(row,fetch)
+    if row.get("additional_call"):
+        verify_call(row,fetch,row["additional_call"])
 
 
 def unchanged(before,after,field):
