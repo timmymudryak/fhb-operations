@@ -1,0 +1,111 @@
+'use strict';
+
+// This helper uses only ordinary visible Leo controls, in the existing restricted service seat.
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const base = 'https://leo.sm3marketing.com';
+const keys = '/srv/fhb/keys';
+const account = 'button[aria-label="Account menu"]';
+const user = 'FHB TC Automation';
+const labels = {asking_price:'Asking price','custom_fields.mortgage':'Mortgage','custom_fields.property_condition':'Property condition'};
+
+async function openNamed(page, label) {
+  const match = (label, click) => {
+    const items = [...document.querySelectorAll('button,[role=tab]')].filter(e =>
+      e.textContent.trim()===label && e.getBoundingClientRect().height>0 &&
+      getComputedStyle(e).visibility==='visible' && !e.disabled && e.getAttribute('aria-disabled')!=='true');
+    if(items.length!==1) return false;
+    if(click) items[0].click();
+    return true;
+  };
+  await page.waitForFunction(match,{},label,false);
+  if(!await page.evaluate(match,label,true)) throw Error('navigation control changed');
+}
+
+function assess({r,action,base,user,account}) {
+  if(location.origin+location.pathname!==base+'/leads/'+r.lid || document.querySelector(account)?.title!==user)
+    return 'unexpected record or service account';
+  const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const addr=[r.address,[r.street,r.unit,r.city,r.state].filter(Boolean).join(', ')];
+  const allowed=new Set(addr.map(norm));
+  // The address must appear as an entire standalone line in the deal heading, before the workspace.
+  const top=document.body.innerText.split('\n').slice(0,100);
+  if(!top.some(s=>allowed.has(norm(s)))) return 'property heading does not match';
+  const visible=e=>e.getBoundingClientRect().height>0 && getComputedStyle(e).visibility==='visible';
+  const enabled=e=>!e.disabled && !e.readOnly && e.getAttribute('aria-disabled')!=='true';
+  const inRow=e=>e.closest('dd')?.parentElement?.querySelector(':scope > dt')?.innerText.trim()===r.label;
+  if(action==='open') {
+    const controls=[...document.querySelectorAll('button')].filter(e=>visible(e) &&
+      [e.title,e.getAttribute('aria-label')].includes('Edit '+r.label));
+    if(controls.length!==1 || !enabled(controls[0]) || !inRow(controls[0])) return 'exact native editor unavailable';
+    if(controls[0].innerText.trim()!=='Add') return 'visible value is protected';
+    controls[0].click();
+    return 'opened';
+  }
+  const editors=[...document.querySelectorAll('input,textarea')].filter(e=>visible(e) && e.getAttribute('aria-label')===r.label);
+  if(editors.length!==1 || !enabled(editors[0]) || !inRow(editors[0]) || document.activeElement!==editors[0])
+    return 'focused native editor unavailable';
+  if(!editors[0].matches('input[type=text]')) return 'unknown native form';
+  return editors[0].value===(action==='typed'?r.value:'')?'ready':'editor value changed';
+}
+
+async function main(mode=process.argv[2]) {
+  let browser,submitted=false;
+  const reply=(state,reason)=>console.log(JSON.stringify({state,submitted,...(reason?{reason}:{})}));
+  try {
+    const r=JSON.parse(fs.readFileSync(0,'utf8'));
+    if(!['probe','write'].includes(mode) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.lid)
+      || !Object.hasOwn(labels,r.field) || labels[r.field]!==r.label || typeof r.value!=='string' ||
+      !r.value || r.value.length>160 || !r.address || !r.street || !r.contact || !r.phone) throw Error('invalid target');
+    const profile=path.join(keys,'leo-tc-profile');
+    const stat=fs.lstatSync(profile);
+    if(!stat.isDirectory() || stat.uid!==process.getuid() || (stat.mode & 0o077)) throw Error('invalid service profile');
+    const puppeteer=require('/opt/fhb-tc-browser/node_modules/puppeteer-core');
+    browser=await puppeteer.launch({browser:'firefox',executablePath:'/usr/bin/firefox',headless:true,userDataDir:profile,
+      defaultViewport:{width:1600,height:1000},timeout:110000,protocolTimeout:70000,
+      extraPrefsFirefox:{'dom.ipc.processCount':1,'dom.ipc.processCount.webIsolated':1,'browser.shell.checkDefaultBrowser':false}});
+    const page=await browser.newPage();
+    page.setDefaultTimeout(95000);
+    page.setDefaultNavigationTimeout(90000);
+    await page.goto(base,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(s=>document.querySelector('input[type=password]') || document.querySelector(s)?.title,{},account);
+    if(new URL(page.url()).origin!==base) throw Error('unexpected login origin');
+    if(await page.$('input[type=password]')) {
+      const identity=JSON.parse(fs.readFileSync(path.join(keys,'leo-tc-identity.json'),'utf8'));
+      await page.locator('input[type=email]').fill(identity.email);
+      await page.locator('input[type=password]').fill(fs.readFileSync(path.join(keys,'leo-tc-password'),'utf8'));
+      await openNamed(page,'Sign in');
+    }
+    await page.waitForFunction((s,user)=>document.querySelector(s)?.title===user,{},account,user);
+    await page.goto(base+'/leads/'+r.lid,{waitUntil:'domcontentloaded'});
+    await openNamed(page,'Acquisitions');
+    const ctx={r,base,account,user};
+    await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(e=>e.getBoundingClientRect().height>0 &&
+      [e.title,e.getAttribute('aria-label')].includes('Edit '+label)),{},r.label);
+    const checked=action=>page.evaluate(assess,{...ctx,action});
+    const opened=await checked('open');
+    if(opened!=='opened') {reply('held',opened);return;}
+    await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')===label,{},r.label);
+    const state=await checked('blank');
+    if(state!=='ready'){reply('held',state);return;}
+    if(mode==='probe') {await page.keyboard.press('Escape');reply('open');return;}
+    execFileSync('/usr/bin/python3',['-B',path.join(__dirname,'field_browser.py'),'guard'],
+      {input:JSON.stringify(r),stdio:['pipe','ignore','ignore'],timeout:90000});
+    const final=await checked('blank');
+    if(final!=='ready'){reply('held',final);return;}
+    // Any edit may be persisted on blur. From this point every error requires independent readback.
+    submitted=true;
+    await page.keyboard.type(r.value);
+    if(await checked('typed')!=='ready'){reply('unverified','entered value changed');return;}
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')!==label,{timeout:12000},r.label);
+    reply('submitted');
+  } catch {
+    reply(submitted?'unverified':'held',submitted?'native submission uncertain':'native editor or current blank could not be verified');
+  } finally {
+    if(browser) await browser.close().catch(()=>{});
+  }
+}
+
+if(require.main===module) main();

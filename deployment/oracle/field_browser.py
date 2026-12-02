@@ -1,0 +1,148 @@
+"""Edit a single verified native blank using the dedicated, non-admin Leo seat."""
+from decimal import Decimal, InvalidOperation
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+from uuid import UUID
+
+from field_evidence import field_values, same_number
+
+ROOT = Path(__file__).resolve().parents[2]
+LABELS = {
+    "asking_price": "Asking price",
+    "custom_fields.mortgage": "Mortgage",
+    "custom_fields.property_condition": "Property condition",
+}
+MORTGAGE = re.compile(r"Seller reported a mortgage balance of \$[0-9,]+\.\d{2} on \d{4}-\d{2}-\d{2}\.")
+SHINGLES = re.compile(r"On \d{4}-\d{2}-\d{2}, the seller reported that some roof shingles needed repair\.")
+
+
+def reader():
+    sys.path.insert(0, str(ROOT / "outputs/FHB Operations Studio/engine"))
+    from leo_http import direct_reader
+    return direct_reader(Path(os.environ.get("FHB_LEO_READ_KEY_FILE", "/srv/fhb/keys/leo-read")))
+
+
+def outcome(state, submitted=False, reason=None):
+    result = {"state": state, "submitted": submitted}
+    if reason:
+        result["reason"] = reason
+    return result
+
+
+def target(lid, field, value, profile):
+    if str(UUID(lid)) != lid or field not in LABELS:
+        raise ValueError("field not enabled for native editing")
+    lead = profile["lead"]
+    if not (profile.get("lead_id") == lead.get("id") == lid and profile.get("contact", {}).get("id")
+            and lead.get("contact_id") == profile["contact"]["id"] and profile.get("property_address")):
+        raise ValueError("incomplete native deal identity")
+    current_phones = {p.get("e164") for p in profile.get("phones", []) if not p.get("bad_at")}
+    phone = profile.get("phone")
+    if phone not in current_phones or not re.fullmatch(r"\+[1-9]\d{7,14}", phone or ""):
+        raise ValueError("missing verified primary contact phone")
+    if not (lead.get("property_line1") and lead.get("property_city") and lead.get("property_state")):
+        raise ValueError("incomplete native property address")
+    if field == "custom_fields.mortgage":
+        if not isinstance(value,str) or not MORTGAGE.fullmatch(value):
+            raise ValueError("unrecognized dated seller-debt statement")
+    elif field == "custom_fields.property_condition":
+        if not isinstance(value,str) or not SHINGLES.fullmatch(value):
+            raise ValueError("unrecognized dated property condition")
+    else:
+        if isinstance(value,bool) or not isinstance(value,(int,float,Decimal)):
+            raise ValueError("invalid numeric value")
+        price=Decimal(str(value))
+        if not price.is_finite() or not 1000 <= price <= 50000000 or price.as_tuple().exponent < -2:
+            raise ValueError("price outside proven native form")
+        value=format(price,"f")
+    return {"lid":lid, "contact":lead["contact_id"], "phone":phone, "address":profile["property_address"],
+            "street":lead["property_line1"], "city":lead["property_city"], "state":lead["property_state"],
+            "unit":lead.get("property_unit"), "field":field, "value":value, "label":LABELS[field]}
+
+
+def native_state(request, profile):
+    try:
+        if target(request["lid"],request["field"],Decimal(request["value"]) if request["field"]=="asking_price" else request["value"],profile) != request:
+            return "identity changed"
+        field=request["field"]
+        observed=field_values(profile, field.removeprefix("custom_fields."))
+        if observed is None:
+            return "native field unavailable"
+        populated=[v for v in observed if v is not None and v!=""]
+        if not populated:
+            return "blank"
+        matches=all(same_number(v,request["value"]) if field=="asking_price" else
+                    type(v) is str and v==request["value"] for v in populated)
+        return "matches" if matches else "protected"
+    except (KeyError,TypeError,ValueError,InvalidOperation):
+        return "identity or target unsupported"
+
+
+def browser(request, mode):
+    command=["/usr/local/bin/node", str(Path(__file__).with_suffix(".cjs")), mode]
+    env={k:os.environ[k] for k in ("HOME","TMPDIR","LANG","PATH","FHB_CLOUD_SYSTEM","FHB_LEO_READ_KEY_FILE") if k in os.environ}
+    try:
+        result=subprocess.run(command,input=json.dumps(request),capture_output=True,text=True,
+                              timeout=300,check=False,env=env,cwd=str(ROOT))
+        lines=result.stdout.strip().splitlines()
+        reply=json.loads(lines[-1]) if lines else {}
+        if reply.get("state") in {"held","open","submitted","unverified"} and type(reply.get("submitted")) is bool:
+            return reply
+    except (OSError,ValueError,subprocess.TimeoutExpired):
+        pass
+    return outcome("unverified" if mode=="write" else "held",mode=="write","browser result unavailable")
+
+
+def run(lid,field,value,profile,mode,*,fetch=None,invoke=None,pause=time.sleep):
+    if mode not in ("probe","write"):
+        return outcome("held",reason="unknown native operation")
+    try:
+        req=target(lid,field,value,profile)
+        fetch=fetch or reader()
+        live=lambda: native_state(req,fetch("leo_lead_get",{"id":lid}))
+        initial=native_state(req,profile)
+        current=live()
+        if current=="matches":
+            return outcome("already_present")
+        if initial!="blank" or current!="blank":
+            return outcome("held",reason=f"protected before save ({initial}, {current})")
+    except (KeyError,TypeError,ValueError,OSError,RuntimeError,InvalidOperation):
+        return outcome("held",reason="current native identity or field read unavailable")
+    response=(invoke or browser)(req,mode)
+    if mode=="probe" or not response["submitted"]:
+        return response
+    # A timeout, disconnect, or a successful keypress all need independent readback. Never submit again.
+    try:
+        for attempt in range(3):
+            if attempt:pause(1.5)
+            if live()=="matches":
+                return outcome("verified",True)
+    except (KeyError,TypeError,ValueError,OSError,RuntimeError):
+        pass
+    return outcome("unverified",True,"native save not confirmed by independent readback")
+
+
+def write_blank(lid,field,value,profile):
+    return run(lid,field,value,profile,"write")
+
+
+def probe_blank(lid,field,value,profile):
+    return run(lid,field,value,profile,"probe")
+
+
+if __name__=="__main__":
+    # Called by the service-user browser after opening the exact empty field and immediately before typing.
+    if sys.argv[1:]!=["guard"]:
+        sys.exit(2)
+    try:
+        request=json.load(sys.stdin)
+        live=reader()("leo_lead_get",{"id":str(UUID(request["lid"]))})
+        permitted=native_state(request,live)=="blank"
+    except (KeyError,TypeError,ValueError,RuntimeError,OSError,InvalidOperation):
+        permitted=False
+    sys.exit(0 if permitted else 1)
