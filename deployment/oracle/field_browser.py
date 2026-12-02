@@ -84,11 +84,17 @@ def native_state(request, profile):
 
 
 def browser(request, mode):
-    command=["/usr/local/bin/node", str(Path(__file__).with_suffix(".cjs")), mode]
+    # The outer record journal holds operations-dm.lock. TC takes only tc-submit.lock at its click guard.
+    # The child guard exclusively reads Leo and never takes either lock again.
+    lock=Path(os.environ.get("FHB_CLOUD_SYSTEM","/srv/fhb/system"))/"runtime-state/cloud-jobs/tc-submit.lock"
+    command=["/usr/bin/flock","-w","40","-E","75",str(lock),"/usr/local/bin/node",
+             str(Path(__file__).with_suffix(".cjs")),mode]
     env={k:os.environ[k] for k in ("HOME","TMPDIR","LANG","PATH","FHB_CLOUD_SYSTEM","FHB_LEO_READ_KEY_FILE") if k in os.environ}
     try:
         result=subprocess.run(command,input=json.dumps(request),capture_output=True,text=True,
-                              timeout=300,check=False,env=env,cwd=str(ROOT))
+                              timeout=340,check=False,env=env,cwd=str(ROOT))
+        if result.returncode==75:
+            return outcome("held",False,"service browser is in use")
         lines=result.stdout.strip().splitlines()
         reply=json.loads(lines[-1]) if lines else {}
         if reply.get("state") in {"held","open","submitted","unverified"} and type(reply.get("submitted")) is bool:

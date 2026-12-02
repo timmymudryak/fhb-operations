@@ -2,8 +2,10 @@ import copy
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
+from subprocess import CompletedProcess
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"deployment/oracle"))
-from field_browser import run, target
+from field_browser import browser, run, target
 
 LID="84b116bc-93c4-46b9-be9e-ba7892a2d45c"
 VALUE="On 2026-11-23, the seller reported that some roof shingles needed repair."
@@ -54,6 +56,14 @@ class TestNativeFieldBrowser(unittest.TestCase):
         out,calls=self.exercise(p,[p,p,saved],uncertain);self.assertEqual(out,{"state":"verified","submitted":True});self.assertEqual(len(calls),1)
         out,calls=self.exercise(p,[p,p,p,p],uncertain);self.assertEqual(out["state"],"unverified");self.assertEqual(len(calls),1)
         out,calls=self.exercise(p,[saved],{});self.assertEqual(out,{"state":"already_present","submitted":False});self.assertFalse(calls)
+
+    def test_tc_shared_profile_lock_contention_is_provably_pre_submit(self):
+        with patch("field_browser.subprocess.run",return_value=CompletedProcess([],75,"","")) as invoke:
+            out=browser(target(LID,FIELD,VALUE,profile()),"write")
+        args=invoke.call_args.args[0]
+        self.assertEqual(args[0],"/usr/bin/flock")
+        self.assertTrue(any(x.endswith("/tc-submit.lock") for x in args))
+        self.assertEqual(out,{"state":"held","submitted":False,"reason":"service browser is in use"})
 
     def test_limited_to_verified_normal_controls_and_dated_fact_class(self):
         p=profile()
