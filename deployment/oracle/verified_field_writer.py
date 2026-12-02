@@ -175,6 +175,16 @@ def run_enrolled(cloud,fetch,now,execution):
             raise ValueError("A full current-day scan is required")
         scan=prior_report(daily,name,source)
         queues.extend((name,row) for row in scan["candidates"])
+    # A previous write can disappear from the candidate list as soon as Leo saves it.
+    # Restore its pending readback even across a later capture or a day boundary.
+    pending=[]
+    for journal in folder.glob("*.json"):
+        previous=private_json(journal)
+        if previous.get("status")=="Submitted":
+            row=previous["candidate"]
+            pending.append(("transactions" if row["field"]=="list_price" else "acquisitions",row))
+    pending_keys={(r["lead_id"],r["field"]) for _,r in pending}
+    queues=pending+[(name,r) for name,r in queues if (r["lead_id"],r["field"]) not in pending_keys]
     counts={"status":"Completed","verified":0,"noop":0,"held":0,"pending":0}
     for name,candidate in queues:
         if candidate.get("field") not in allowed:
