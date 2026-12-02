@@ -307,6 +307,12 @@ def main():
             report=scan(fetch,previous,now,board)
             maintain_showings(folder,fetch,report,now)
             save(path,report)
+            from showing_outcomes import maintain as maintain_outcomes
+            try:
+                outcomes=maintain_outcomes(folder,fetch,board,now,read,save)
+            except (OSError,RuntimeError,TypeError,ValueError,KeyError):
+                outcomes={"checked":now.isoformat(),"state":"Incomplete"}
+            save(folder/"showing-outcomes-health.json",outcomes)
             if report['reads_incomplete']:jobs['source:partial']=issue('Operations',str(len(report['reads_incomplete']))+' Leo file(s) could not be checked completely. Oracle will retry.')
         except (KeyError,ValueError,OSError,RuntimeError) as error:
             report=previous

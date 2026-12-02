@@ -8,9 +8,10 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from cris_handoffs import instant, pages
-from record_upkeep import tc_evidence, tc_snapshot
+from record_upkeep import property_zone, tc_evidence, tc_snapshot
 
 CMA = "cma_received_and_reviewed"
 # A note about receiving photos alone cannot prove property access is ready.
@@ -83,13 +84,25 @@ def reviewed_texts(fetch, lid, since):
     return pages(fetch, "leo_messages_list", {"lead_id":lid, "since":since.isoformat(), "limit":200}, "messages")
 
 
+def contemporaneous(stamp, now, lead):
+    # The native checkbox has a recording timestamp and no effective-date input.
+    observed = instant(stamp)
+    if observed is None or not timedelta(0) <= now-observed <= timedelta(minutes=20):
+        return False
+    zones = [ZoneInfo("America/New_York"), ZoneInfo("America/Los_Angeles")]
+    prop = property_zone(lead)
+    if prop:
+        zones.append(prop)
+    return all(observed.astimezone(zone).date()==now.astimezone(zone).date() for zone in zones)
+
+
 def fresh_proof(fetch, snapshot, candidate, now):
     lid, slug = candidate["lead"], candidate["step"]
     file = snapshot["files"].get(lid)
     if not eligible(file, slug):
         return
     profile = fetch("leo_lead_get", {"id":lid})
-    if profile["lead_id"] != lid or profile["lead"].get("archived_at") or (profile["lead"].get("tc_checklist") or {}).get(slug):
+    if profile["lead_id"] != lid or profile["lead"].get("archived_at") or (profile["lead"].get("tc_checklist") or {}).get(slug) is not None:
         return
     cutoff = now - timedelta(days=DAYS)
     if candidate["kind"] == "Listing agent exchange":
@@ -105,8 +118,9 @@ def fresh_proof(fetch, snapshot, candidate, now):
     if result and result["id"] == candidate["id"]:
         if result["kind"] != "Listing agent exchange":
             source = next(r for r in notes+visits if r["id"] == result["id"])
-            result["evidence_at"] = source.get("createdAt") if is_note else source["startAt"]
-        return result
+            result["evidence_at"] = source.get("createdAt")
+        if contemporaneous(result.get("evidence_at"), now, profile["lead"]):
+            return result
 
 
 def run_browser(lid, slug, label):
@@ -183,7 +197,7 @@ def maintain(folder, fetch, snapshot, now, read, save):
             raise ValueError("Could not verify the dedicated non-admin teammate.")
         label = live["files"][lid]["steps"][slug]["label"]
         before = fetch("leo_lead_get", {"id":lid})["lead"].get("tc_checklist") or {}
-        if before.get(slug):
+        if before.get(slug) is not None:
             continue
         ledger[key] = {"state":"Prepared", **proof, "attempted":datetime.now(timezone.utc).isoformat(), "label":label}
         save(path, ledger)
