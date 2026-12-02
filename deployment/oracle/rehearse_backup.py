@@ -59,7 +59,8 @@ def restored(run_id):
 DAILY = re.compile(r"(?:state|health|writer-health)\.json|[1-9]\d*\.preflight\.json|"
                    r"\d{4}-\d{2}-\d{2}\.[1-9]\d*\.(?:acquisitions\.json\.gz|transactions\.json\.gz|receipt\.json|writer\.json)")
 JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:property_beds|property_baths|property_sqft|"
-                     r"property_year_built|asking_price|list_price|custom_fields\.mortgage)\.json|review-required\.json")
+                     r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition))"
+                     r"(?:\.\d{4}-\d{2}-\d{2}T[0-9.+-]{8,36}\.presubmit)?\.json|review-required\.json")
 THREAD = re.compile(r"\d{10}\.\d{6}(?:\.[0-9a-f]{64})?\.json\.gz")
 PREFIX = "oracle-state/cloud-jobs/"
 
@@ -81,7 +82,7 @@ def evidence_manifest(cloud):
     catalog=cloud/"original-evidence/catalog.json"
     sidecar=cloud/"original-evidence/catalog.json.sha256"
     coverage=cloud/"underwriting-slack/seed-coverage.json"
-    for fixed in (catalog,sidecar,coverage):
+    for fixed in (catalog,sidecar,coverage,cloud/"field-evidence-replay.json"):
         if fixed.parent.is_symlink():
             raise ValueError("Unsafe private evidence directory")
         if fixed.exists() or fixed.is_symlink():

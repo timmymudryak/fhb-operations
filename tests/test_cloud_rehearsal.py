@@ -17,6 +17,12 @@ import rehearse_backup as backup
 
 
 class RehearsalTest(unittest.TestCase):
+    def test_native_condition_and_pre_submit_receipts_in_encrypted_recovery(self):
+        name="01234567-89ab-4cde-8abc-0123456789ab.custom_fields.property_condition"
+        self.assertIsNotNone(backup.JOURNAL.fullmatch(name+".json"))
+        self.assertIsNotNone(backup.JOURNAL.fullmatch(name+".2026-12-02T23-20-06.123456+00-00.presubmit.json"))
+        self.assertIsNone(backup.JOURNAL.fullmatch(name+".credentials.json"))
+
     def test_retry_restores_the_same_release_and_skips_verified_inputs(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
