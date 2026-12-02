@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && startsWith(inputs.archive, 'operations-archive-')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -44,3 +44,37 @@ jobs:
           "$RUNNER_TEMP/age-tools/age" -d -i recovery-key -o media.zip recordings-and-transcripts.zip.age
           python3 -B "$GITHUB_WORKSPACE/scripts/verify_company_archive.py"
           python3 -B "$GITHUB_WORKSPACE/scripts/restore_company_records.py" --archive . --identity recovery-key --age "$RUNNER_TEMP/age-tools/age" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  verify-leo-evidence:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && startsWith(inputs.archive, 'leo-native-evidence-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Download encrypted Leo evidence from the private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_TAG: ${{ inputs.archive }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$ARCHIVE_TAG" =~ ^leo-native-evidence-[0-9]{8}([.-][0-9]+)?$ ]]
+          [[ "$(gh repo view --json visibility --jq .visibility)" == PRIVATE ]]
+          mkdir "$RUNNER_TEMP/fhb-restore"
+          gh release download "$ARCHIVE_TAG" -D "$RUNNER_TEMP/fhb-restore" -p "$ARCHIVE_TAG.tar.gz.age"
+          python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
+      - name: Recover and verify the evidence without a desktop connection
+        env:
+          FHB_IDENTITY: ${{ secrets.FHB_RECOVERY_IDENTITY }}
+          ARCHIVE_TAG: ${{ inputs.archive }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/fhb-restore"
+          trap 'rm -rf "$RUNNER_TEMP/fhb-restore"' EXIT
+          printf '%s\n' "$FHB_IDENTITY" > recovery-key
+          unset FHB_IDENTITY
+          "$RUNNER_TEMP/age-tools/age" -d -i recovery-key -o evidence.tgz "$ARCHIVE_TAG.tar.gz.age"
+          python3 -B "$GITHUB_WORKSPACE/scripts/verify_leo_evidence.py" evidence.tgz | tee -a "$GITHUB_STEP_SUMMARY"
