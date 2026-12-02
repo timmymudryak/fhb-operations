@@ -122,7 +122,7 @@ def refresh_slack(cloud):
         safe={"status":result["status"]}
         if not isinstance(safe["status"],str) or len(safe["status"])>100:
             raise ValueError("Unexpected Slack coverage status")
-        for key in ("threads","refreshed","unmatched_parents"):
+        for key in ("threads","refreshed","unchanged","excluded","unmatched_parents"):
             if key in result:
                 if type(result[key]) is not int or result[key]<0:
                     raise ValueError("Unexpected Slack coverage count")
@@ -132,7 +132,23 @@ def refresh_slack(cloud):
             safe["captured_at"]=result["captured_at"]
         return safe
     except Exception as error:
-        return {"status":"Slack read incomplete","error":type(error).__name__}
+        out={"status":"Slack read incomplete","error":type(error).__name__}
+        delay=getattr(error,"seconds",None)
+        if type(delay) is int and 0<delay<=7*86400:out["retry_after"]=delay
+        return out
+
+def slack_revision(cloud):
+    path=cloud/"underwriting-slack/index.json"
+    if not path.exists():
+        return None
+    index=json.loads(path.read_bytes())
+    # Root association, content and exclusion matter to acquisitions. Clock
+    # markers and rotation progress alone do not require rereading Leo.
+    rows=[(ts,r.get("sha256"),r.get("excluded")) for ts,r in sorted(index.get("threads",{}).items())]
+    return hashlib.sha256(json.dumps([index.get("by_lead",{}),rows],sort_keys=True).encode()).hexdigest()
+
+def slack_complete(status):
+    return status in {"Current matched threads","Current today","Historical archive only","No retained Slack index"}
 
 def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
     if mode not in ALLOWED_MODES or not re.fullmatch(r"[1-9]\d*",execution):
@@ -170,13 +186,20 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
             receipt["protected_at"]=clock().isoformat()
             atomic(health_path,receipt)
         receipt["slack"]=refresh_slack(cloud)
-        all_complete=True
+        all_complete=slack_complete(receipt["slack"]["status"])
+        try:
+            slack_digest=slack_revision(cloud)
+        except (OSError,TypeError,ValueError,KeyError):
+            slack_digest=None
+            receipt["slack"]={"status":"Slack read incomplete","error":"InvalidArchiveIndex"}
+            all_complete=False
         for name in SOURCES:
             source_start=clock()
             latest=state["sources"].get(name,{})
             summary={"started_at":source_start.isoformat()}
             try:
-                if latest.get("date")==day and latest.get("generation")==generation:
+                same_sources=name!="acquisitions" or latest.get("slack_revision")==slack_digest
+                if latest.get("date")==day and latest.get("generation")==generation and same_sources:
                     prior_report(folder,name,latest)
                     summary.update(latest,status="Previously verified today")
                 else:
@@ -190,6 +213,8 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
                     record={"generation":generation,"date":day,"execution":execution,"artifact":artifact,"sha256":digest,
                             "candidates":len(result["candidates"]),"holds":len(result["holds"]),
                             "read_complete":result["coverage"]["complete"]}
+                    if name=="acquisitions":
+                        record["slack_revision"]=slack_digest
                     check=prior_report(folder,name,record)
                     if check != result:
                         raise RuntimeError("Private evidence readback differs")
@@ -218,7 +243,8 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
             receipt["generation_changed"]=True
         finish=clock()
         receipt.update(status="Completed" if all_complete else "Incomplete",finished_at=finish.isoformat())
-        state.update(attempt_date=day,attempt_generation=generation,retry_at=None if all_complete else (finish+timedelta(minutes=15)).isoformat())
+        retry_seconds=max(15*60,receipt["slack"].get("retry_after",0))
+        state.update(attempt_date=day,attempt_generation=generation,retry_at=None if all_complete else (finish+timedelta(seconds=retry_seconds)).isoformat())
         with publication(cloud):
             receipt["verified_at"]=clock().isoformat()
             audit_file=day+"."+execution+".receipt.json"
@@ -263,6 +289,8 @@ def retained_scan(folder):
     if (audit["status"]!="Completed" or audit["workflow"]!=WORKFLOW or audit["execution"]!=execution or
             audit["mode"]!="trigger" or audit["date"]!=complete["date"] or audit["writes"]!=0 or set(audit["sources"])!=set(SOURCES)):
         raise ValueError("The daily scan has no verified unattended receipt")
+    if not slack_complete(audit.get("slack",{}).get("status")):
+        raise ValueError("Slack coverage is incomplete")
     if audit.get("generation")!=scan_generation() or complete.get("generation")!=audit["generation"]:
         raise ValueError("The installed evidence rules have not completed a scheduled scan")
     totals={}

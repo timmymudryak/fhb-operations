@@ -161,9 +161,40 @@ class DailyEvidence(unittest.TestCase):
             raise TimeoutError("private API details")
         with patch.dict(sys.modules,underwriting_slack=SimpleNamespace(sync=fail)):
             another=self.run_scan("103")
-        self.assertEqual(another["status"],"Completed")
+        self.assertEqual(another["status"],"Incomplete")
         self.assertEqual(another["slack"],{"status":"Slack read incomplete","error":"TimeoutError"})
         self.assertEqual(self.prior["transactions"]["cursor"],"transactions1")
+
+    def test_uncertain_slack_retries_without_rerunning_unchanged_leo_inputs(self):
+        from types import SimpleNamespace
+        self.cloud.mkdir(parents=True)
+        directory=self.cloud/"underwriting-slack";directory.mkdir()
+        (directory/"index.json").write_text('{"threads":{}}')
+        with patch.dict(sys.modules,underwriting_slack=SimpleNamespace(sync=lambda:(_ for _ in ()).throw(TimeoutError()))):
+            first=self.run_scan()
+        self.assertEqual(first["status"],"Incomplete")
+        self.assertNotIn("last_complete",self.state())
+        self.assertIsNone(self.write(first,lambda *a:self.fail("No writer after Slack failure")))
+        self.t+=timedelta(minutes=16)
+        with patch.dict(sys.modules,underwriting_slack=SimpleNamespace(sync=lambda:{"status":"Current matched threads","threads":0})):
+            again=self.run_scan("102")
+        self.assertEqual(again["status"],"Completed")
+        self.assertEqual(self.counts,{"acquisitions":1,"transactions":1})
+        self.assertEqual(again["sources"]["acquisitions"]["status"],"Previously verified today")
+
+    def test_changed_slack_content_refreshes_only_its_consuming_source(self):
+        from types import SimpleNamespace
+        self.cloud.mkdir(parents=True)
+        directory=self.cloud/"underwriting-slack";directory.mkdir()
+        index=directory/"index.json";index.write_text('{"threads":{}}')
+        with patch.dict(sys.modules,underwriting_slack=SimpleNamespace(sync=lambda:(_ for _ in ()).throw(TimeoutError()))):
+            self.run_scan()
+        self.t+=timedelta(minutes=16)
+        index.write_text('{"threads":{"123":{"sha256":"new content"}}}')
+        with patch.dict(sys.modules,underwriting_slack=SimpleNamespace(sync=lambda:{"status":"Current matched threads","threads":1})):
+            again=self.run_scan("102")
+        self.assertEqual(again["status"],"Completed")
+        self.assertEqual(self.counts,{"acquisitions":2,"transactions":1})
 
     def test_reader_denies_mutations_before_loading_any_key(self):
         with patch.object(daily,"direct_reader",side_effect=AssertionError):
