@@ -1,0 +1,130 @@
+"""Keep the reviewed #uw evidence on Oracle. Never connect the Slack sender."""
+from datetime import datetime, timezone
+from decimal import Decimal
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+from urllib.parse import urlencode
+from urllib.request import Request, build_opener
+from uuid import UUID
+
+from leo_http import SameOriginOnly, key_from_file
+
+CHANNEL="C0B92TL2H2S"
+WORKSPACE="T06GCSTE2UX"
+KEY=Path("/srv/fhb/keys/slack-underwriting-read")
+TS=re.compile(r"[0-9]{10}\.[0-9]{6}")
+
+def folder():
+    return Path(os.environ["FHB_CLOUD_SYSTEM"])/"runtime-state/cloud-jobs/underwriting-slack"
+
+def for_lead(lead_id):
+    if not os.environ.get("FHB_CLOUD_SYSTEM"):
+        return []
+    p=folder();index=p/"index.json"
+    if not index.is_file():
+        return []
+    data=json.loads(index.read_bytes()); ids=data["by_lead"].get(str(UUID(lead_id)),[])
+    out=[]
+    for ts in ids:
+        if not TS.fullmatch(ts):
+            raise ValueError("Unexpected thread reference")
+        item=data["threads"][ts]
+        blob=(p/item["artifact"]).read_bytes()
+        if hashlib.sha256(blob).hexdigest()!=item["sha256"]:
+            raise ValueError("Underwriting archive checksum differs")
+        row=json.loads(gzip.decompress(blob))
+        if row["lead_id"]!=lead_id or row["thread_ts"]!=ts or row["channel"]!=CHANNEL:
+            raise ValueError("Underwriting thread identity differs")
+        out.append(row)
+    return out
+
+def client(key):
+    transport=build_opener(SameOriginOnly())
+    def fetch(method,args):
+        if method not in ("auth.test","conversations.history","conversations.replies"):
+            raise ValueError("Unknown Slack read")
+        if method!="auth.test" and args.get("channel")!=CHANNEL:
+            raise ValueError("Unexpected Slack channel")
+        req=Request("https://slack.com/api/"+method+"?"+urlencode(args),headers={"Authorization":"Bearer "+key})
+        with transport.open(req,timeout=35) as resp:
+            data=json.load(resp)
+            scopes={x.strip() for x in resp.headers.get("x-oauth-scopes","").split(",") if x.strip()}
+        if not data.get("ok"):
+            raise RuntimeError("Slack underwriting read was denied or unavailable")
+        if method=="auth.test" and (data.get("team_id")!=WORKSPACE or not scopes or not scopes.issubset(
+                {"channels:history","groups:history","identify"}) or not scopes.intersection({"channels:history","groups:history"})):
+            raise ValueError("Unexpected underwriting Slack grant")
+        return data
+    return fetch
+
+def all_messages(fetch,method,args):
+    out={};seen=set()
+    while True:
+        page=fetch(method,{**args,"limit":100})
+        for msg in page["messages"]:
+            ts=msg.get("ts","")
+            if not TS.fullmatch(ts) or ts in out:
+                raise ValueError("Invalid or repeated Slack message")
+            out[ts]=msg
+        cursor=(page.get("response_metadata") or {}).get("next_cursor")
+        if not cursor:
+            if page.get("has_more"):
+                raise ValueError("Incomplete Slack page")
+            return list(out.values())
+        if cursor in seen:raise ValueError("Repeated Slack cursor")
+        seen.add(cursor);args={**args,"cursor":cursor}
+
+def save_thread(p,row):
+    from daily_evidence import atomic
+    ts=row["thread_ts"]
+    if not TS.fullmatch(ts):raise ValueError("Unexpected underwriting thread")
+    # Immutable revisions protect source readback if a process is interrupted.
+    digest=hashlib.sha256(json.dumps(row,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+    f=p/"threads"/(ts+"."+digest+".json.gz")
+    if not f.exists():atomic(f,row,compressed=True)
+    blob=f.read_bytes()
+    if json.loads(gzip.decompress(blob))!=row:raise ValueError("Failed Slack archive readback")
+    return {"artifact":"threads/"+f.name,"sha256":hashlib.sha256(blob).hexdigest()}
+
+def sync():
+    from daily_evidence import atomic, PACIFIC
+    p=folder()
+    index=p/"index.json"
+    if not index.is_file():return {"status":"Historical archive unavailable"}
+    data=json.loads(index.read_bytes())
+    if not KEY.is_file():
+        return {"status":"Historical archive only","threads":len(data["threads"]),"captured_at":data["seed_at"]}
+    day=datetime.now(timezone.utc).astimezone(PACIFIC).date().isoformat()
+    if data.get("live_date")==day:return {"status":"Current today","threads":len(data["threads"]),"captured_at":data["live_at"]}
+    fetch=client(key_from_file(KEY));fetch("auth.test",{})
+    parents=all_messages(fetch,"conversations.history",{"channel":CHANNEL})
+    unmatched=0;updated=0;visible=set()
+    for parent in parents:
+        ts=parent["ts"]
+        ref=data["threads"].get(ts)
+        if not ref:
+            unmatched+=1;continue
+        visible.add(ts)
+        marker=[parent.get("latest_reply"),parent.get("reply_count",0),(parent.get("edited") or {}).get("ts")]
+        # Rotate a full re-read as replies may be edited without a new latest_reply.
+        last=data.get("live_day_by_thread",{}).get(ts)
+        if ref.get("marker")==marker and last and (datetime.fromisoformat(day)-datetime.fromisoformat(last)).days<7:continue
+        existing=json.loads(gzip.decompress((p/ref["artifact"]).read_bytes()))
+        messages=all_messages(fetch,"conversations.replies",{"channel":CHANNEL,"ts":ts})
+        if not messages or messages[0]["ts"]!=ts or len(messages)-1!=int(parent.get("reply_count",0)):
+            raise ValueError("Incomplete or changing underwriting thread")
+        if any(m.get("thread_ts",ts)!=ts for m in messages):raise ValueError("Mixed underwriting thread")
+        if not existing.get("root_text") or existing["root_text"].strip()!=parent.get("text","").strip():
+            unmatched+=1;continue
+        existing["messages"]=[{k:m.get(k,"") for k in ("ts","user","text")} for m in sorted(messages,key=lambda m:Decimal(m["ts"]))]
+        ref={**save_thread(p,existing),"marker":marker}
+        data["threads"][ts]=ref;data.setdefault("live_day_by_thread",{})[ts]=day;updated+=1
+        atomic(index,data)
+    data.update(live_at=datetime.now(timezone.utc).isoformat(),live_date=day,unmatched_parents=unmatched,missing_historical=len(set(data["threads"])-visible))
+    atomic(index,data)
+    return {"status":"Current matched threads","threads":len(visible),"refreshed":updated,"unmatched_parents":unmatched,
+            "captured_at":data["live_at"]}
