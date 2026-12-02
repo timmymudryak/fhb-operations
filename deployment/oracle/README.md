@@ -2,6 +2,12 @@
 
 The two workflows in `schedules.json` run in a separate, loopback-only n8n scheduler. The signed workflow checks the existing Pacific-time due dates every five minutes. Leo reads occur at 8 a.m., 2 p.m., a dated file checkpoint, or a retry due under the signed-desk rules. The backup workflow runs twelve minutes past each hour. No incoming webhook, public n8n editor or desktop session is required.
 
+## FHB's December 1, 2026 installation
+
+The [FHB Oracle instance](https://cloud.oracle.com/compute/instances/ocid1.instance.oc1.iad.anuwcljtduzcx6ycrbi2kzbtlraz7augjmag5vxwj4x6h76xmds623o3xpqa/details) is `fhb-operations-micro` in US East (Ashburn). Oracle allocated the Always Free E2.1.Micro with Oracle Linux 9 and 1 GB RAM. Its regional subnet permits inbound SSH only from the approved administrator address and outbound HTTPS. For an address change, update the source in the subnet's `fhb-operations-admin` security list. The n8n editor listens on loopback.
+
+This small host uses 4 GiB of added swap. The boot entry reserves crash-dump memory on hosts of 2 GiB and larger, which made 945 MiB usable on this VM after reboot. The original setting is in `/etc/fhb/boot-memory-before`. The [Oracle Linux runtime build](https://github.com/timmymudryak/fhb-operations/actions/runs/46778998054) supplies n8n 2.49.8. A [GitHub recovery run](https://github.com/timmymudryak/fhb-operations/actions/runs/46778674799) encrypted the December 1 checkpoint to a key generated on this server. Oracle verified and restored 136 files, exercised all ten read-only Leo routes needed by the signed desk, and encrypted a local backup rehearsal. The Mac schedules were active during installation. Use the two independent proofs below before transferring the production schedules.
+
 ## Free host and working records
 
 Use the tenancy's home region. Confirm the Always Free allocation still available in this account, the eligible Linux image and the estimate in the Oracle console before creating an A1 Flex instance. One proposed configuration is 2 OCPUs, 12 GB RAM and a 50 GB boot volume if the entire allowance is free. Capacity is regional. Keep the free tenancy and the off-provider GitHub recovery copies. [Oracle limits and idle-capacity policy](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
@@ -21,6 +27,8 @@ Keep the existing Mac jobs active during rehearsal. Install the service definiti
 Set a stable n8n encryption key for the scheduler and keep its recovery copy separately. Use the same scheduler environment and service user when initializing the private n8n instance and importing `schedules.json`. The scheduler user folder is separate from the operating workflow database restored in `system/runtime-state`. Import using `n8n import:workflow --input=/srv/fhb/repo/deployment/oracle/schedules.json`. Publish `FHBOCISigned0001` and `FHBOCIBackup0001` individually with `n8n publish:workflow --id=<id>` and start or restart the service. Deploy this branch's verification rule on main before asking GitHub to verify a rehearsal release.
 
 The fixed FHB node returns counts and run status to n8n. Deal evidence and operation logs stay in the private working system. A scheduled wait is a normal result between checkpoints. Rehearsal backups create a separately named encrypted prerelease and wait for its GitHub restore check. They cannot become the latest production checkpoint. A successful prior rehearsal can be reused for identical tracked inputs.
+
+GitHub access for rehearsal is limited to this repository's Contents and Actions read/write permissions. The host reads the restore result through the Actions API and checks that the recovery job actually rebuilt and verified the saved inputs. The receipt retains the exact run across a temporary connection failure or a long queue.
 
 ## Evidence before retiring the Mac jobs
 

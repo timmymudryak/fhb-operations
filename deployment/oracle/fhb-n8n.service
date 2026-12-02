@@ -18,7 +18,7 @@ Environment=GENERIC_TIMEZONE=America/Los_Angeles
 Environment=N8N_DIAGNOSTICS_ENABLED=false
 Environment=N8N_VERSION_NOTIFICATIONS_ENABLED=false
 Environment=FHB_CLOUD_SYSTEM=/srv/fhb/system
-ExecStart=/srv/fhb/repo/runtime/node_modules/.bin/n8n start
+ExecStart=/usr/bin/env node /srv/fhb/repo/runtime/node_modules/n8n/bin/n8n start
 Restart=on-failure
 RestartSec=10
 UMask=0077
