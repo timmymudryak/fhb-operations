@@ -14,11 +14,11 @@ from urllib.request import Request, build_opener
 from uuid import UUID, uuid5, NAMESPACE_URL
 from zoneinfo import ZoneInfo
 
-from cris_handoffs import HOLD, SHOW, STOP, YES, instant, pages, seller_result, visit_candidates, visit_result
+from cris_handoffs import HOLD, SHOW, STOP, YES, instant, explicit_slot, pages, seller_result, visit_candidates, visit_result
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'outputs/FHB Operations Studio/engine'))
 from leo_http import SameOriginOnly,direct_reader
-from record_upkeep import TC_RECEIPTS,PLATFORM,property_zone,safe_confirmation,tc_snapshot,tc_evidence,fresh_slot,reconcile_showing,write_showing
+from record_upkeep import ASK,seller_pairs,TC_RECEIPTS,PLATFORM,property_zone,safe_confirmation,tc_snapshot,tc_evidence,fresh_slot,reconcile_showing,write_showing
 TEAM="T06GCSTE2UX"
 TIM="U0AEB0ATT89"
 DM="D0AEB0BL9KK"
@@ -49,7 +49,11 @@ def scan(fetch,previous,now,board_data=None):
             k=field+':'+r['id']; signals.pop(k,None)
             lid=r.get('leadId') or r.get('lead_id')
             body=r.get('body') or ''
-            if lid not in board or not SHOW.search(body):continue
+            if lid not in board:continue
+            if field=='messages' and r.get('direction')=='outbound' and SHOW.search(body) and ASK.search(body):
+                if not r.get('logged') and not r.get('isReaction'):
+                    signals[k]={'id':r['id'],'lead':lid,'body':body,'contact':r.get('contactId'),'source':'dialogue','created':r['createdAt']}
+            if not SHOW.search(body):continue
             if field=='messages' and (r.get('direction')!='inbound' or r.get('logged') or r.get('isReaction')):continue
             if not (YES.search(body) or STOP.search(body)):continue
             signals[k]={'id':r['id'],'lead':lid,'body':body,'contact':r.get('contactId'),'source':field,'created':r.get('createdAt') or r.get('created_at') or now.isoformat()}
@@ -80,11 +84,23 @@ def scan(fetch,previous,now,board_data=None):
                 report['ambiguous_showings']+=1
                 continue
             people={profile['contact']['id']}|{c.get('contact_id') for c in profile.get('related_contacts',[]) if c.get('role') in {'realtor','agent','seller','buyer'}}
-            trusted=[r for r in candidates if r['source']=='notes' or r.get('contact') in people]
+            trusted=[r for r in candidates if r['source']=='notes' or (r['source']=='messages' and r.get('contact') in people)]
+            dialogue=[r for r in candidates if r['source']=='dialogue' and r['contact']==profile['contact']['id'] and ASK.search(r['body'])
+                      and instant(r['created'])>=now-timedelta(days=30) and (explicit_slot(r['body'],zone,r['created']) or now-timedelta(days=1))>=now]
+            paired=[]
+            if dialogue:
+                since_request=min(instant(r['created']) for r in dialogue)-timedelta(minutes=1)
+                thread=pages(fetch,'leo_messages_list',{'lead_id':lid,'since':since_request.isoformat(),'limit':100},'messages')
+                paired=seller_pairs(thread,lid,profile['contact']['id'],zone,now)
+
             slots,unknown=visit_candidates(apps,trusted,zone,now)
             report['ambiguous_showings']+=unknown
-            if not slots:continue
+            if not (slots or paired):continue
             native=fetch('leo_lead_showings_list',{'id':lid})['showings']
+            for entry in paired:
+                at=instant(entry['at'])
+                entry['state']=visit_result(at,native,zone,now)
+                report['showings'][lid+':'+entry['at']]=entry
             for at,source,reference in slots:
                 key=lid+':'+at.isoformat()
                 uncertain=any(STOP.search(r['body']) and instant(r['created'])<=at and

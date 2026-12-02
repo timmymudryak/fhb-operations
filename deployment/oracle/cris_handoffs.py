@@ -85,7 +85,12 @@ def explicit_slot(text,zone,as_of=None):
     if len(re.findall(r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b",text,re.I))!=1:return None
     try:
         full=TIME.search(text); month=MONTH_SLOT.search(text); short=SHORT_SLOT.search(text)
-        if full:
+        if not (full or month or short) and as_of:
+            relative=re.search(r"\b(today|tomorrow)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b",text,re.I)
+            if not relative:return None
+            day=instant(as_of).astimezone(zone).date()+timedelta(days=int(relative[1].lower()=="tomorrow"))
+            h,minute,meridian=relative[2],relative[3],relative[4]
+        elif full:
             day=date.fromisoformat(full[1]) if "-" in full[1] else datetime.strptime(full[1],"%m/%d/%Y").date()
             h,minute,meridian=full[2],full[3],full[4]
         elif month or short:

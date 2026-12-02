@@ -40,7 +40,37 @@ def safe_confirmation(text, primary_seller=False):
         return True
     # On a native confirmed appointment the slot itself is confirmed, but only
     # explicit approval establishes the seller's answer on Listing Management.
-    return bool(PLATFORM.search(text) and re.search(r"\b(?:showing (?:is )?(?:confirmed|approved)|confirmed showing)\b",text,re.I))
+    return bool(PLATFORM.search(text) and (re.search(r"\b(?:showing (?:is )?(?:confirmed|approved)|confirmed showing)\b",text,re.I)
+        or re.search(r"\bshowing scheduled[.!].+?[.!]\s*confirmed[.!]?(?:\s|$)",text,re.I)))
+
+
+SHORT_YES=re.compile(r"(?:yes|yes please|yes that(?:'s| is) fine|that(?:'s| is) fine|confirmed|approved|that works|yes that works|yes confirmed)[.! ]*",re.I)
+ASK=re.compile(r"\b(?:please confirm|can (?:you|we) confirm|does (?:that|this) (?:time )?work|is (?:that|this) (?:time )?(?:ok|okay)|can (?:we|they|the buyer) (?:show|visit|tour|come))\b",re.I)
+
+def seller_pairs(messages,lead,seller,zone,now):
+    """Match an explicit seller reply only to the immediately preceding question."""
+    streams={}
+    for r in messages:
+        if r.get('leadId')!=lead or r.get('contactId')!=seller or not r.get('conversationId'):continue
+        streams.setdefault(r['conversationId'],[]).append(r)
+    found=[]
+    for rows in streams.values():
+        rows.sort(key=lambda r:instant(r['createdAt']))
+        for ask,reply in zip(rows,rows[1:]):
+            if ask.get('direction')!='outbound' or ask.get('status')!='delivered' or reply.get('direction')!='inbound':continue
+            if any(r.get('logged') or r.get('isReaction') or r.get('isOptOut') for r in (ask,reply)):continue
+            if not ask.get('toE164') or not ask.get('fromE164') or (ask['toE164'],ask['fromE164'])!=(reply.get('fromE164'),reply.get('toE164')):continue
+            words=ask.get('body') or ''
+            if not SHOW.search(words) or not ASK.search(words) or not SHORT_YES.fullmatch((reply.get('body') or '').strip()):continue
+            if EXCLUDE.search(words.replace('?','')) or CONFLICT.search(words) or re.search(r"\b(or|instead|if|except|other property|PST|EST|CST|MST|EDT|CDT|PDT|MDT|UTC|eastern|central|pacific|mountain)\b",words,re.I):continue
+            if words.count('?')>1 or len(words)>350 or re.search(r"\b(?:call|offer|contract|photos?|appraisal)\b",words,re.I):continue
+            start=instant(ask['createdAt']);end=instant(reply['createdAt'])
+            if not timedelta(0)<end-start<=timedelta(hours=12):continue
+            at=explicit_slot(words,zone,ask['createdAt'])
+            if at and now<=at<=now+timedelta(days=30):
+                found.append({'lead':lead,'ref':reply['id'],'request':ask['id'],'at':at.isoformat(),'zone':zone.key,
+                              'approval':True,'recorded':reply['createdAt'],'platform':None,'source':'seller reply to dated showing request'})
+    return found
 
 
 def tc_snapshot(board, previous, now):
@@ -113,6 +143,7 @@ def reconcile_showing(lid, slot, fetch, create, ledger, persist, now):
     if not slot.get("approval"):
         return "Review seller approval"
     note="FHB Operations. Confirmed buyer showing. Leo source "+ref+"."
+    if slot.get("request"):note+=" Showing request "+str(UUID(slot["request"]))+"."
     record={"reference":ref,"note":note,"state":"Pending","at":now.isoformat(),"id":None}
     ledger[key]=record
     persist()
@@ -182,6 +213,9 @@ def fresh_slot(fetch,lid,slot,now):
     at=instant(slot["at"])
     related={profile["contact"]["id"]}|{c.get("contact_id") for c in profile.get("related_contacts",[]) if c.get("role") in {"realtor","agent","seller","buyer"}}
     eligible=False
+    if slot.get('request'):
+        eligible=any(r['ref']==ref and r['request']==slot['request'] and instant(r['at'])==at
+                     for r in seller_pairs(messages,lid,profile['contact']['id'],zone,now))
     for row in appointments:
         if row.get("leadId")!=lid:continue
         body=(row.get("title") or "")+" "+(row.get("notes") or "")

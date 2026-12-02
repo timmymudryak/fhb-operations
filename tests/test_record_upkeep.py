@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 from uuid import UUID
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"deployment/oracle"))
-from record_upkeep import reconcile_showing,safe_confirmation,tc_snapshot,tc_evidence,property_zone,fresh_slot
+from record_upkeep import reconcile_showing,safe_confirmation,tc_snapshot,tc_evidence,property_zone,fresh_slot,seller_pairs
 from cris_handoffs import explicit_slot
 
 L="00000000-0000-4000-8000-000000000001"
@@ -59,6 +59,19 @@ class Upkeep(unittest.TestCase):
         self.assertTrue(fresh_slot(get,L,SLOT,NOW))
         rows["leo_messages_list"]["messages"].append({"id":"m","leadId":L,"contactId":"S","direction":"inbound","body":"It was called off","createdAt":NOW.isoformat()})
         self.assertFalse(fresh_slot(get,L,SLOT,NOW))
+
+    def test_short_reply_requires_adjacent_matching_seller_thread(self):
+        ask={"id":REF,"leadId":L,"contactId":"seller","conversationId":"thread","direction":"outbound","status":"delivered",
+             "body":"Can you confirm the buyer showing tomorrow at 3pm?","createdAt":"2026-12-01T18:00:00Z","toE164":"to","fromE164":"from"}
+        reply={**ask,"id":SID,"direction":"inbound","body":"Yes!","fromE164":"to","toE164":"from","createdAt":"2026-12-01T18:10:00Z"}
+        zone=property_zone({"property_state":"NC"})
+        def pairs(rows):return seller_pairs(rows,L,'seller',zone,NOW)
+        self.assertEqual(pairs([reply,ask])[0]["at"],"2026-12-02T20:00:00+00:00")
+        self.assertFalse(pairs([ask,{**reply,"isReaction":True}]))
+        self.assertFalse(pairs([ask,{**reply,"conversationId":"other"}]))
+        self.assertFalse(pairs([ask,{**ask,"body":"Can I call?","createdAt":"2026-12-01T18:06:00Z"},reply]))
+        self.assertFalse(pairs([{**ask,"body":"Can you confirm the photo showing tomorrow at 3pm?"},reply]))
+        self.assertTrue(safe_confirmation("ShowingSmart: Showing scheduled. 168 Sunset on Sun 7/19 11:00am. Confirmed."))
 
     def test_native_tc_proof_and_unchanged_metadata(self):
         steps=[{"slug":s,"label":s,"active":True} for s in ("welcome_call","property_listed")]
