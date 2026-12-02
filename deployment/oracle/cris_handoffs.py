@@ -76,18 +76,40 @@ def seller_result(fetch,board,profile,observed):
     if connected:return {**common,"state":"Connected call only","owner":"Cris","summary":"Seller call connected. Verify whether the personal welcome text is still needed."}
     return {**common,"state":"Text not recorded","owner":"Cris","summary":"Check the seller handoff. Leo has no delivered personal text from Cris after the recorded handoff."}
 
-def explicit_slot(text,zone):
-    matches=list(TIME.finditer(text))
-    if len(matches)!=1:return None
-    m=matches[0]
+MONTH_SLOT=re.compile(r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d\d))?[, ]+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b",re.I)
+SHORT_SLOT=re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?![/\d])[, ]+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b",re.I)
+
+def explicit_slot(text,zone,as_of=None):
+    # An unqualified year is safe only against the source timestamp. A second
+    # time or proposed alternative makes the visit ambiguous.
+    if len(re.findall(r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b",text,re.I))!=1:return None
     try:
-        day=date.fromisoformat(m[1]) if "-" in m[1] else datetime.strptime(m[1],"%m/%d/%Y").date()
-        h=int(m[2]); minute=int(m[3] or 0)
-        if not 1<=h<=12:return None
-        local=datetime(day.year,day.month,day.day,h%12+(12 if m[4].lower()=="pm" else 0),minute,tzinfo=zone)
+        full=TIME.search(text); month=MONTH_SLOT.search(text); short=SHORT_SLOT.search(text)
+        if full:
+            day=date.fromisoformat(full[1]) if "-" in full[1] else datetime.strptime(full[1],"%m/%d/%Y").date()
+            h,minute,meridian=full[2],full[3],full[4]
+        elif month or short:
+            base=instant(as_of).astimezone(zone).date() if as_of else None
+            if month:
+                m=datetime.strptime(month[1][:3],"%b").month; d=int(month[2])
+                y=int(month[3]) if month[3] else None
+                h,minute,meridian=month[4],month[5],month[6]
+            else:
+                m,d,y=int(short[1]),int(short[2]),None
+                h,minute,meridian=short[3],short[4],short[5]
+            if y:day=date(y,m,d)
+            elif base:
+                possible=[date(year,m,d) for year in (base.year,base.year+1)]
+                days=[v for v in possible if base<=v<=base+timedelta(days=30)]
+                if len(days)!=1:return None
+                day=days[0]
+            else:return None
+        else:return None
+        if not 1<=int(h)<=12:return None
+        local=datetime(day.year,day.month,day.day,int(h)%12+(12 if meridian.lower()=="pm" else 0),int(minute or 0),tzinfo=zone)
         if local.replace(fold=1).utcoffset()!=local.utcoffset():return None
         return local.astimezone(timezone.utc)
-    except ValueError:return None
+    except (ValueError,TypeError):return None
 
 def visit_candidates(appointments,signals,zone,now):
     candidates=[]; uncertain=0
@@ -102,7 +124,7 @@ def visit_candidates(appointments,signals,zone,now):
     for row in signals:
         body=row.get("body") or ""
         if not SHOW.search(body) or not YES.search(body) or "?" in body or STOP.search(body):continue
-        at=explicit_slot(body,zone)
+        at=explicit_slot(body,zone,row.get("created"))
         if at and now<=at<=now+timedelta(days=30):candidates.append((at,"dated confirmation in Leo",row["id"]))
         elif at is None:uncertain+=1
     return candidates,uncertain
