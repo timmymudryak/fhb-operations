@@ -12,6 +12,7 @@
 | Which deal roles and contact methods are actually on the individual profiles? | [[Leo portfolio inventory]] |
 | Which tasks lack owners or deadlines? | [[Task ownership and deadlines]] |
 | Which signed files depend on Tim or Cris? | [[Signed deal handoff report]] |
+| When does Oracle check Leo fields and where is its last successful run recorded? | [Daily evidence schedule and verification](https://github.com/timmymudryak/fhb-operations/blob/main/deployment/oracle/daily-evidence.md) |
 | Which Leo fields and showings were verified, and what evidence is still missing? | [December 2 reconciliation and change register](https://docs.google.com/document/d/1UVo1KmkBQhy4kQ_A1-DE666QRQGN0WfkdTpe3kUBi20/edit) |
 | What evidence changed on a signed deal awaiting review? | [[Signed deal evidence drafts]] |
 | What decisions are waiting inside the business? | [[Internal handoff register]] |

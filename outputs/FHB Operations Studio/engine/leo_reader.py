@@ -65,7 +65,9 @@ def desktop_reader(*, portfolio=False):
             raise RuntimeError("The existing Leo connector is unavailable.")
         thread = rpc("thread/start", {"ephemeral":True,"cwd":str(Path(__file__).resolve().parents[3]),
                                       "approvalPolicy":"never","sandbox":"read-only"})["thread"]["id"]
+        full_page_reader = None
         def fetch(name, args):
+            nonlocal full_page_reader
             allowed = {"leo_tasks_list", "leo_reports_active_deals"} | READS
             if portfolio:
                 allowed |= {"leo_leads_list", "leo_contacts_list", "leo_contact_get"}
@@ -74,7 +76,17 @@ def desktop_reader(*, portfolio=False):
             for attempt in range(4):
                 answer = rpc("mcpServer/tool/call", {"threadId":thread,"server":"leo","tool":name,"arguments":args})
                 if not answer.get("isError"):
-                    return answer.get("structuredContent") or json.loads(answer["content"][0]["text"])
+                    if answer.get("structuredContent") is not None:
+                        return answer["structuredContent"]
+                    try:
+                        return json.loads(answer["content"][0]["text"])
+                    except json.JSONDecodeError:
+                        # A large, successful Leo tool result can be clipped mid-record.
+                        # Fetch the complete page before accepting any rows from it.
+                        if full_page_reader is None:
+                            from leo_http import desktop_full_page_reader
+                            full_page_reader = desktop_full_page_reader()
+                        return full_page_reader(name, args)
                 problem = str(answer.get("content", "" )).lower()
                 if portfolio and ("429" in problem or "rate limit" in problem):
                     wait = re.search(r"retry in (\d+) seconds?", problem)

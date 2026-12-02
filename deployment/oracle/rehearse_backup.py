@@ -1,5 +1,10 @@
 """Seal a cloud checkpoint and wait for GitHub to restore that specific release."""
+import argparse
+import hashlib
 import json
+import os
+import shutil
+import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
 import re
@@ -11,7 +16,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from backup import seal
+from backup import assemble, copy, seal, verify
 from layout import load_config
 from capture import write
 from watch import saved_inputs_stamp
@@ -51,13 +56,161 @@ def restored(run_id):
                    step["conclusion"] == "success" for step in job["steps"]) for job in jobs)
 
 
+DAILY = re.compile(r"(?:state|health|writer-health)\.json|[1-9]\d*\.preflight\.json|"
+                   r"\d{4}-\d{2}-\d{2}\.[1-9]\d*\.(?:acquisitions\.json\.gz|transactions\.json\.gz|receipt\.json|writer\.json)")
+JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:property_beds|property_baths|property_sqft|"
+                     r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition))"
+                     r"(?:\.\d{4}-\d{2}-\d{2}T[0-9.+-]{8,36}\.presubmit)?\.json|review-required\.json")
+REVIEWED_IMPORT = re.compile(r"reviewed-six-native-text-fields(?:\.[0-9a-f]{64})?\.json|[0-9a-f]{64}\.(?:receipt|review)\.json|"
+                            r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-device-asr\.json")
+THREAD = re.compile(r"\d{10}\.\d{6}(?:\.[0-9a-f]{64})?\.json\.gz")
+PREFIX = "oracle-state/cloud-jobs/"
+
+def file_hash(path):
+    value=hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda:f.read(1024*1024),b""):
+            value.update(block)
+    return value.hexdigest()
+
+def evidence_manifest(cloud):
+    """Allowlist private records only. Keys, enrollments, locks and unrelated host data are excluded."""
+    if cloud.is_symlink():
+        raise ValueError("Unsafe private state directory")
+    paths=[]
+    seed=cloud/"historical-field-receipts.json"
+    if seed.exists() or seed.is_symlink():
+        paths.append(seed)
+    catalog=cloud/"original-evidence/catalog.json"
+    sidecar=cloud/"original-evidence/catalog.json.sha256"
+    coverage=cloud/"underwriting-slack/seed-coverage.json"
+    for fixed in (catalog,sidecar,coverage,cloud/"field-evidence-replay.json"):
+        if fixed.parent.is_symlink():
+            raise ValueError("Unsafe private evidence directory")
+        if fixed.exists() or fixed.is_symlink():
+            paths.append(fixed)
+    for directory,allowed in (("daily-evidence",DAILY),("field-writes",JOURNAL),("reviewed-field-once",REVIEWED_IMPORT),("underwriting-slack/threads",THREAD)):
+        area=cloud/directory
+        if area.is_symlink() or area.parent.is_symlink():
+            raise ValueError("Unsafe evidence directory")
+        if area.exists():
+            paths.extend(p for p in area.iterdir() if allowed.fullmatch(p.name))
+    index=cloud/"underwriting-slack/index.json"
+    if index.exists() or index.is_symlink():
+        paths.append(index)
+    manifest={}
+    for p in sorted(paths):
+        if p.is_symlink() or not p.is_file():
+            raise ValueError("Unsafe evidence source")
+        manifest[p.relative_to(cloud).as_posix()]=file_hash(p)
+    if seed in paths:
+        targets=json.loads(seed.read_text())
+        if (not isinstance(targets,list) or any(not isinstance(row,list) or len(row)!=2
+                or not isinstance(row[0],str) or not re.fullmatch(r"(?:[a-f0-9]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})",row[0])
+                or not isinstance(row[1],str) or not re.fullmatch(r"[a-z][a-z0-9_.]{0,127}",row[1]) for row in targets)):
+            raise ValueError("Historical exclusions contain fields outside the identifier ledger")
+    if catalog in paths or sidecar in paths:
+        if not (catalog in paths and sidecar in paths and sidecar.read_text().strip()==manifest["original-evidence/catalog.json"]):
+            raise ValueError("Original-document catalog has no matching digest")
+        data=json.loads(catalog.read_text())
+        records=data["records"]
+        if (data["schema"]!=1 or data["counts"]["references"]!=len(records)
+                or data["counts"]["original_reviews"]!=sum(r.get("reviewed") is True for r in records.values())
+                or any(r.get("file_id")!=fid or type(r.get("reviewed")) is not bool
+                       or (r["reviewed"] and not re.fullmatch(r"[0-9a-f]{64}",r.get("sha256",""))) for fid,r in records.items())):
+            raise ValueError("Original-document receipt count or identity changed")
+    if coverage in paths:
+        data=json.loads(coverage.read_text())
+        if any(type(data.get(k)) is not int or data[k]<0 for k in ("eligible_threads","properties","messages","source_holds","ambiguous_or_unmatched")):
+            raise ValueError("Invalid retained underwriting coverage")
+    if index in paths:
+        for ts,ref in json.loads(index.read_text())["threads"].items():
+            relative="underwriting-slack/"+ref["artifact"]
+            if not re.fullmatch(r"\d{10}\.\d{6}",ts) or not Path(relative).name.startswith(ts+".") or manifest.get(relative)!=ref["sha256"]:
+                raise ValueError("Underwriting source does not match its private index")
+    state=cloud/"daily-evidence/state.json"
+    if state in paths:
+        info=json.loads(state.read_text())
+        for source,ref in info["sources"].items():
+            actual=manifest.get("daily-evidence/"+ref["artifact"])
+            if source not in {"acquisitions","transactions"} or not actual or actual!=ref["sha256"]:
+                raise ValueError("Scan source does not match its receipt")
+        last=info.get("last_complete")
+        if last and "daily-evidence/"+last["receipt"] not in manifest:
+            raise ValueError("Missing completed daily scan receipt")
+    return manifest
+
+def evidence_stamp(cfg):
+    manifest=evidence_manifest(cfg["runtime"]/"cloud-jobs")
+    stamp=saved_inputs_stamp(cfg)
+    if manifest:
+        fingerprint=hashlib.sha256(json.dumps(manifest,sort_keys=True).encode()).hexdigest()
+        stamp=stamp+[["verified-oracle-evidence",len(manifest),fingerprint]]
+    return stamp,manifest
+
+def add_evidence(stage, cloud, expected):
+    manifest_path=stage/"manifest.json"
+    manifest=json.loads(manifest_path.read_text())
+    for name,digest in expected.items():
+        relative=PREFIX+name
+        target=stage/relative
+        copy(cloud/name,target)
+        if file_hash(target)!=digest:
+            raise ValueError("Private source changed during sealing")
+        manifest["files"][relative]=digest
+    manifest_path.write_text(json.dumps(manifest,indent=2))
+    if evidence_manifest(stage/PREFIX)!=expected:
+        raise ValueError("Private source restore rehearsal differs")
+
+def seal_host(dest,cfg,expected):
+    if not expected:
+        return seal(dest)
+    recipient=(ROOT/"recovery-recipient.txt").read_text().strip()
+    if not re.fullmatch(r"age1[0-9a-z]{58}",recipient):
+        raise ValueError("Unexpected recovery recipient")
+    with tempfile.TemporaryDirectory() as tmp:
+        stage=Path(tmp)/"snapshot"
+        stage.mkdir(mode=0o700)
+        assemble(cfg,stage)
+        add_evidence(stage,cfg["runtime"]/"cloud-jobs",expected)
+        verify(stage)
+        plain=Path(tmp)/"inputs.tgz"
+        with tarfile.open(plain,"w:gz") as tar:
+            for p in sorted(stage.rglob("*")):
+                if p.is_file():
+                    tar.add(p,arcname=p.relative_to(stage),recursive=False)
+        age=shutil.which("age") or str(Path.home()/".local/bin/age")
+        subprocess.run([age,"-r",recipient,"-o",str(dest),str(plain)],check=True)
+
+def recover_evidence(checked,destination):
+    """Extract the verified state into a new separate host recovery folder. Re-enrollment is separate."""
+    verify(checked)
+    cloud=checked/PREFIX
+    expected=evidence_manifest(cloud)
+    if not expected or destination.exists() or destination.is_symlink():
+        raise ValueError("Restore needs a checked Oracle checkpoint and a new destination")
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temporary:
+        target=Path(temporary)/"cloud-jobs"
+        target.mkdir(mode=0o700)
+        for name in expected:
+            copy(cloud/name,target/name)
+            (target/name).chmod(0o600)
+        for directory in target.rglob("*"):
+            if directory.is_dir():
+                directory.chmod(0o700)
+        if evidence_manifest(target)!=expected:
+            raise ValueError("Restored private evidence differs")
+        target.rename(destination)
+    return len(expected)
+
 def main():
     target = json.loads(gh("repo", "view", "--json", "nameWithOwner,visibility"))
     if target != {"nameWithOwner": REPO, "visibility": "PRIVATE"}:
         raise ValueError("Unexpected backup destination")
     cfg = load_config()
     receipt = cfg["runtime"] / "cloud-jobs/rehearsal.json"
-    before = saved_inputs_stamp(cfg)
+    before, evidence = evidence_stamp(cfg)
     prior = json.loads(receipt.read_text()) if receipt.exists() else {}
     if prior.get("inputs") == before and prior.get("verified"):
         print("Last restored rehearsal still matches inputs:", prior["tag"])
@@ -69,13 +222,13 @@ def main():
         tag = "oracle-test-" + start + "-" + uuid.uuid4().hex[:8]
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "report-inputs.tar.gz.age"
-            seal(out)
-            if before != saved_inputs_stamp(cfg):
+            seal_host(out,cfg,evidence)
+            if before != evidence_stamp(cfg)[0]:
                 raise RuntimeError("Inputs changed while sealing")
             gh("release", "create", tag, str(out), "--repo", REPO, "--prerelease", "--latest=false",
                "--target", "main", "--title", "Oracle recovery rehearsal", "--notes",
                "Encrypted host rehearsal. Kept separate from production checkpoints.")
-        prior = {"tag": tag, "inputs": before, "uploaded": True}
+        prior = {"tag": tag, "inputs": before, "uploaded": True, "oracle_evidence_files":len(evidence)}
         write(receipt, json.dumps(prior))
     print("Encrypted rehearsal release:", tag, flush=True)
     url = prior.get("run") or gh("workflow", "run", "recovery.yml", "--repo", REPO, "--ref", "main", "-f", "checkpoint=" + tag)
@@ -93,4 +246,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--recover-daily-state",nargs=2,type=Path,metavar=("CHECKED_ARCHIVE","NEW_FOLDER"))
+    args=parser.parse_args()
+    os.umask(0o077)
+    if args.recover_daily_state:
+        print("Verified private Oracle records:",recover_evidence(*args.recover_daily_state))
+    else:
+        main()

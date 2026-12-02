@@ -183,6 +183,29 @@ def explicit_other_date(body,zone,at):
     value=explicit_slot(body,zone)
     return value is not None and value!=at
 
+def daily_health_issue(cloud, now):
+    daily=cloud/"daily-evidence"
+    if not daily.is_dir():
+        return None
+    enrollment=(cloud/"field-writer-enrollment.json").exists()
+    state=read(daily/"state.json",{})
+    last=state.get("last_complete") or {}
+    health=read(daily/"health.json",{})
+    writer=read(daily/"writer-health.json",{})
+    pacific=now.astimezone(PT)
+    # One missed morning, after two hours for the normal automatic catch-up.
+    due=pacific.date() if (pacific.hour,pacific.minute)>=(7,38) else pacific.date()-timedelta(days=1)
+    if last.get("date","")<due.isoformat():
+        if last or (daily/"health.json").is_file() and (daily/"scan.lock").is_file() and now.timestamp()-(daily/"scan.lock").stat().st_mtime>=7200:
+            return "Oracle’s daily Leo evidence check is overdue. Its automatic retries are still scheduled."
+    if (enrollment and last and writer.get("scan_execution")==last.get("execution")
+            and writer.get("status") in {"Failed","Incomplete"}):
+        check=read(daily/last["receipt"],{})
+        start=check.get("finished_at")
+        if start and now-instant(start)>=timedelta(hours=2):
+            return "Oracle read the source records, but verified field updates need attention. The last saved receipts are preserved."
+    return None
+
 def workflow_state(system,now):
     state=system/'runtime-state'; desk=read(system/'exchange/out/signed-owner-desk.json',{})
     recent=read(state/'operations/signed-desk/schedule-health.json',{})
@@ -198,6 +221,9 @@ def workflow_state(system,now):
         stamp=instant(row[1]+'+00:00') if row and row[1] and not re.search(r'Z|\+\d\d:\d\d$',row[1]) else instant(row[1]) if row else None
         if not row or row[0]!='success' or not stamp or now-stamp>max_age:
             issues['health:'+k]=issue('Tim',label+' needs attention. Oracle has a failed or missing run.')
+    daily_problem=daily_health_issue(state/'cloud-jobs',now)
+    if daily_problem:
+        issues['health:daily-evidence']=issue('Operations',daily_problem)
     if recent.get('status')=='Read failed':issues['health:signed']=issue('Tim','Leo could not complete the signed-deal read. Oracle will retry.')
     for f in desk.get('files',[]):
         if f['state']!='Reviewed':continue
