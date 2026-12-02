@@ -152,9 +152,27 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
             return "held"
         return "verified"
 
+def current_acquisition(fetch, now, candidate):
+    from field_evidence import refresh_candidate
+    from underwriting_slack import KEY, CHANNEL, for_lead, client, key_from_file, all_messages
+
+    if not any(source.get("type")=="slack_underwriting" for source in candidate.get("sources",[])):
+        return refresh_candidate(fetch,now,candidate)
+    lid=candidate["lead_id"]
+    speaker=lambda messages: {r["ts"]:(r.get("user",""),r.get("text","")) for r in messages}
+    request=client(key_from_file(KEY))
+    request("auth.test",{})
+    matched=for_lead(lid)
+    if not matched:
+        return None
+    for row in matched:
+        live=all_messages(request,"conversations.replies",{"channel":CHANNEL,"ts":row["thread_ts"]})
+        if not live or live[0]["ts"]!=row["thread_ts"] or speaker(live)!=speaker(row["messages"]):
+            return None
+    return refresh_candidate(fetch,now,candidate,underwriting={lid:matched})
+
 def run_enrolled(cloud,fetch,now,execution):
     from daily_evidence import PACIFIC, atomic, prior_report
-    from field_evidence import refresh_candidate
     from transaction_evidence import refresh_candidate as refresh_transaction
     from field_browser import write_blank
     settings=private_json(cloud/"field-writer-enrollment.json")
@@ -196,7 +214,7 @@ def run_enrolled(cloud,fetch,now,execution):
         if candidate.get("field") not in allowed:
             counts["held"]+=1;continue
         try:
-            result=process(cloud,folder,fetch,now,candidate,earlier,refresh_candidate if name=="acquisitions" else refresh_transaction,write_blank,atomic)
+            result=process(cloud,folder,fetch,now,candidate,earlier,current_acquisition if name=="acquisitions" else refresh_transaction,write_blank,atomic)
         except DivergentReadback:
             # Pause new writes only on a verified unexpected effect. A transport
             # error preserves its intent for read-only recovery at the next tick.

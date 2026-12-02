@@ -8,7 +8,8 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"deployment/oracle"),str(ROOT/"outputs/FHB Operations Studio/engine")]
-from verified_field_writer import process
+from verified_field_writer import process, current_acquisition
+from unittest.mock import patch
 
 class SignedFieldWrites(unittest.TestCase):
     def setUp(self):
@@ -48,6 +49,16 @@ class SignedFieldWrites(unittest.TestCase):
         self.assertEqual(self.run_one(),"noop")
         self.assertEqual(len(self.writes),1)
         self.assertEqual(len(list(self.p.glob("*.presubmit.json"))),1)
+
+    def test_changed_thread_context_blocks_previously_confirmed_source(self):
+        case={**self.case,"sources":[{"type":"slack_underwriting"}]}
+        parent={"ts":"1795457366.332189","user":"party","text":"subject"}
+        row={"messages":[parent],"thread_ts":parent["ts"]}
+        with patch("underwriting_slack.key_from_file",return_value="alias"),patch("underwriting_slack.client"), \
+             patch("underwriting_slack.for_lead",return_value=[row]),patch("underwriting_slack.all_messages",return_value=[parent,{**parent,"ts":"1795457399.332189"}]), \
+             patch("field_evidence.refresh_candidate") as refresh:
+            self.assertIsNone(current_acquisition(self.read,datetime.now(timezone.utc),case))
+            refresh.assert_not_called()
 
     def test_zero_false_and_mismatched_identity(self):
         for value in [0,False,5]:
