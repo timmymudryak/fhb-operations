@@ -9,17 +9,14 @@ import os
 from pathlib import Path
 import re
 import stat
-from urllib.request import Request, build_opener
 from uuid import UUID
 
 from cris_handoffs import pages
-from leo_http import BASE, SameOriginOnly, key_from_file
 
 LIMITS = {"property_beds": (1, 30), "property_baths": (.5, 30),
           "property_sqft": (150, 65000), "property_year_built": (1700, 2200),
-          "asking_price": (1, 100000000)}
+          "asking_price": (1, 100000000), "list_price": (1, 100000000)}
 CUSTOM = "custom_fields.mortgage"
-KEY = Path("/srv/fhb/keys/leo-field-writer")
 ALIASES = {"property_beds":"bedrooms","property_baths":"bathrooms",
            "property_year_built":"yearBuilt","property_sqft":"livingArea"}
 
@@ -55,18 +52,6 @@ def native_values(profile,field):
             obj=lead.get(group) or {}
             values.extend(obj.get(k) for k in (field,field[9:],ALIASES[field]))
     return values
-
-def patch_field(lid,field,value):
-    if not valid_value(field,value):
-        raise ValueError("Unsupported evidence field")
-    payload={"custom_fields":{"mortgage":value}} if field==CUSTOM else {field:value}
-    url=BASE+"/leads/"+str(UUID(lid))
-    req=Request(url,data=json.dumps(payload,allow_nan=False).encode(),method="PATCH",
-                headers={"Content-Type":"application/json","Accept":"application/json","X-Leo-Api-Key":key_from_file(KEY)})
-    # Do not follow redirects or repeat an uncertain submission.
-    with build_opener(SameOriginOnly()).open(req,timeout=45) as resp:
-        if resp.status not in (200,204):
-            raise ValueError("Unexpected field update response")
 
 def activity(fetch,lid,cut):
     feeds=(("tasks","leo_tasks_list",{"status":"any"}),("messages","leo_messages_list",{"since":cut,"include_logged":"true"}),
@@ -121,7 +106,8 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
             effects=activity(fetch,lid,cut)
             before=fetch("leo_lead_get",{"id":lid})
             if (before["lead_id"]!=lid or before["lead"]["contact_id"]!=check["contact_id"]
-                    or before["property_address"]!=check["address"] or not check.get("phone")):
+                    or before["property_address"]!=(check.get("address") or check.get("property_address"))
+                    or not (check.get("phone") or (field=="list_price" and check.get("professional_contact_id") and check.get("mls_id")))):
                 return "held"
             cells=native_values(before,field)
             if present(cells[0]):
@@ -131,7 +117,11 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
             entry={"status":"Submitted","at":now.isoformat(),"before":before,"baseline":effects,"cut":cut,
                    "field":field,"value":check["value"],"candidate":check}
             save(journal,entry)
-            write(lid,field,entry["value"])
+            outcome=write(lid,field,entry["value"],before)
+            if outcome.get("submitted") is False:
+                entry.update(status="No submission",reason=outcome.get("reason") or outcome.get("state"))
+                save(journal,entry)
+                return "noop" if outcome.get("state")=="already_present" else "held"
         # Interrupted requests are resolved by a fresh native read, never a second patch.
         after=fetch("leo_lead_get",{"id":lid})
         after_effects=activity(fetch,lid,entry["cut"])
@@ -148,8 +138,10 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
 def run_enrolled(cloud,fetch,now,execution):
     from daily_evidence import PACIFIC, atomic, prior_report
     from field_evidence import refresh_candidate
+    from transaction_evidence import refresh_candidate as refresh_transaction
+    from field_browser import write_blank
     settings=private_json(cloud/"field-writer-enrollment.json")
-    if settings.get("operation")!="verified-blank-acquisition-fields-v1":
+    if settings.get("operation")!="verified-blank-native-fields-v1":
         raise ValueError("Unknown field enrollment")
     allowed=set(settings["fields"])
     if not allowed or allowed-set(LIMITS)-{CUSTOM}:
@@ -163,16 +155,21 @@ def run_enrolled(cloud,fetch,now,execution):
     earlier={tuple(row) for row in private_json(seed)}
     daily=cloud/"daily-evidence"; state=private_json(daily/"state.json")
     day=now.astimezone(PACIFIC).date().isoformat()
-    source=state["sources"]["acquisitions"]
-    if state["last_complete"]["date"]!=day or source["date"]!=day or not source["read_complete"]:
+    queues=[]
+    if state["last_complete"]["date"]!=day:
         raise ValueError("A full current-day scan is required")
-    scan=prior_report(daily,"acquisitions",source)
+    for name in ("acquisitions","transactions"):
+        source=state["sources"][name]
+        if source["date"]!=day or not source["read_complete"]:
+            raise ValueError("A full current-day scan is required")
+        scan=prior_report(daily,name,source)
+        queues.extend((name,row) for row in scan["candidates"])
     counts={"status":"Completed","verified":0,"noop":0,"held":0,"pending":0}
-    for candidate in scan["candidates"]:
+    for name,candidate in queues:
         if candidate.get("field") not in allowed:
             counts["held"]+=1;continue
         try:
-            result=process(cloud,folder,fetch,now,candidate,earlier,refresh_candidate,patch_field,atomic)
+            result=process(cloud,folder,fetch,now,candidate,earlier,refresh_candidate if name=="acquisitions" else refresh_transaction,write_blank,atomic)
         except Exception:
             # A side-effect mismatch or uncertain outcome needs independent reconciliation.
             # Preserve the original journal; halt new writes until resolved.

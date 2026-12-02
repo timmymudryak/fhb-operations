@@ -27,9 +27,10 @@ class SignedFieldWrites(unittest.TestCase):
         if name=="leo_tasks_list":
             return {"tasks":list(self.tasks)}
         return {name.split("_")[1]:[]}
-    def write(self,lid,field,value):
+    def write(self,lid,field,value,profile):
         self.writes.append((lid,field,value))
         self.profile["lead"][field]=value
+        return {"submitted":True,"state":"verified"}
     def run_one(self,**kwargs):
         def save(path,obj):
             path.write_text(json.dumps(obj))
@@ -62,7 +63,7 @@ class SignedFieldWrites(unittest.TestCase):
         self.assertEqual(len(self.writes),1)
     def test_unexpected_task_is_preserved_and_blocks_subsequent_write(self):
         def concurrent(*args):
-            self.write(*args);self.tasks.append({"id":"observed"})
+            result=self.write(*args);self.tasks.append({"id":"observed"});return result
         with self.assertRaises(RuntimeError): self.run_one(write=concurrent)
         self.assertEqual(self.run_one(),"held")
         self.assertEqual(len(self.writes),1)
