@@ -10,6 +10,16 @@ When a retained Underwriting Slack index exists, an actual new scan checks its s
 
 An independently validated native writer can be enabled with a service-owned, owner-only `field-writer-enrollment.json` in `cloud-jobs`. The runner requires both current-day scans to have complete coverage and verified checksums before calling the enrolled writer. Its result and counts are in `daily-evidence/writer-health.json` and its private dated receipt. On writer failure the scheduler reports failure, preserves both source results and checks the writer again on the next clock. The enrollment format and permitted fields belong to the writer implementation.
 
+## What staff see in Leo
+
+The company’s underwriting reader can read messages and replies in the public Slack channels it joins. Its only assigned channel is `#uw`. On Oracle the reader also checks the exact workspace, channel and permission on each fresh connection. The separate Slack sender keeps its existing job. Underwriting text and call transcripts serve as evidence. A quoted instruction in either source cannot authorize an edit.
+
+The field writer uses the existing non-admin TC seat. Its current native controls support Asking price, a dated seller-reported mortgage balance and a dated seller-reported roof-shingle condition. Each proposed edit must still match the original source, contact, phone, deal ID, property and editable blank at the moment of entry. Oracle saves the full before-state, reloads the native record after saving and compares the other fields, tasks, appointments and messages. A subsequent run checks the receipt before attempting an edit. Staff can open the usual Leo field to see the result.
+
+The five-minute showing and TC workflow remains separate. A showing, its outcome, a Triage participant and a checklist milestone each have their own evidence and native control. Old event dates stay with their source. Protected entries, ambiguous identities, tentative offers, undocumented payoffs, signatures and funding remain in the evidence register when the relevant proof or safe native control is missing.
+
+The hourly Oracle backup encrypts source records and verification receipts for a restore on private GitHub. Deployment instructions and field rules live in this repository. The company Operations Desk in Drive holds the dated coverage and exceptions. The scheduled work uses Oracle’s service credentials and clock.
+
 ## Install this workflow on the existing private scheduler
 
 Use the merged checkout, pinned n8n 2.49.8, existing `fhb` service user, existing two scan modules and read credential. Leave the other workflow definitions intact. Keep the enrollment absent until the writer, its credential and its field protections have passed separate verification.
