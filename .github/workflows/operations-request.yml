@@ -1,0 +1,22 @@
+name: Run FHB operations
+run-name: FHB check / ${{ inputs.check }}
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Check to request on Oracle
+        required: true
+        type: choice
+        options:
+          - both
+          - signed
+          - backup
+permissions: {}
+jobs:
+  request:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Register the Oracle request
+        run: echo 'Oracle picks up this request on its next five-minute check. The result goes to the partner DM when Slack is connected.' >> "$GITHUB_STEP_SUMMARY"

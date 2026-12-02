@@ -1,0 +1,222 @@
+"""Send changed FHB evidence to the two owners' existing Slack conversation."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from datetime import datetime,timedelta,timezone
+from urllib.request import Request, build_opener
+from uuid import UUID, uuid5, NAMESPACE_URL
+from zoneinfo import ZoneInfo
+
+from cris_handoffs import HOLD, SHOW, STOP, YES, instant, pages, seller_result, visit_candidates, visit_result
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'outputs/FHB Operations Studio/engine'))
+from leo_http import SameOriginOnly,direct_reader
+TEAM="T06GCSTE2UX"
+TIM="U0AEB0ATT89"
+DM="D0AEB0BL9KK"
+PT=ZoneInfo("America/Los_Angeles")
+def read(path, default=None):
+    return json.loads(path.read_text()) if path.is_file() else default
+
+def save(path,data):
+    with tempfile.NamedTemporaryFile(mode="w",dir=path.parent,delete=False) as out:
+        json.dump(data,out);out.flush();os.fsync(out.fileno())
+    os.replace(out.name,path)
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
+
+def issue(owner,summary,lid=None,address=None):
+    return {"owner":owner,"summary":summary,"lead":lid,"address":address}
+
+def scan(fetch,previous,now):
+    since=(instant(previous["checked"])-timedelta(minutes=5) if previous else now-timedelta(days=3))
+    board={r["lead_id"]:r for r in fetch('leo_reports_active_deals',{})['deals']}
+    visits=pages(fetch,'leo_appointments_list',{'from':now.isoformat(),'limit':200},'appointments')
+    signals=previous.get('signals',{}).copy()
+    for tool,field in [('leo_messages_list','messages'),('leo_notes_list','notes')]:
+        args={'updated_since':since.isoformat(),'limit':200}
+        for r in pages(fetch,tool,args,field):
+            k=field+':'+r['id']; signals.pop(k,None)
+            lid=r.get('leadId') or r.get('lead_id')
+            body=r.get('body') or ''
+            if lid not in board or not SHOW.search(body):continue
+            if field=='messages' and (r.get('direction')!='inbound' or r.get('logged') or r.get('isReaction')):continue
+            if not (YES.search(body) or STOP.search(body)):continue
+            signals[k]={'id':r['id'],'lead':lid,'body':body,'contact':r.get('contactId'),'source':field,'created':r.get('createdAt') or r.get('created_at') or now.isoformat()}
+    signals={k:r for k,r in signals.items() if r['lead'] in board and instant(r['created'])>=now-timedelta(days=35)}
+    first=previous.get('first',{})
+    active={lid:first.get(lid,now.isoformat() if previous else None) for lid in board}
+    report={'checked':now.isoformat(),'first':active,'signals':signals,'sellers':{},'showings':{},'issues':{},'reads_incomplete':[],'ambiguous_showings':0,'board_count':len(board)}
+    for lid,row in board.items():
+        day=row.get('contract_date') or ''
+        observed=instant(active[lid])
+        recent=(day and day>=(now-timedelta(days=7)).date().isoformat()) or (observed and observed>=now-timedelta(days=7))
+        apps=[r for r in visits if r.get('leadId')==lid and SHOW.search((r.get('title') or '')+' '+(r.get('notes') or ''))]
+        candidates=[r for r in signals.values() if r['lead']==lid]
+        if not (recent or apps or candidates):continue
+        try:
+            profile=fetch('leo_lead_get',{'id':lid})
+            if profile.get('lead_id')!=lid:raise ValueError('Wrong property')
+            if recent:
+                seller=seller_result(fetch,row,profile,active[lid])
+                report['sellers'][lid]=seller
+                if seller['state'] not in {'Text delivered','Other coordinator'}:
+                    label=seller.get('clock')
+                    summary=seller['summary']+(' Clock starts at '+label+'.' if label else '')
+                    report['issues']['seller:'+lid]=issue(seller['owner'],summary,lid,row['address'])
+            if not (apps or candidates):continue
+            zone=ZoneInfo(profile['lead']['timezone'])
+            people={profile['contact']['id']}|{c.get('contact_id') for c in profile.get('related_contacts',[]) if c.get('role') in {'realtor','agent','seller','buyer'}}
+            trusted=[r for r in candidates if r['source']=='notes' or r.get('contact') in people]
+            slots,unknown=visit_candidates(apps,trusted,zone,now)
+            report['ambiguous_showings']+=unknown
+            if not slots:continue
+            native=fetch('leo_lead_showings_list',{'id':lid})['showings']
+            for at,source,reference in slots:
+                key=lid+':'+at.isoformat()
+                uncertain=any(STOP.search(r['body']) and instant(r['created'])<=at and
+                    (r['id']!=reference) and (not explicit_other_date(r['body'],zone,at)) for r in trusted)
+                state='Verify cancellation or new time' if uncertain else visit_result(at,native,zone,now)
+                report['showings'][key]={'state':state,'at':at.isoformat(),'source':source,'ref':reference}
+                if state!='Time recorded':
+                    when=at.astimezone(zone).strftime('%b %d at %I:%M %p %Z')
+                    msg={'Missing showing':'Confirmed visit has no matching Leo showing time. Verify the visitor and log the showing.',
+                         'Verify showing status':'The visit time matches a Leo showing with a conflicting or pending status. Verify it.',
+                         'Verify cancellation or new time':'A possible cancellation or time change also appears in Leo. Reconcile before logging the visit.'}[state]
+                    report['issues']['show:'+key]=issue('Cris',when+'. '+msg,lid,row['address'])
+        except (KeyError,ValueError,RuntimeError,TimeoutError,OSError,TypeError) as error:
+            report['reads_incomplete'].append(lid)
+            for k,v in previous.get('issues',{}).items():
+                if v.get('lead')==lid:report['issues'][k]=v
+    return report
+
+def explicit_other_date(body,zone,at):
+    from cris_handoffs import explicit_slot
+    value=explicit_slot(body,zone)
+    return value is not None and value!=at
+
+def workflow_state(system,now):
+    state=system/'runtime-state'; desk=read(system/'exchange/out/signed-owner-desk.json',{})
+    recent=read(state/'operations/signed-desk/schedule-health.json',{})
+    backup=read(state/'cloud-jobs/rehearsal.json',{})
+    dbpath=system.parent/'scheduler/.n8n/database.sqlite'
+    rows={}
+    with sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True) as db:
+        for kind,wid in [('signed','FHBOCISigned0001'),('backup','FHBOCIBackup0001')]:
+            rows[kind]=db.execute("select status,stoppedAt from execution_entity where workflowId=? and stoppedAt is not null order by id desc limit 1",(wid,)).fetchone()
+    issues={}
+    for k,label,max_age in [('signed','Signed-deal schedule',timedelta(minutes=20)),('backup','Hourly GitHub backup',timedelta(minutes=85))]:
+        row=rows[k]
+        stamp=instant(row[1]+'+00:00') if row and row[1] and not re.search(r'Z|\+\d\d:\d\d$',row[1]) else instant(row[1]) if row else None
+        if not row or row[0]!='success' or not stamp or now-stamp>max_age:
+            issues['health:'+k]=issue('Tim',label+' needs attention. Oracle has a failed or missing run.')
+    if recent.get('status')=='Read failed':issues['health:signed']=issue('Tim','Leo could not complete the signed-deal read. Oracle will retry.')
+    for f in desk.get('files',[]):
+        if f['state']!='Reviewed':continue
+        for idx,a in enumerate(f.get('actions',[])):
+            if a['route'] not in {'Tim decision','Cris intervention'}:continue
+            owner='Tim' if a['route']=='Tim decision' else 'Cris'
+            action=a['action']
+            if re.search(r'\b(code|password|lockbox|routing|account number|wire instructions)\b|\d{3}[- .]\d{3}[- .]\d{4}|@|https?://',action,re.I):
+                action='Open the reviewed next action in Leo.'
+            if len(action)>260:action='Review the signed-file decision and its latest evidence in Leo.'
+            issues['desk:'+f['id']+':'+str(idx)]=issue(owner,action,f['id'],f['address'])
+    return issues,recent,backup
+
+def slack(method,token,params):
+    req=Request('https://slack.com/api/'+method,data=json.dumps(params).encode(),method='POST',headers={'Authorization':'Bearer '+token,'Content-Type':'application/json; charset=utf-8'})
+    with build_opener(SameOriginOnly()).open(req,timeout=15) as response:
+        data=json.load(response)
+    if not data.get('ok'):raise RuntimeError('Slack '+method+' failed: '+str(data.get('error')))
+    return data
+
+def render(key,entry):
+    safe=lambda value:str(value).replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace('\n',' ')
+    label=safe(entry.get('address') or 'Operations')
+    if entry.get('lead'):label='<https://leo.sm3marketing.com/leads/'+str(UUID(entry['lead']))+'|'+label.replace('|',' ')+'>'
+    return safe(entry['owner'])+' · '+label+' — '+safe(entry['summary'])
+
+def notify(folder,current,health,backup):
+    path=folder/'dm-delivery.json'
+    ledger=read(path,{'sent':{},'serial':0})
+    token_path=Path('/srv/fhb/keys/slack-operations-user')
+    if not token_path.is_file():return 'Awaiting Slack sign-in'
+    from leo_http import key_from_file
+    token=key_from_file(token_path)
+    identity=slack('auth.test',token,{})
+    if identity.get('team_id')!=TEAM or identity.get('user_id')!=TIM:raise ValueError('Unexpected Slack identity')
+    first=not ledger.get('started')
+    items={k:digest(v) for k,v in current.items()}
+    while True:
+        if not ledger.get('pending'):
+            changed=[k for k in current if ledger['sent'].get(k)!=items[k]]
+            removed=[k for k in ledger['sent'] if k not in current]
+            if not (first or changed or removed):break
+            group=changed[:5]
+            resolved=removed[:8]
+            lines=['*FHB Operations*']
+            if first:
+                lines.append('Oracle is watching seller welcomes, confirmed showings and the signed-deal desk. It checks the GitHub backup hourly.')
+                if backup.get('verified'):lines.append('Latest encrypted backup passed its restore check.')
+                lines.append('Signed desk: '+str(health.get('monitored','?'))+' monitored, '+str(health.get('awaitingReview','?'))+' awaiting evidence review.')
+            lines.extend(render(k,current[k]) for k in group)
+            if resolved:lines.append(str(len(resolved))+' previously flagged item(s) left the active review list.')
+            event=str(uuid5(NAMESPACE_URL,DM+':'+str(ledger['serial'])+':'+digest(lines)))
+            ledger['pending']={'text':'\n'.join(lines),'updates':{k:items[k] for k in group},'remove':resolved,'event':event}
+            save(path,ledger)
+        pending=ledger['pending']
+        answer=slack('chat.postMessage',token,{'channel':DM,'text':pending['text'],'client_msg_id':pending['event'],'unfurl_links':False,'unfurl_media':False})
+        if answer.get('channel')!=DM or not answer.get('ts'):raise ValueError('Slack did not confirm the existing partner DM')
+        ledger['sent'].update(pending['updates'])
+        for k in pending['remove']:ledger['sent'].pop(k,None)
+        ledger.update(started=True,serial=ledger['serial']+1,last_ts=answer['ts']);ledger.pop('pending')
+        save(path,ledger)
+        first=False
+    return 'Connected'
+
+def main():
+    os.umask(0o077)
+    system=Path(os.environ['FHB_CLOUD_SYSTEM'])
+    folder=system/'runtime-state/cloud-jobs';folder.mkdir(mode=0o700,exist_ok=True)
+    with (folder/'operations-dm.lock').open('a') as lock:
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:return {'status':'Already running'}
+        now=datetime.now(timezone.utc);path=folder/'cris-handoffs.json';previous=read(path,{})
+        from operations_request import serve
+        try:
+            requests=serve(folder); request_problem=False
+        except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+            requests=read(folder/'github-requests.json',{});request_problem=True
+        jobs,health,backup=workflow_state(system,datetime.now(timezone.utc))
+        if request_problem:jobs['health:requests']=issue('Operations','The on-demand GitHub check could not finish. Oracle will retry.')
+        for key,r in requests.items():
+            if r.get('complete') and instant(r['finished'])>=now-timedelta(days=2):
+                detail={'signed':'Fresh signed-deal read completed.','backup':'Encrypted GitHub backup verified.','both':'Fresh signed-deal read and encrypted backup verified.'}[r['mode']]
+                jobs['request:'+key]=issue('Operations','Requested check '+key+' completed. '+detail)
+        try:
+            report=scan(direct_reader(Path(os.environ['FHB_LEO_READ_KEY_FILE'])),previous,now)
+            save(path,report)
+            if report['reads_incomplete']:jobs['source:partial']=issue('Operations',str(len(report['reads_incomplete']))+' Leo file(s) could not be checked completely. Oracle will retry.')
+        except (KeyError,ValueError,OSError,RuntimeError) as error:
+            report=previous
+            jobs['source:error']=issue('Operations','The seller and showing evidence read is incomplete. Oracle will retry.')
+        current={**report.get('issues',{}),**jobs}
+        # Identical evidence-review counts stay quiet. Direct owner decisions appear above.
+        if health.get('awaitingReview'):
+            jobs['desk:review']=issue('Operations',str(health['awaitingReview'])+' of '+str(health.get('monitored','?'))+' signed files need evidence review before ownership can be confirmed.')
+            current['desk:review']=jobs['desk:review']
+        result={'at':now.isoformat(),'delivery':'Pending','issues':len(current),'board':report.get('board_count'),'sellers':len(report.get('sellers',{})),'showing_slots':len(report.get('showings',{})),'source_ok':'source:error' not in current,'partial':len(report.get('reads_incomplete',[]))}
+        try:
+            result['delivery']=notify(folder,current,health,backup)
+        finally:
+            save(folder/'operations-dm-health.json',result)
+        return result
+if __name__=='__main__':print(json.dumps(main()))
