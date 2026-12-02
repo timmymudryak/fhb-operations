@@ -20,6 +20,10 @@ The five-minute showing and TC workflow remains separate. A showing, its outcome
 
 The hourly Oracle backup encrypts source records and verification receipts for a restore on private GitHub. Deployment instructions and field rules live in this repository. The company Operations Desk in Drive holds the dated coverage and exceptions. The scheduled work uses Oracle’s service credentials and clock.
 
+The signed-file and hourly backup jobs keep their existing clocks. The partner Slack conversation receives the existing operational health alerts. An overdue daily source check or a field writer still failing two hours after the source check appears there once per change. Routine scans require no staff acknowledgement.
+
+A separate one-time import for two reviewed calls binds six exact text fields to their original recordings, thread messages and call timestamps. It checks the original audio bytes and complete live Slack thread before entering a value. Each submitted field has its own saved readback. This import cannot enable another property or a new class of automatic updates. The hourly encrypted archive includes its proof files and receipts.
+
 ## Install this workflow on the existing private scheduler
 
 Use the merged checkout, pinned n8n 2.49.8, existing `fhb` service user, existing two scan modules and read credential. Leave the other workflow definitions intact. Keep the enrollment absent until the writer, its credential and its field protections have passed separate verification.
