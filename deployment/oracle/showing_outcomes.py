@@ -14,6 +14,23 @@ SLOT = r"(?P<weekday>Mon|Tue|Wed|Thu|Fri|Sat|Sun),? (?P<day>\d{1,2}/\d{1,2}) (?P
 LINK = r"https://home\.appt\.show/[A-Za-z0-9]+"
 FINISH = re.compile(r"The agent indicated that their "+SLOT+r" Showing on your property is finished\. More info "+LINK,re.I)
 CONFIRM = re.compile(r"SHOWING CONF "+SLOT+r"\s*-\s*\d{1,2}:\d{2}(?:\s*[AP]M?)?\s*\n(?P<address>[^\n]+)\nInfo: "+LINK,re.I)
+MISSED_VISIT = re.compile(
+    r"\b(?:turned (?:them |him |her |both )?away|denied (?:entry|access)|"
+    r"(?:no[ -]?one|nobody) (?:came|showed|arrived)|no[ -]show(?:ed)?|"
+    r"(?:did not|didn.t|never) (?:show(?: up)?|come|arrive|get in)|"
+    r"(?:could not|couldn.t|couldnt|unable to) (?:get in|enter)|refused (?:entry|access))\b", re.I
+)
+
+
+def reported_missed_visits(messages, lead, contact, start, end):
+    return [row["id"] for row in messages
+            if row.get("leadId") == lead and row.get("contactId") == contact
+            and row.get("direction") == "inbound" and row.get("status") == "received"
+            and not row.get("logged") and not row.get("isReaction")
+            and start <= instant(row["createdAt"]) <= end
+            and MISSED_VISIT.search(row.get("body") or "")]
+
+
 def clean(s):
     return " ".join((s or "").casefold().strip().rstrip(".").split())
 def address_key(text):
@@ -85,6 +102,8 @@ def proof(fetch,board,rows,finish,sender,now):
           and not re.search(r"\?|\b(if|maybe|tentative|cancel\w*|reschedul\w*|photo\w*|inspect\w*)\b",x.get("body") or "",re.I)]
     if not sent:return
     if any(CONFLICT.search(x.get("body") or "") for x in seller_msgs if min(instant(y["createdAt"]) for y in sent)<=instant(x["createdAt"])<=instant(finish["createdAt"])):return
+    if reported_missed_visits(seller_msgs, lid, seller, wall-timedelta(hours=1), min(now, wall+timedelta(hours=36))):
+        return
     refs=[confirmation["id"],finish["id"],sent[0]["id"]]
     note=wall.strftime("%Y-%m-%d %H:%M %Z")+". ShowingTime reported the agent marked the buyer showing finished. Leo messages "+", ".join(refs)+"."
     extra=sender.get("reviewed_feedback",{}).get(finish["id"])
@@ -123,4 +142,28 @@ def maintain(folder,fetch,board,now,read,save):
         if any(after.get(k)!=v for k,v in entry["patch"].items()):continue
         if any(after.get(k)!=v for k,v in entry["before"].items() if k not in {"note","notes","platform"}):continue
         entry.update(state="Verified",after=after,verified_at=now.isoformat());save(path,book)
-    return {"checked":now.isoformat(),"verified":sum(e["state"]=="Verified" for e in book.values()),"pending":sum(e["state"]=="Pending" for e in book.values())}
+    # New seller feedback can follow an otherwise valid platform completion.
+    # Keep the native history and surface the contradiction in the private ledger.
+    finishes = {r["id"]: r for r in rows}
+    for finish_id, entry in book.items():
+        finish = finishes.get(finish_id)
+        if entry["state"] != "Verified" or not finish:
+            continue
+        ended = instant(finish["createdAt"])
+        if now - ended > timedelta(days=3):
+            continue
+        profile = fetch("leo_lead_get", {"id": entry["lead"]})
+        if profile.get("lead_id") != entry["lead"]:
+            continue
+        seller = profile["contact"]["id"]
+        zone = property_zone(profile["lead"])
+        if not zone:
+            continue
+        visit = datetime.fromisoformat(entry["before"]["showing_at"]).replace(tzinfo=zone)
+        messages = pages(fetch, "leo_messages_list", {"lead_id": entry["lead"], "since": (visit-timedelta(hours=1)).isoformat(), "limit": 200}, "messages")
+        refs = reported_missed_visits(messages, entry["lead"], seller, visit-timedelta(hours=1), min(now, visit+timedelta(hours=36)))
+        if refs and sorted(set(refs)) != entry.get("review_sources"):
+            entry["review_sources"] = sorted(set(refs))
+            entry["review_reason"] = "Seller reported a missed visit near the recorded event. Verify which slot was affected."
+            save(path, book)
+    return {"review":sum(bool(e.get("review_sources")) for e in book.values()),"checked":now.isoformat(),"verified":sum(e["state"]=="Verified" for e in book.values()),"pending":sum(e["state"]=="Pending" for e in book.values())}
