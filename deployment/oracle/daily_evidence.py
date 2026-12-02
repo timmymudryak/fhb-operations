@@ -42,6 +42,15 @@ def sha_file(path):
             digest.update(block)
     return digest.hexdigest()
 
+def scan_generation():
+    """Fingerprint installed evidence code only, including optional-rule availability."""
+    oracle=Path(__file__).resolve().parent
+    inputs={name:oracle/name for name in ("daily_evidence.py","field_evidence.py","transaction_evidence.py",
+                                         "original_evidence.py","underwriting_slack.py","cris_handoffs.py")}
+    inputs["leo_http.py"]=ROOT/"outputs/FHB Operations Studio/engine/leo_http.py"
+    manifest={name:sha_file(p) if p.is_file() else None for name,p in inputs.items()}
+    return hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+
 def atomic(path, value, *, compressed=False):
     """Publish an owner-only file after flushing it. A killed worker cannot truncate a receipt."""
     handle, tempname = tempfile.mkstemp(dir=path.parent)
@@ -144,14 +153,18 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
         state_path=folder/"state.json"
         health_path=folder/"health.json"
         state=json.loads(state_path.read_text()) if state_path.exists() else {"sources":{}}
+        generation=scan_generation()
         completed=state.get("last_complete") or {}
-        if completed.get("date") == day:
+        if completed.get("date") == day and completed.get("generation") == generation:
             return {"status":"Already checked today","date":day,"completed_execution":completed["execution"],"writes":0}
         if completed and local.time() < DAILY_TIME and state.get("attempt_date") != day:
             return {"status":"Scheduled","date":day,"writes":0}
-        if state.get("attempt_date") == day and state.get("retry_at") and start < datetime.fromisoformat(state["retry_at"]):
+        if (state.get("attempt_date") == day and state.get("attempt_generation") == generation
+                and state.get("retry_at") and start < datetime.fromisoformat(state["retry_at"])):
             return {"status":"Retry scheduled","date":day,"retry_at":state["retry_at"],"writes":0}
-        receipt={"workflow":WORKFLOW,"execution":execution,"mode":mode,"date":day,"started_at":start.isoformat(),
+        if any(folder.glob(day+"."+execution+".*")):
+            raise ValueError("A past execution owns these immutable evidence receipts")
+        receipt={"generation":generation,"workflow":WORKFLOW,"execution":execution,"mode":mode,"date":day,"started_at":start.isoformat(),
                  "status":"Running","writes":0,"sources":{}}
         with publication(cloud):
             receipt["protected_at"]=clock().isoformat()
@@ -163,7 +176,7 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
             latest=state["sources"].get(name,{})
             summary={"started_at":source_start.isoformat()}
             try:
-                if latest.get("date")==day:
+                if latest.get("date")==day and latest.get("generation")==generation:
                     prior_report(folder,name,latest)
                     summary.update(latest,status="Previously verified today")
                 else:
@@ -174,7 +187,7 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
                     path=folder/artifact
                     atomic(path,result,compressed=True)
                     digest=sha_file(path)
-                    record={"date":day,"execution":execution,"artifact":artifact,"sha256":digest,
+                    record={"generation":generation,"date":day,"execution":execution,"artifact":artifact,"sha256":digest,
                             "candidates":len(result["candidates"]),"holds":len(result["holds"]),
                             "read_complete":result["coverage"]["complete"]}
                     check=prior_report(folder,name,record)
@@ -183,11 +196,13 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
                     del check,result,previous
                     summary.update(record,status="Verified" if record["read_complete"] else "Partial coverage")
                     if record["read_complete"]:
+                        if scan_generation()!=generation:
+                            raise RuntimeError("Evidence rules changed during this scan")
                         with publication(cloud):
                             record["protected_at"]=clock().isoformat()
                             summary["protected_at"]=record["protected_at"]
                             state["sources"][name]=record
-                            state["attempt_date"]=day
+                            state.update(attempt_date=day,attempt_generation=generation)
                             atomic(state_path,state)
                     else:
                         all_complete=False
@@ -198,9 +213,12 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
                 summary.update(status="Failed",error=type(error).__name__)
                 all_complete=False
             receipt["sources"][name]={**summary,"finished_at":clock().isoformat()}
+        if scan_generation()!=generation:
+            all_complete=False
+            receipt["generation_changed"]=True
         finish=clock()
         receipt.update(status="Completed" if all_complete else "Incomplete",finished_at=finish.isoformat())
-        state.update(attempt_date=day,retry_at=None if all_complete else (finish+timedelta(minutes=15)).isoformat())
+        state.update(attempt_date=day,attempt_generation=generation,retry_at=None if all_complete else (finish+timedelta(minutes=15)).isoformat())
         with publication(cloud):
             receipt["verified_at"]=clock().isoformat()
             audit_file=day+"."+execution+".receipt.json"
@@ -208,7 +226,7 @@ def run(cloud, mode, execution, fetch, *, scan=scan_module, clock=utc_now):
             if json.loads((folder/audit_file).read_text()) != receipt:
                 raise RuntimeError("Daily evidence receipt did not pass readback")
             if all_complete:
-                state["last_complete"]={"date":day,"execution":execution,"receipt":audit_file}
+                state["last_complete"]={"generation":generation,"date":day,"execution":execution,"receipt":audit_file}
             atomic(state_path,state)
             atomic(health_path,receipt)
         return {**{k:receipt[k] for k in ("workflow","execution","date","status","started_at","finished_at","writes","slack")},
@@ -245,9 +263,11 @@ def retained_scan(folder):
     if (audit["status"]!="Completed" or audit["workflow"]!=WORKFLOW or audit["execution"]!=execution or
             audit["mode"]!="trigger" or audit["date"]!=complete["date"] or audit["writes"]!=0 or set(audit["sources"])!=set(SOURCES)):
         raise ValueError("The daily scan has no verified unattended receipt")
+    if audit.get("generation")!=scan_generation() or complete.get("generation")!=audit["generation"]:
+        raise ValueError("The installed evidence rules have not completed a scheduled scan")
     totals={}
     for name,ref in audit["sources"].items():
-        if ref["date"]!=audit["date"] or ref.get("status") not in {"Verified","Previously verified today"} or not ref.get("read_complete"):
+        if ref.get("generation")!=audit["generation"] or ref["date"]!=audit["date"] or ref.get("status") not in {"Verified","Previously verified today"} or not ref.get("read_complete"):
             raise ValueError("A source was incomplete")
         loaded=prior_report(folder,name,ref)
         validate_result(loaded)
@@ -349,7 +369,7 @@ def verify(system, *, clock=utc_now):
         if writer.get("scan_execution")!=audit["execution"]:
             writer_state={"status":"Awaiting verified completion"}
     return {"workflow":WORKFLOW,"published_version":row[1],"scan_execution":audit["execution"],"scan_n8n_status":result[0],"writer":writer_state,
-            "successful_execution":successful,"mode":"trigger","trigger_node":timer,"date":audit["date"],
+            "successful_execution":successful,"mode":"trigger","trigger_node":timer,"generation":audit["generation"],"date":audit["date"],
             "started_at":audit["started_at"],"verified_at":audit["verified_at"],"slack":audit.get("slack"),"daily_time":"05:38 America/Los_Angeles",
             "sources":totals,"scan_writes":0}
 

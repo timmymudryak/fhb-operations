@@ -83,6 +83,41 @@ class DailyEvidence(unittest.TestCase):
         self.assertEqual(self.run_scan("104")["status"],"Completed")
         self.assertEqual(self.counts,{"acquisitions":2,"transactions":2})
         self.assertEqual(self.prior["acquisitions"]["cursor"],"acquisitions1")
+    def test_changed_rules_rerun_once_today_reusing_cursor_and_preserving_old_receipts(self):
+        with patch.object(daily,"scan_generation",return_value="release-1"):
+            self.run_scan()
+            old=(self.folder/"2026-12-02.101.receipt.json").read_bytes()
+        with patch.object(daily,"scan_generation",return_value="release-2"):
+            with self.assertRaises(ValueError):
+                daily.retained_scan(self.folder)
+            self.assertEqual(self.run_scan("102")["status"],"Completed")
+            self.assertEqual(self.prior["acquisitions"]["cursor"],"acquisitions1")
+            self.assertEqual(self.prior["transactions"]["cursor"],"transactions1")
+            self.assertEqual(self.run_scan("103")["status"],"Already checked today")
+            self.assertEqual(self.state()["last_complete"]["generation"],"release-2")
+            self.assertEqual(self.counts,{"acquisitions":2,"transactions":2})
+            self.assertEqual((self.folder/"2026-12-02.101.receipt.json").read_bytes(),old)
+            self.assertTrue((self.folder/"2026-12-02.102.receipt.json").exists())
+
+    def test_legacy_or_changed_source_generation_cannot_skip_new_rules(self):
+        self.run_scan()
+        state=self.state()
+        state["last_complete"].pop("generation")
+        for x in state["sources"].values():
+            x.pop("generation")
+        (self.folder/"state.json").write_text(json.dumps(state))
+        self.assertEqual(self.run_scan("102")["status"],"Completed")
+        self.assertEqual(self.counts,{"acquisitions":2,"transactions":2})
+
+    def test_new_rule_generation_does_not_inherit_previous_version_retry_delay(self):
+        with patch.object(daily,"scan_generation",return_value="old"):
+            self.results["transactions"]=TimeoutError()
+            self.assertEqual(self.run_scan()["status"],"Incomplete")
+        with patch.object(daily,"scan_generation",return_value="new"):
+            self.results={}
+            self.assertEqual(self.run_scan("102")["status"],"Completed")
+            self.assertEqual(self.counts,{"acquisitions":2,"transactions":2})
+
     def test_partial_or_failed_scanner_keeps_other_cursor_and_gates_retries(self):
         self.results["acquisitions"]={"candidates":[],"holds":[{"id":"private"}],"coverage":{"complete":False},"cursor":"do-not-advance"}
         self.assertEqual(self.run_scan()["status"],"Incomplete")
