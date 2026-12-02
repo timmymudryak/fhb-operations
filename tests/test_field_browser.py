@@ -65,7 +65,7 @@ class TestNativeFieldBrowser(unittest.TestCase):
             self.assertFalse(retryable_presubmit(reason))
 
     def test_tc_shared_profile_lock_contention_is_provably_pre_submit(self):
-        with patch("field_browser.subprocess.run",return_value=CompletedProcess([],75,"","")) as invoke:
+        with patch("field_browser.run_browser_child",return_value=CompletedProcess([],75,"","")) as invoke:
             out=browser(target(LID,FIELD,VALUE,profile()),"write")
         args=invoke.call_args.args[0]
         self.assertEqual(args[0],"/usr/bin/flock")

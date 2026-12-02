@@ -50,9 +50,25 @@ function assess({r,action,base,user,account}) {
   return editors[0].value===(action==='typed'?r.value:'')?'ready':'editor value changed';
 }
 
+async function diagnosticSurface(page,r){
+  if(process.env.FHB_FIELD_PROBE_TRACE!=='1')return;
+  const facts=await Promise.race([page.evaluate(({lid,account,user})=>{
+    const names=new Set(['Acquisitions','Dispositions','Deal','Property','TC','Contacts','Activity','Notes','Numbers','Overview','Documents','Appointments','Timeline','Showings','Back','Home','Details']);
+    const fields=new Set(['Edit Asking price','Edit Property condition','Edit Reason for selling','Edit Mortgage']);
+    const controls=[...document.querySelectorAll('a,button,[role=tab]')].filter(e=>e.getBoundingClientRect().height>0 && getComputedStyle(e).visibility==='visible');
+    return {route:location.pathname==='/leads/'+lid?'/leads/:id':['/login','/','/leads','/transactions'].includes(location.pathname)?location.pathname:'other',
+      title:/sign in|log in/i.test(document.title)?'Sign in':/Leo/i.test(document.title)?'Leo CRM':'other',
+      account:document.querySelector(account)?.title===user?'FHB TC Automation':document.querySelector(account)?.title?'different named user':'unavailable',
+      tabs:controls.filter(e=>names.has(e.innerText.trim())).map(e=>[e.tagName,e.innerText.trim()]).slice(0,28),
+      editors:controls.map(e=>e.title||e.getAttribute('aria-label')).filter(t=>fields.has(t)),
+      ready:document.readyState,restricted:/access denied|do not have (?:access|permission)|not authorized|lead not found/i.test(document.body.innerText)};
+  },{lid:r.lid,account,user}),new Promise(resolve=>setTimeout(()=>resolve(null),10000))]);
+  console.error(JSON.stringify({at:new Date().toISOString(),probe_surface:facts||'protocol pending'}));
+}
+
 async function main(mode=process.argv[2]) {
   let browser,page,request,submitted=false,stage='request';
-  const progress=step=>{stage=step;if(mode==='probe' && process.env.FHB_FIELD_PROBE_TRACE==='1')console.error('probe '+step);};
+  const progress=step=>{stage=step;if(mode==='probe' && process.env.FHB_FIELD_PROBE_TRACE==='1')console.error(new Date().toISOString()+' probe '+step);};
   const reply=(state,reason)=>console.log(JSON.stringify({state,submitted,...(reason?{reason}:{})}));
   try {
     const r=JSON.parse(fs.readFileSync(0,'utf8'));
@@ -68,18 +84,19 @@ async function main(mode=process.argv[2]) {
     const puppeteer=require('/opt/fhb-tc-browser/node_modules/puppeteer-core');
     progress('launch');
     browser=await puppeteer.launch({browser:'firefox',executablePath:'/usr/bin/firefox',headless:true,userDataDir:profile,
-      defaultViewport:{width:1600,height:1000},timeout:110000,protocolTimeout:70000,
-      extraPrefsFirefox:{'dom.ipc.processCount':1,'dom.ipc.processCount.webIsolated':1,'browser.shell.checkDefaultBrowser':false,'browser.startup.page':0,'browser.sessionstore.resume_from_crash':false,'dom.ipc.processPrelaunch.enabled':false}});
+      defaultViewport:{width:1600,height:1000},timeout:150000,protocolTimeout:200000,
+      extraPrefsFirefox:{'dom.ipc.processCount':1,'dom.ipc.processCount.webIsolated':1,'browser.shell.checkDefaultBrowser':false,'browser.startup.page':0,'browser.sessionstore.resume_from_crash':false,'dom.ipc.processPrelaunch.enabled':false,'permissions.default.image':2,'browser.display.use_document_fonts':0,'media.autoplay.default':5,'image.animation_mode':'none','network.prefetch-next':false,'browser.newtabpage.enabled':false}});
     progress('new-page');
     // A persistent Firefox service profile already owns an initial page. Reuse it to avoid
     // loading the full CRM dashboard in a second tab on the small Oracle instance.
     page=(await browser.pages())[0] || await browser.newPage();
     await page.bringToFront();
-    page.setDefaultTimeout(95000);
-    page.setDefaultNavigationTimeout(90000);
+    page.setDefaultTimeout(145000);
+    page.setDefaultNavigationTimeout(145000);
     progress('login-open');
     const expectedUrl=base+'/leads/'+r.lid;
     await page.goto(expectedUrl,{waitUntil:'domcontentloaded'});
+    if(mode==='probe')await diagnosticSurface(page,r);
     progress('login-page-ready');
     await page.waitForFunction(s=>document.querySelector('input[type=password]') || document.querySelector(s)?.title,{polling:400},account);
     if(new URL(page.url()).origin!==base) throw Error('unexpected login origin');
@@ -96,16 +113,26 @@ async function main(mode=process.argv[2]) {
     if(new URL(page.url()).origin!==base)throw Error('unexpected authenticated origin');
     if(new URL(page.url()).pathname!=='/leads/'+r.lid)
       await page.goto(expectedUrl,{waitUntil:'domcontentloaded'});
+    if(mode==='probe')await diagnosticSurface(page,r);
     progress('acquisitions-panel');
-    const findVisible=(label,kind)=>{
-      const visible=e=>e.getBoundingClientRect().height>0 && getComputedStyle(e).visibility==='visible' &&
-        !e.closest('[inert],[aria-hidden="true"]');
-      const buttons=[...document.querySelectorAll('button,[role=tab]')].filter(visible);
-      const hasEditor=buttons.some(e=>[e.title,e.getAttribute('aria-label')].includes('Edit '+label));
-      return kind==='editor'?hasEditor:hasEditor || buttons.some(e=>e.textContent.trim()==='Acquisitions');
+    const locate=(label,choice)=>{
+      const names=['Acquisitions','Deal','Property'];
+      const visi=e=>e.getBoundingClientRect().height>0 && getComputedStyle(e).visibility==='visible' &&
+        !e.closest('[inert],[aria-hidden="true"]') && !e.disabled && e.getAttribute('aria-disabled')!=='true';
+      const buttons=[...document.querySelectorAll('button,[role=tab]')].filter(visi);
+      const editor=buttons.some(e=>[e.title,e.getAttribute('aria-label')].includes('Edit '+label));
+      if(choice==='editor')return editor;
+      if(choice==='ready')return editor || buttons.some(e=>names.includes(e.textContent.trim()));
+      const matches=buttons.filter(e=>e.textContent.trim()===choice);
+      if(matches.length===1){matches[0].click();return true;}return false;
     };
-    await page.waitForFunction(findVisible,{polling:400},r.label,'workspace');
-    if(!await page.evaluate(findVisible,r.label,'editor')) await openNamed(page,'Acquisitions');
+    await page.waitForFunction(locate,{polling:400},r.label,'ready');
+    for(const panel of ['Acquisitions','Deal','Property']){
+      if(await page.evaluate(locate,r.label,'editor'))break;
+      if(await page.evaluate(locate,r.label,panel)){
+        await page.waitForFunction(locate,{polling:400,timeout:12000},r.label,'editor').catch(()=>{});
+      }
+    }
     const ctx={r,base,account,user};
     progress('editor-discovery');
     await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(e=>e.getBoundingClientRect().height>0 &&
@@ -143,23 +170,13 @@ async function main(mode=process.argv[2]) {
     reply('submitted');
   } catch(error) {
     if(page && request && mode==='probe' && process.env.FHB_FIELD_PROBE_TRACE==='1') {
-      try {
-        const facts=await Promise.race([page.evaluate(({lid,label,user,account})=>{
-          const a=document.querySelector(account),visible=e=>e.getBoundingClientRect().height>0 && getComputedStyle(e).visibility==='visible';
-          const b=[...document.querySelectorAll('button,[role=tab]')].filter(visible);
-          return {known_deal:location.pathname==='/leads/'+lid,expected_account:a?.title===user,
-            account_menu:!!a,password_input:!!document.querySelector('input[type=password]'),
-            acquisition_controls:b.filter(e=>e.textContent.trim()==='Acquisitions').length,
-            candidate_controls:b.filter(e=>[e.title,e.getAttribute('aria-label')].includes('Edit '+label)).length};
-        },{lid:request.lid,label:request.label,user,account}),new Promise(resolve=>setTimeout(()=>resolve(null),2500))]);
-        if(facts)console.error(JSON.stringify({probe_surface:facts}));
-      } catch {}
+      try {await diagnosticSurface(page,request);} catch {}
     }
     const known=new Set(['TimeoutError','ProtocolError','TargetCloseError','AbortError']);
     const kind=known.has(error?.name)?error.name:['EACCES','ENOENT','EAGAIN','ETIMEDOUT'].includes(error?.code)?error.code:'unavailable';
     reply(submitted?'unverified':'held','service browser '+stage+' '+kind);
   } finally {
-    if(browser) await browser.close().catch(()=>{});
+    if(browser) {progress('close');await browser.close().catch(()=>{});progress('closed');}
   }
 }
 

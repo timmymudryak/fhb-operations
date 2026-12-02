@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -103,6 +104,25 @@ def retryable_presubmit(reason):
         r"(?:TimeoutError|ProtocolError|TargetCloseError|AbortError|EAGAIN|ETIMEDOUT|unavailable)",reason))
 
 
+def run_browser_child(command,payload,env):
+    # A timeout must stop this attempt's browser controller and its children before the journal reads back.
+    # Never kill a separate service browser or infer "not submitted" from a missing response.
+    with subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,
+                          env=env,cwd=str(ROOT),start_new_session=True) as child:
+        try:
+            stdout,stderr=child.communicate(payload,timeout=610)
+        except subprocess.TimeoutExpired:
+            try:os.killpg(child.pid,signal.SIGTERM)
+            except ProcessLookupError:pass
+            try:child.communicate(timeout=8)
+            except subprocess.TimeoutExpired:
+                try:os.killpg(child.pid,signal.SIGKILL)
+                except ProcessLookupError:pass
+                child.communicate()
+            raise
+        return subprocess.CompletedProcess(command,child.returncode,stdout,stderr)
+
+
 def browser(request, mode):
     # The outer record journal holds operations-dm.lock. TC takes only tc-submit.lock at its click guard.
     # The child guard exclusively reads Leo and never takes either lock again.
@@ -111,8 +131,7 @@ def browser(request, mode):
              str(Path(__file__).with_suffix(".cjs")),mode]
     env={k:os.environ[k] for k in ("HOME","TMPDIR","LANG","PATH","FHB_CLOUD_SYSTEM","FHB_LEO_READ_KEY_FILE") if k in os.environ}
     try:
-        result=subprocess.run(command,input=json.dumps(request),capture_output=True,text=True,
-                              timeout=340,check=False,env=env,cwd=str(ROOT))
+        result=run_browser_child(command,json.dumps(request),env)
         if result.returncode==75:
             return outcome("held",False,"service browser is in use")
         lines=result.stdout.strip().splitlines()
