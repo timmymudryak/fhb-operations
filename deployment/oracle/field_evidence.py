@@ -238,7 +238,8 @@ def field_values(profile,field):
         rows=[r for r in profile.get("additional_details",[]) if r.get("key")==field]
         if len(rows)!=1:
             return None
-        values=[rows[0].get("value"),(lead.get("custom_fields") or {}).get(field),profile.get(field)]
+        values=[rows[0].get("value"),profile.get(field),lead.get(field),
+                (lead.get("custom_fields") or {}).get(field),(lead.get("property_edits") or {}).get(field)]
         if field=="property_condition":
             values.extend([profile.get("condition"),lead.get("condition"),(lead.get("property_edits") or {}).get("condition")])
         return values

@@ -38,6 +38,9 @@ class TestNativeFieldBrowser(unittest.TestCase):
         for value in (0,False,"good"):
             other=copy.deepcopy(p);other["lead"]["property_edits"]={"condition":value}
             out,calls=self.exercise(p,[other],{});self.assertEqual(out["state"],"held");self.assertFalse(calls)
+        for key in ("property_condition","condition"):
+            other=copy.deepcopy(p);other["lead"][key]=False
+            out,calls=self.exercise(p,[other],{});self.assertEqual(out["state"],"held");self.assertFalse(calls)
         for prop in ("phone","address","contact"):
             other=copy.deepcopy(p)
             if prop=="phone":other["phones"][0]["bad_at"]="2026-12-01"
