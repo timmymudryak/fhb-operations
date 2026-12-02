@@ -13,6 +13,7 @@ class FhbHostJob {
       displayName: 'Operation', name: 'operation', type: 'options', default: 'signed',
       options: [
         { name: 'Check signed files', value: 'signed' },
+        { name: 'Read daily Leo field evidence', value: 'evidence' },
         { name: 'Back up company operations', value: 'backup' },
         { name: 'Check owner handoffs and deliver Slack updates', value: 'handoffs' },
       ],
@@ -21,9 +22,17 @@ class FhbHostJob {
 
   async execute() {
     const operation = this.getNodeParameter('operation', 0);
-    if (!['signed', 'backup', 'handoffs'].includes(operation)) throw new Error('Unknown FHB operation');
+    if (!['signed', 'backup', 'handoffs', 'evidence'].includes(operation)) throw new Error('Unknown FHB operation');
     try {
-      const args = operation === 'handoffs' ? [path.join(__dirname, 'operations_dm.py')] : [path.join(__dirname, 'job.py'), operation];
+      let args;
+      if (operation === 'evidence') {
+        if (this.getWorkflow().id !== 'FHBOCIEvidence01') throw new Error('Unexpected workflow');
+        args = [path.join(__dirname, 'daily_evidence.py'), this.getMode(), String(this.getExecutionId())];
+      } else if (operation === 'handoffs') {
+        args = [path.join(__dirname, 'operations_dm.py')];
+      } else {
+        args = [path.join(__dirname, 'job.py'), operation];
+      }
       const { stdout } = await run('python3', ['-B', ...args], {
         maxBuffer: 8192,
       });
