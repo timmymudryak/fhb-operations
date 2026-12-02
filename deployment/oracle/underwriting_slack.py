@@ -92,6 +92,48 @@ def save_thread(p,row):
     if json.loads(gzip.decompress(blob))!=row:raise ValueError("Failed Slack archive readback")
     return {"artifact":"threads/"+f.name,"sha256":hashlib.sha256(blob).hexdigest()}
 
+def new_link(messages, roots, profiles, read):
+    """Bind a new thread only when its address and a second party identifier agree."""
+    from field_evidence import subject
+    root=messages[0].get("text","")
+    if not root or len(root)>400:return None
+    text=" ".join(m.get("text","") for m in messages)
+    explicit=set(re.findall(r"https://leo\.sm3marketing\.com/leads/([0-9a-f-]{36})(?:[>?#|\s]|$)",text))
+    if len(explicit)>1:return None
+    matched=explicit or roots.get(" ".join(re.findall(r"[a-z0-9]+",root.casefold())),set())
+    if len(matched)!=1:return None
+    lid=next(iter(matched))
+    if lid not in profiles:profiles[lid]=read("leo_lead_get",{"id":lid})
+    pro=profiles[lid]
+    if pro.get("lead_id")!=lid or not subject(pro,root):return None
+    seller=pro.get("contact") or {};cid=pro["lead"].get("contact_id")
+    if not cid or seller.get("id")!=cid:return None
+    phones={r["e164"] for r in pro.get("phones",[]) if r.get("e164") and not r.get("bad_at")}
+    numbers={re.sub(r"\D","",v)[-10:] for v in re.findall(r"(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}",text)}
+    exact=[number for number in phones if number[-10:] in numbers]
+    email=str(pro.get("email") or "").strip().casefold()
+    email_evidence=email and email in {e.casefold() for e in re.findall(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}",text)}
+    if len(exact)==1:phone=exact[0]
+    elif (explicit or email_evidence) and len(phones)==1:phone=next(iter(phones))
+    else:return None
+    return {"lead_id":lid,"channel":CHANNEL,"thread_ts":messages[0]["ts"],"address":pro["property_address"],
+            "contact_id":cid,"phone":phone,"root_text":root}
+
+def property_roots(read):
+    result={};cursor=None;seen=set()
+    while True:
+        args={"archived":"any","limit":100}
+        if cursor:args["cursor"]=cursor
+        page=read("leo_leads_list",args)
+        for row in page["leads"]:
+            address=row.get("property_address") or row.get("address") or ""
+            lid=row.get("id") or row.get("lead_id")
+            if address and lid:result.setdefault(" ".join(re.findall(r"[a-z0-9]+",address.casefold())),set()).add(str(UUID(lid)))
+        cursor=page.get("next_cursor")
+        if not cursor:return result
+        if cursor in seen:raise ValueError("Repeated property index cursor")
+        seen.add(cursor)
+
 def sync():
     from daily_evidence import atomic, PACIFIC
     p=folder()
@@ -104,12 +146,28 @@ def sync():
     if data.get("live_date")==day:return {"status":"Current today","threads":len(data["threads"]),"captured_at":data["live_at"]}
     fetch=client(key_from_file(KEY));fetch("auth.test",{})
     parents=all_messages(fetch,"conversations.history",{"channel":CHANNEL})
+    from leo_http import direct_reader
+    read=direct_reader(Path(os.environ["FHB_LEO_READ_KEY_FILE"]))
+    profiles={};roots=None
     unmatched=0;updated=0;visible=set()
     for parent in parents:
         ts=parent["ts"]
         ref=data["threads"].get(ts)
         if not ref:
-            unmatched+=1;continue
+            recent=Decimal(str(datetime.now(timezone.utc).timestamp()))-7*86400
+            if Decimal(parent.get("latest_reply") or ts)<recent or parent.get("subtype"):
+                unmatched+=1;continue
+            rows=all_messages(fetch,"conversations.replies",{"channel":CHANNEL,"ts":ts})
+            if not rows or rows[0]["ts"]!=ts or len(rows)-1!=int(parent.get("reply_count",0)):
+                raise ValueError("Incomplete new underwriting thread")
+            if roots is None:roots=property_roots(read)
+            new=new_link(rows,roots,profiles,read)
+            if not new:
+                unmatched+=1;continue
+            new["messages"]=[{k:r.get(k,"") for k in ("ts","user","text")} for r in rows]
+            ref=save_thread(p,new);data["threads"][ts]=ref
+            data["by_lead"].setdefault(new["lead_id"],[]).append(ts)
+            atomic(index,data)
         visible.add(ts)
         marker=[parent.get("latest_reply"),parent.get("reply_count",0),(parent.get("edited") or {}).get("ts")]
         # Rotate a full re-read as replies may be edited without a new latest_reply.
