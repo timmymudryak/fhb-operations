@@ -87,6 +87,16 @@ class RehearsalTest(unittest.TestCase):
         (slack/"index.json").write_text(json.dumps({"threads":{ts:{"artifact":thread,"sha256":backup.file_hash(slack/thread)}}}))
         (cloud/"field-writes").mkdir()
         (cloud/"field-writes/review-required.json").write_text("{}")
+        coverage={"eligible_threads":1,"properties":1,"messages":3,"source_holds":0,"ambiguous_or_unmatched":0}
+        (slack/"seed-coverage.json").write_text(json.dumps(coverage))
+        uuid="00000000-0000-0000-0000-000000000001"
+        (cloud/"historical-field-receipts.json").write_text(json.dumps([[uuid,"asking_price"]]))
+        originals=cloud/"original-evidence";originals.mkdir()
+        catalog=originals/"catalog.json"
+        catalog.write_text(json.dumps({"schema":1,"counts":{"references":1,"original_reviews":1},
+                                     "records":{uuid:{"file_id":uuid,"reviewed":True,"sha256":"a"*64}}}))
+        (originals/"catalog.json.sha256").write_text(backup.file_hash(catalog)+"\n")
+        (originals/"unverified.pdf").write_bytes(b"unverified cache bytes")
         (cloud/"field-writer-enrollment.json").write_text('{"private":"do not export"}')
         (cloud/"daily-evidence/scan.lock").touch()
         (slack/"credentials.json").write_text("do not export")
@@ -96,7 +106,8 @@ class RehearsalTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);cloud=root/"cloud-jobs";daily=self.source_fixture(cloud)
             captured=backup.evidence_manifest(cloud)
-            self.assertEqual(len(captured),6)
+            self.assertEqual(len(captured),10)
+            self.assertNotIn("original-evidence/unverified.pdf",captured)
             self.assertFalse(any("enrollment" in k or "credentials" in k or "lock" in k for k in captured))
             with patch.object(backup,"saved_inputs_stamp",return_value=[]):
                 start,_=backup.evidence_stamp({"runtime":root})
@@ -113,6 +124,21 @@ class RehearsalTest(unittest.TestCase):
             with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
             (daily/"health.json").unlink()
             (cloud/"underwriting-slack/index.json").write_text(json.dumps({"threads":{"1780958925.919059":{"artifact":"../elsewhere","sha256":"invalid"}}}))
+            with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
+
+    def test_catalog_sidecar_and_historical_exclusion_schema_are_verified(self):
+        with tempfile.TemporaryDirectory() as td:
+            cloud=Path(td)/"cloud-jobs";self.source_fixture(cloud)
+            catalog=cloud/"original-evidence/catalog.json"
+            sidecar=cloud/"original-evidence/catalog.json.sha256"
+            original=catalog.read_bytes()
+            catalog.write_bytes(b"{}")
+            with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
+            catalog.write_bytes(original)
+            sidecar.unlink()
+            with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
+            sidecar.write_text(backup.file_hash(catalog))
+            (cloud/"historical-field-receipts.json").write_text(json.dumps([["seller details","password"]]))
             with self.assertRaises(ValueError):backup.evidence_manifest(cloud)
 
     def test_actual_age_roundtrip_recovers_source_files_without_credentials(self):
@@ -145,6 +171,8 @@ class RehearsalTest(unittest.TestCase):
             self.assertEqual(backup.recover_evidence(checked,restored),len(expected))
             self.assertEqual(backup.evidence_manifest(restored),expected)
             self.assertFalse((restored/"field-writer-enrollment.json").exists())
+            self.assertEqual((restored/"original-evidence").stat().st_mode & 0o777,0o700)
+            self.assertEqual((restored/"original-evidence/catalog.json").stat().st_mode & 0o777,0o600)
             with self.assertRaises(ValueError):backup.recover_evidence(checked,restored)
 
     def test_skipped_recovery_job_is_not_a_verified_restore(self):

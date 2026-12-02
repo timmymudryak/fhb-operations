@@ -78,6 +78,14 @@ def evidence_manifest(cloud):
     seed=cloud/"historical-field-receipts.json"
     if seed.exists() or seed.is_symlink():
         paths.append(seed)
+    catalog=cloud/"original-evidence/catalog.json"
+    sidecar=cloud/"original-evidence/catalog.json.sha256"
+    coverage=cloud/"underwriting-slack/seed-coverage.json"
+    for fixed in (catalog,sidecar,coverage):
+        if fixed.parent.is_symlink():
+            raise ValueError("Unsafe private evidence directory")
+        if fixed.exists() or fixed.is_symlink():
+            paths.append(fixed)
     for directory,allowed in (("daily-evidence",DAILY),("field-writes",JOURNAL),("underwriting-slack/threads",THREAD)):
         area=cloud/directory
         if area.is_symlink() or area.parent.is_symlink():
@@ -92,6 +100,26 @@ def evidence_manifest(cloud):
         if p.is_symlink() or not p.is_file():
             raise ValueError("Unsafe evidence source")
         manifest[p.relative_to(cloud).as_posix()]=file_hash(p)
+    if seed in paths:
+        targets=json.loads(seed.read_text())
+        if (not isinstance(targets,list) or any(not isinstance(row,list) or len(row)!=2
+                or not isinstance(row[0],str) or not re.fullmatch(r"(?:[a-f0-9]{64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})",row[0])
+                or not isinstance(row[1],str) or not re.fullmatch(r"[a-z][a-z0-9_.]{0,127}",row[1]) for row in targets)):
+            raise ValueError("Historical exclusions contain fields outside the identifier ledger")
+    if catalog in paths or sidecar in paths:
+        if not (catalog in paths and sidecar in paths and sidecar.read_text().strip()==manifest["original-evidence/catalog.json"]):
+            raise ValueError("Original-document catalog has no matching digest")
+        data=json.loads(catalog.read_text())
+        records=data["records"]
+        if (data["schema"]!=1 or data["counts"]["references"]!=len(records)
+                or data["counts"]["original_reviews"]!=sum(r.get("reviewed") is True for r in records.values())
+                or any(r.get("file_id")!=fid or type(r.get("reviewed")) is not bool
+                       or (r["reviewed"] and not re.fullmatch(r"[0-9a-f]{64}",r.get("sha256",""))) for fid,r in records.items())):
+            raise ValueError("Original-document receipt count or identity changed")
+    if coverage in paths:
+        data=json.loads(coverage.read_text())
+        if any(type(data.get(k)) is not int or data[k]<0 for k in ("eligible_threads","properties","messages","source_holds","ambiguous_or_unmatched")):
+            raise ValueError("Invalid retained underwriting coverage")
     if index in paths:
         for ts,ref in json.loads(index.read_text())["threads"].items():
             relative="underwriting-slack/"+ref["artifact"]
@@ -165,6 +193,9 @@ def recover_evidence(checked,destination):
         for name in expected:
             copy(cloud/name,target/name)
             (target/name).chmod(0o600)
+        for directory in target.rglob("*"):
+            if directory.is_dir():
+                directory.chmod(0o700)
         if evidence_manifest(target)!=expected:
             raise ValueError("Restored private evidence differs")
         target.rename(destination)
