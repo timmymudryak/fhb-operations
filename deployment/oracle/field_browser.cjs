@@ -8,7 +8,7 @@ const base = 'https://leo.sm3marketing.com';
 const keys = '/srv/fhb/keys';
 const account = 'button[aria-label="Account menu"]';
 const user = 'FHB TC Automation';
-const labels = {asking_price:'Asking price','custom_fields.mortgage':'Mortgage','custom_fields.property_condition':'Property condition'};
+const labels = {asking_price:'Asking price','custom_fields.mortgage':'Mortgage','custom_fields.property_condition':'Property condition','custom_fields.reason_for_selling':'Reason for selling'};
 
 async function openNamed(page, label) {
   const match = (label, click) => {
@@ -55,9 +55,10 @@ async function main(mode=process.argv[2]) {
   const reply=(state,reason)=>console.log(JSON.stringify({state,submitted,...(reason?{reason}:{})}));
   try {
     const r=JSON.parse(fs.readFileSync(0,'utf8'));
-    if(!['probe','write'].includes(mode) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.lid)
+    const reviewed=/^[a-f0-9]{64}$/.test(r.review_fingerprint||'');
+    if((r.review_fingerprint && !reviewed) || (r.field==='custom_fields.reason_for_selling' && !reviewed) || !['probe','write'].includes(mode) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.lid)
       || !Object.hasOwn(labels,r.field) || labels[r.field]!==r.label || typeof r.value!=='string' ||
-      !r.value || r.value.length>160 || !r.address || !r.street || !r.contact || !r.phone) throw Error('invalid target');
+      !r.value || r.value.length>(reviewed?500:160) || !r.address || !r.street || !r.contact || !r.phone) throw Error('invalid target');
     const profile=path.join(keys,'leo-tc-profile');
     const stat=fs.lstatSync(profile);
     if(!stat.isDirectory() || stat.uid!==process.getuid() || (stat.mode & 0o077)) throw Error('invalid service profile');
@@ -97,7 +98,14 @@ async function main(mode=process.argv[2]) {
     // Any edit may be persisted on blur. From this point every error requires independent readback.
     submitted=true;
     await page.keyboard.type(r.value);
-    if(await checked('typed')!=='ready'){reply('unverified','entered value changed');return;}
+    if(await checked('typed')!=='ready'){await page.keyboard.press('Escape');reply('unverified','entered value changed');return;}
+    try {
+      execFileSync('/usr/bin/python3',['-B',path.join(__dirname,'field_browser.py'),'guard-blank'],
+        {input:JSON.stringify(r),stdio:['pipe','ignore','ignore'],timeout:55000});
+    } catch {
+      await page.keyboard.press('Escape');reply('unverified','native field changed while the editor was open');return;
+    }
+    if(await checked('typed')!=='ready'){await page.keyboard.press('Escape');reply('unverified','native editor changed before save');return;}
     await page.keyboard.press('Enter');
     await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')!==label,{timeout:12000},r.label);
     reply('submitted');

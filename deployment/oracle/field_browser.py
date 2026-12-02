@@ -34,8 +34,14 @@ def outcome(state, submitted=False, reason=None):
     return result
 
 
-def target(lid, field, value, profile):
-    if str(UUID(lid)) != lid or field not in LABELS:
+def target(lid, field, value, profile, *, review_fp=None):
+    labels=LABELS
+    if review_fp:
+        from reviewed_fields import LABELS as review_labels, link_profile, row_for
+        row=row_for(lid,field,value,review_fp)
+        link_profile(row,profile)
+        labels=review_labels
+    if str(UUID(lid)) != lid or field not in labels:
         raise ValueError("field not enabled for native editing")
     lead = profile["lead"]
     if not (profile.get("lead_id") == lead.get("id") == lid and profile.get("contact", {}).get("id")
@@ -47,7 +53,9 @@ def target(lid, field, value, profile):
         raise ValueError("missing verified primary contact phone")
     if not (lead.get("property_line1") and lead.get("property_city") and lead.get("property_state")):
         raise ValueError("incomplete native property address")
-    if field == "custom_fields.mortgage":
+    if review_fp:
+        pass  # The exact bytes and full enrolled row already matched above.
+    elif field == "custom_fields.mortgage":
         if not isinstance(value,str) or not MORTGAGE.fullmatch(value):
             raise ValueError("unrecognized dated seller-debt statement")
     elif field == "custom_fields.property_condition":
@@ -62,12 +70,13 @@ def target(lid, field, value, profile):
         value=format(price,"f")
     return {"lid":lid, "contact":lead["contact_id"], "phone":phone, "address":profile["property_address"],
             "street":lead["property_line1"], "city":lead["property_city"], "state":lead["property_state"],
-            "unit":lead.get("property_unit"), "field":field, "value":value, "label":LABELS[field]}
+            "unit":lead.get("property_unit"), "field":field, "value":value, "label":labels[field],
+            **({"review_fingerprint":review_fp} if review_fp else {})}
 
 
 def native_state(request, profile):
     try:
-        if target(request["lid"],request["field"],Decimal(request["value"]) if request["field"]=="asking_price" else request["value"],profile) != request:
+        if target(request["lid"],request["field"],Decimal(request["value"]) if request["field"]=="asking_price" else request["value"],profile,review_fp=request.get("review_fingerprint")) != request:
             return "identity changed"
         field=request["field"]
         observed=field_values(profile, field.removeprefix("custom_fields."))
@@ -104,11 +113,11 @@ def browser(request, mode):
     return outcome("unverified" if mode=="write" else "held",mode=="write","browser result unavailable")
 
 
-def run(lid,field,value,profile,mode,*,fetch=None,invoke=None,pause=time.sleep):
+def run(lid,field,value,profile,mode,*,fetch=None,invoke=None,pause=time.sleep,review_fp=None):
     if mode not in ("probe","write"):
         return outcome("held",reason="unknown native operation")
     try:
-        req=target(lid,field,value,profile)
+        req=target(lid,field,value,profile,review_fp=review_fp)
         fetch=fetch or reader()
         live=lambda: native_state(req,fetch("leo_lead_get",{"id":lid}))
         initial=native_state(req,profile)
@@ -146,11 +155,16 @@ def probe_blank(lid,field,value,profile):
 
 if __name__=="__main__":
     # Called by the service-user browser after opening the exact empty field and immediately before typing.
-    if sys.argv[1:]!=["guard"]:
+    if sys.argv[1:] not in (["guard"],["guard-blank"]):
         sys.exit(2)
     try:
         request=json.load(sys.stdin)
-        live=reader()("leo_lead_get",{"id":str(UUID(request["lid"]))})
+        fetch=reader()
+        live=fetch("leo_lead_get",{"id":str(UUID(request["lid"]))})
+        if request.get("review_fingerprint") and sys.argv[1]=="guard":
+            from reviewed_fields import prove, row_for
+            prove(row_for(request["lid"],request["field"],request["value"],request["review_fingerprint"]),live,fetch)
+            live=fetch("leo_lead_get",{"id":request["lid"]})
         permitted=native_state(request,live)=="blank"
     except (KeyError,TypeError,ValueError,RuntimeError,OSError,InvalidOperation):
         permitted=False

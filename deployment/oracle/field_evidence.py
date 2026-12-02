@@ -234,7 +234,7 @@ def attributed(profile, lid, row, phone):
 
 def field_values(profile,field):
     lead=profile["lead"]
-    if field in {"mortgage","property_condition"}:
+    if field in {"mortgage","property_condition","reason_for_selling"}:
         rows=[r for r in profile.get("additional_details",[]) if r.get("key")==field]
         if len(rows)!=1:
             return None
