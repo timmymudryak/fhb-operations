@@ -19,7 +19,7 @@ async function openNamed(page, label) {
     if(click) items[0].click();
     return true;
   };
-  await page.waitForFunction(match,{},label,false);
+  await page.waitForFunction(match,{polling:400},label,false);
   if(!await page.evaluate(match,label,true)) throw Error('navigation control changed');
 }
 
@@ -51,11 +51,12 @@ function assess({r,action,base,user,account}) {
 }
 
 async function main(mode=process.argv[2]) {
-  let browser,submitted=false,stage='request';
+  let browser,page,request,submitted=false,stage='request';
   const progress=step=>{stage=step;if(mode==='probe' && process.env.FHB_FIELD_PROBE_TRACE==='1')console.error('probe '+step);};
   const reply=(state,reason)=>console.log(JSON.stringify({state,submitted,...(reason?{reason}:{})}));
   try {
     const r=JSON.parse(fs.readFileSync(0,'utf8'));
+    request=r;
     const reviewed=/^[a-f0-9]{64}$/.test(r.review_fingerprint||'');
     if((r.review_fingerprint && !reviewed) || (r.field==='custom_fields.reason_for_selling' && !reviewed) || !['probe','write'].includes(mode) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.lid)
       || !Object.hasOwn(labels,r.field) || labels[r.field]!==r.label || typeof r.value!=='string' ||
@@ -68,15 +69,19 @@ async function main(mode=process.argv[2]) {
     progress('launch');
     browser=await puppeteer.launch({browser:'firefox',executablePath:'/usr/bin/firefox',headless:true,userDataDir:profile,
       defaultViewport:{width:1600,height:1000},timeout:110000,protocolTimeout:70000,
-      extraPrefsFirefox:{'dom.ipc.processCount':1,'dom.ipc.processCount.webIsolated':1,'browser.shell.checkDefaultBrowser':false}});
+      extraPrefsFirefox:{'dom.ipc.processCount':1,'dom.ipc.processCount.webIsolated':1,'browser.shell.checkDefaultBrowser':false,'browser.startup.page':0,'browser.sessionstore.resume_from_crash':false,'dom.ipc.processPrelaunch.enabled':false}});
     progress('new-page');
-    const page=await browser.newPage();
+    // A persistent Firefox service profile already owns an initial page. Reuse it to avoid
+    // loading the full CRM dashboard in a second tab on the small Oracle instance.
+    page=(await browser.pages())[0] || await browser.newPage();
+    await page.bringToFront();
     page.setDefaultTimeout(95000);
     page.setDefaultNavigationTimeout(90000);
     progress('login-open');
-    await page.goto(base,{waitUntil:'domcontentloaded'});
+    const expectedUrl=base+'/leads/'+r.lid;
+    await page.goto(expectedUrl,{waitUntil:'domcontentloaded'});
     progress('login-page-ready');
-    await page.waitForFunction(s=>document.querySelector('input[type=password]') || document.querySelector(s)?.title,{},account);
+    await page.waitForFunction(s=>document.querySelector('input[type=password]') || document.querySelector(s)?.title,{polling:400},account);
     if(new URL(page.url()).origin!==base) throw Error('unexpected login origin');
     if(await page.$('input[type=password]')) {
       progress('login-submit');
@@ -86,21 +91,31 @@ async function main(mode=process.argv[2]) {
       await openNamed(page,'Sign in');
     }
     progress('account-ready');
-    await page.waitForFunction((s,user)=>document.querySelector(s)?.title===user,{},account,user);
+    await page.waitForFunction((s,user)=>document.querySelector(s)?.title===user,{polling:400},account,user);
     progress('deal-open');
-    await page.goto(base+'/leads/'+r.lid,{waitUntil:'domcontentloaded'});
+    if(new URL(page.url()).origin!==base)throw Error('unexpected authenticated origin');
+    if(new URL(page.url()).pathname!=='/leads/'+r.lid)
+      await page.goto(expectedUrl,{waitUntil:'domcontentloaded'});
     progress('acquisitions-panel');
-    await openNamed(page,'Acquisitions');
+    const findVisible=(label,kind)=>{
+      const visible=e=>e.getBoundingClientRect().height>0 && getComputedStyle(e).visibility==='visible' &&
+        !e.closest('[inert],[aria-hidden="true"]');
+      const buttons=[...document.querySelectorAll('button,[role=tab]')].filter(visible);
+      const hasEditor=buttons.some(e=>[e.title,e.getAttribute('aria-label')].includes('Edit '+label));
+      return kind==='editor'?hasEditor:hasEditor || buttons.some(e=>e.textContent.trim()==='Acquisitions');
+    };
+    await page.waitForFunction(findVisible,{polling:400},r.label,'workspace');
+    if(!await page.evaluate(findVisible,r.label,'editor')) await openNamed(page,'Acquisitions');
     const ctx={r,base,account,user};
     progress('editor-discovery');
     await page.waitForFunction(label=>[...document.querySelectorAll('button')].some(e=>e.getBoundingClientRect().height>0 &&
-      [e.title,e.getAttribute('aria-label')].includes('Edit '+label)),{},r.label);
+      [e.title,e.getAttribute('aria-label')].includes('Edit '+label)),{polling:400},r.label);
     const checked=action=>page.evaluate(assess,{...ctx,action});
     progress('open-blank-editor');
     const opened=await checked('open');
     if(opened!=='opened') {reply('held',opened);return;}
     progress('focused-blank-editor');
-    await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')===label,{},r.label);
+    await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')===label,{polling:200},r.label);
     const state=await checked('blank');
     if(state!=='ready'){reply('held',state);return;}
     progress('live-evidence-guard');
@@ -124,9 +139,22 @@ async function main(mode=process.argv[2]) {
     if(await checked('typed')!=='ready'){await page.keyboard.press('Escape');reply('unverified','native editor changed before save');return;}
     progress('native-save');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')!==label,{timeout:12000},r.label);
+    await page.waitForFunction(label=>document.activeElement?.getAttribute('aria-label')!==label,{timeout:12000,polling:250},r.label);
     reply('submitted');
   } catch(error) {
+    if(page && request && mode==='probe' && process.env.FHB_FIELD_PROBE_TRACE==='1') {
+      try {
+        const facts=await Promise.race([page.evaluate(({lid,label,user,account})=>{
+          const a=document.querySelector(account),visible=e=>e.getBoundingClientRect().height>0 && getComputedStyle(e).visibility==='visible';
+          const b=[...document.querySelectorAll('button,[role=tab]')].filter(visible);
+          return {known_deal:location.pathname==='/leads/'+lid,expected_account:a?.title===user,
+            account_menu:!!a,password_input:!!document.querySelector('input[type=password]'),
+            acquisition_controls:b.filter(e=>e.textContent.trim()==='Acquisitions').length,
+            candidate_controls:b.filter(e=>[e.title,e.getAttribute('aria-label')].includes('Edit '+label)).length};
+        },{lid:request.lid,label:request.label,user,account}),new Promise(resolve=>setTimeout(()=>resolve(null),2500))]);
+        if(facts)console.error(JSON.stringify({probe_surface:facts}));
+      } catch {}
+    }
     const known=new Set(['TimeoutError','ProtocolError','TargetCloseError','AbortError']);
     const kind=known.has(error?.name)?error.name:['EACCES','ENOENT','EAGAIN','ETIMEDOUT'].includes(error?.code)?error.code:'unavailable';
     reply(submitted?'unverified':'held','service browser '+stage+' '+kind);
