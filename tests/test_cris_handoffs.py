@@ -22,8 +22,39 @@ class Handoffs(unittest.TestCase):
         self.assertEqual(fn()['state'],'Connected call only')
         messages.append({**base,'sentBy':{'id':CRIS}})
         self.assertEqual(fn()['state'],'Text delivered')
+        for recorded in ({}, {'user_id':'different-coordinator'}):
+            profile['owners']['transaction_coordinator']=recorded
+            rows['leo_calls_list']['calls']=[]
+            result=fn()
+            self.assertEqual((result['owner'],result['state'],result['connected']),('Cris','Text delivered',None))
+            self.assertEqual(result['personal'],base['createdAt'])
+            self.assertEqual(profile['owners']['transaction_coordinator'],recorded)
         rows['leo_notes_list']['notes']=[{'body':'Hold off until the agent approves.'}]
         self.assertEqual(fn()['state'],'Check contact hold')
+    def test_slack_route_accepts_only_evidenced_tim_owner_and_preserves_optional_silence(self):
+        import json
+        import sqlite3
+        import tempfile
+        from operations_dm import workflow_state
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/'system'
+            root.mkdir()
+            dbpath=root.parent/'scheduler/.n8n/database.sqlite'
+            dbpath.parent.mkdir(parents=True)
+            with sqlite3.connect(dbpath) as db:
+                db.execute('create table execution_entity (id integer,workflowId text,status text,stoppedAt text)')
+            out=root/'exchange/out/signed-owner-desk.json'
+            out.parent.mkdir(parents=True)
+            def issues(actions):
+                out.write_text(json.dumps({'files':[{'id':'case','address':'Practice','state':'Reviewed',
+                                          'actions':actions,'timVisibility':'Documented issue Tim may elect to review.'}]}))
+                items=workflow_state(root,datetime.now(timezone.utc))[0]
+                return [issue['owner'] for key,issue in items.items() if key.startswith('desk:')]
+            tim={'route':'Tim decision','action':'Take the lender negotiation.'}
+            self.assertEqual(issues([tim]),[])
+            self.assertEqual(issues([{'route':'Waiting on third party','owner':'Seller'}]),[])
+            self.assertEqual(issues([{**tim,'timOptInVerified':True}]),['Tim'])
+
     def test_confirmed_visit_requires_time_and_native_showing(self):
         now=datetime(2026,12,1,12,tzinfo=timezone.utc);zone=ZoneInfo('America/New_York')
         base={'id':'a','title':'Buyer showing','startAt':'2026-12-02T20:00:00Z','status':'scheduled'}

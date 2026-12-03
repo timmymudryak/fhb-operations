@@ -34,7 +34,7 @@ def choices(key,facts,previous,delta):
                 if body and not SENSITIVE_SOURCE.search(body):
                     excerpts[feed,rid]=safe_text(body)[:840]
             items.append({**linked,"type":feed,"id":rid,"at":at,"changed":(feed,rid) in changed,
-                          "cited":(feed,rid) in selected,"excerpt":excerpts.get((feed,rid))})
+                          "cited":(feed,rid) in selected,"tim_statements":[s for s in row.get("tim_statements", []) if not SENSITIVE_SOURCE.search(s)],"excerpt":excerpts.get((feed,rid))})
     items.sort(key=lambda r:(r["type"],r["id"]))
     items.sort(key=lambda r:(r["changed"],r["cited"],bool(r["excerpt"]),r["at"] if r["at"]!="Undated in source" else ""),reverse=True)
     return items
@@ -53,7 +53,7 @@ def queue(key=None):
     facts=pending["cases"].get(key)
     if not facts or not item["source_complete"]:raise ValueError("Wait for a complete Leo capture before recording a decision.")
     before=history.get(key,{})
-    previous={k:before[k] for k in (*FIELDS,"route","priority","review_after","additional","reviewed_at","monitoring","references") if k in before}
+    previous={k:before[k] for k in (*FIELDS,"tim_opt_in","tim_visibility","route","priority","review_after","additional","reviewed_at","monitoring","references") if k in before}
     return {"lead_id":key,"address":item["address"],"captured":census["captured_at"],
             "fingerprint":census["deal_evidence"][key]["fingerprint"],"generic":item["generic"],
             "previous":previous,"sources":choices(key,facts,before,pending.get("changes",{}).get(key))}
@@ -61,7 +61,7 @@ def queue(key=None):
 
 def save(message):
     submitted=message["decision"]
-    keys=(*FIELDS,"lead_id","route","fingerprint","priority","review_after","references","additional","monitoring","release_reason")
+    keys=(*FIELDS,"tim_opt_in","tim_visibility","lead_id","route","fingerprint","priority","review_after","references","additional","monitoring","release_reason")
     row={k:submitted[k] for k in keys if k in submitted}
     row["lead_id"]=str(UUID(row["lead_id"]))
     if row["route"] in ROLE_OWNERS:row["owner"]=ROLE_OWNERS[row["route"]]

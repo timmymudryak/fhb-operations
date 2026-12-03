@@ -4,17 +4,37 @@ from decimal import Decimal
 import json
 import re
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
-from paths import FOUNDATION, vault
-from deal_evidence import changes_since_review,read_decisions
+from paths import FOUNDATION, STATE, vault
+from deal_evidence import changes_since_review,evidenced_tim_choice,ownership_current,read_decisions,review_instant
 
 def rows(db, sql): return [dict(r) for r in db.execute(sql)]
 def cents(n): return int(Decimal(str(n)) * 100)
 def quarter(month): return month[:4]+' Q'+str((int(month[5:7])-1)//3+1)
 
-def intake_records(v):
+def intake_records(v, signed=None):
+    accepted = set()
+    if signed is None:
+        source = STATE / "sources/leo.json"
+        if source.exists():
+            census = json.loads(source.read_text())
+            if census.get("schema") == 1 and census.get("complete") is True:
+                signed = signed_packet(census)
+    if signed:
+        for deal in [*signed["deals"], *signed["outsideDeals"]]:
+            review = deal.get("actionReview") or {}
+            check = deal.get("evidenceCheck") or {}
+            if (not check.get("complete") or not review.get("fingerprint") or review.get("schema") != check.get("schema")
+                    or review["fingerprint"] != check.get("fingerprint") or review.get("monitoring") == "released"
+                    or not ownership_current(review) or (review.get("review_after") and
+                    review_instant(review["review_after"]) <= datetime.now(timezone.utc))):
+                continue
+            for action in [review, *(review.get("additional") or [])]:
+                if evidenced_tim_choice(action, review.get("references", [])):
+                    accepted.add((deal["id"], action["action"].strip()))
+
     records=[]
     folder = v/'FHB Operations/Inbox/Handoffs'
     for p in sorted(folder.glob('*.md')):
@@ -23,7 +43,11 @@ def intake_records(v):
         if supplied:
             try: date.fromisoformat(supplied)
             except ValueError: supplied='Invalid date'
-        records.append(dict(link='[['+p.relative_to(v).with_suffix('').as_posix()+'|'+p.stem+']]',owner=fields.get('owner',''),
+        source = fields.get('source','')
+        leads = set(re.findall(r'https://leo\.sm3marketing\.com/leads/([0-9a-fA-F-]{36})(?=[/?#\s)\]]|$)', source))
+        next_action = fields.get('next_action','').strip()
+        accepted_here = len(leads) == 1 and (next(iter(leads)), next_action) in accepted
+        records.append(dict(timAccepted=accepted_here,link='[['+p.relative_to(v).with_suffix('').as_posix()+'|'+p.stem+']]',owner=fields.get('owner',''),
                             action=fields.get('next_action',''),evidence=fields.get('source',''),due=supplied,
                             status=fields.get('status','').lower(),decision=fields.get('decision_for','')))
     return records
@@ -51,7 +75,7 @@ def reviewed_tasks(foundation):
     updates=sorted((foundation/'evidence/operations-task-updates').glob('*.json'))
     paths=base[-1:]+updates
     if not paths:return None
-    from datetime import datetime
+    from datetime import date, datetime, timezonetime
     documents=[json.loads(p.read_text()) for p in paths]
     documents.sort(key=lambda d:datetime.fromisoformat(d['rechecked_at'].replace('Z','+00:00')),reverse=True)
     seen=set()
@@ -135,7 +159,7 @@ def packet(leo,batch,now,source_mode):
         tasks=[dict(t,address=by_addr.get(t['lead_id']) or streets.get(t['lead_id'])) for t in leo['tasks']]
         return dict(schema=1,batch=batch,prepared=now,captured=leo['captured_at'],captureStarted=leo.get('started_at'),sourceMode=source_mode,
                     reviewAt=signed['reviewAt'],taskReview=task_review,tasks=tasks,deals=deals,outsideDeals=signed['outsideDeals'],signedHistory=signed['signedHistory'],finance=finance,marketing=marketing,
-                    intake=intake_records(v),gaps=rows(db,'select topic,coverage,next_evidence from gaps'),
+                    intake=intake_records(v,signed),gaps=rows(db,'select topic,coverage,next_evidence from gaps'),
                     foundation=(FOUNDATION/'Start Here.html').as_uri())
     finally:
         db.close()

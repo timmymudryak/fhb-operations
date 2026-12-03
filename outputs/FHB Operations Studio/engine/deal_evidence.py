@@ -1,6 +1,7 @@
 """Read dated evidence for active deals whose only open tasks are generic reminders."""
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 
 # The starting date matches the beginning of the signed-file review. A fixed boundary
@@ -17,6 +18,58 @@ FEEDS = {
     "task_history": ("leo_tasks_list", {"status":"any"}, "tasks", ("id","title","owners","due_at","completed_at","status","description")),
 }
 READS = {spec[0] for spec in FEEDS.values()} | {"leo_lead_get"}
+
+
+TIM_LEO_ID = "8062b115-86c3-4147-805f-16f71c2ff710"
+TIM_NAMES = {"tim", "tim mudryak", "timmy", "timmy mudryak", "timothy mudryak"}
+ACCEPTS = re.compile(r"^I(?: will|['’]ll| am going to) (?:personally )?(?:take (?:over|ownership|responsibility|the lead)|handle|own|decide|step in)\b", re.I)
+CONDITIONAL = re.compile(r"\b(?:if|unless|might|maybe|possibly|could|perhaps|only when|not|never)\b|[?]", re.I)
+
+
+def tim_statements(feed, row):
+    if feed == "texts":
+        author = (row.get("sentBy") or {}).get("id")
+        if row.get("direction") != "outbound" or row.get("purpose") != "manual" or row.get("logged") or row.get("isReaction"):
+            return []
+    elif feed == "notes":
+        author = (row.get("author") or {}).get("userId")
+        if row.get("kind") != "text":
+            return []
+    else:
+        return []
+    if author != TIM_LEO_ID:
+        return []
+    # Only Tim's own direct statement at the start of the original. A quoted
+    # suggestion, a conditional offer or an automatic text is insufficient.
+    body = (row.get("body") or "").strip()
+    first = re.split(r"(?<=[.!?])(?:\s+|$)|[\r\n]", body, maxsplit=1)[0]
+    return [first] if 12 <= len(first) <= 500 and ACCEPTS.search(first) and not CONDITIONAL.search(body) else []
+
+
+def captured_record(feed, row, fields):
+    saved = {k: row[k] for k in fields if k in row}
+    statements = tim_statements(feed, row)
+    if statements:
+        saved["tim_statements"] = statements
+    return saved
+
+
+def tim_assignment(action):
+    return action.get("route") == "Tim decision" or (action.get("owner") or "").strip().casefold() in TIM_NAMES
+
+
+def evidenced_tim_choice(action, references):
+    opt = action.get("tim_opt_in") or {}
+    if not isinstance(opt, dict) or not isinstance(opt.get("quote"), str) or not opt["quote"].strip():
+        return False
+    return (action.get("route") == "Tim decision" and (action.get("owner") or "").strip().casefold() in TIM_NAMES
+            and opt.get("at") != "Undated in source" and opt.get("type") in ("notes", "texts")
+            and any(all(ref.get(k) == opt.get(k) and opt.get(k) for k in ("type","id","at")) for ref in references))
+
+
+def ownership_current(row):
+    return all(not tim_assignment(a) or evidenced_tim_choice(a, row.get("references", []))
+               for a in [row, *(row.get("additional") or [])])
 
 
 def review_instant(value):
@@ -186,7 +239,7 @@ def records(fetch, lead_id, spec):
             seen.add(row["id"])
             if key == "tasks" and not row.get("completed_at") and row.get("status") not in ("done","completed"):
                 continue  # open tasks are already fingerprinted from the main census
-            result.append({k:row[k] for k in fields if k in row})
+            result.append(captured_record("texts" if key == "messages" else key, row, fields))
         cursor = page.get("next_cursor")
         if single or not cursor:
             if key == "files" and len(result) >= 500:
@@ -249,7 +302,7 @@ def reconcile_recent_activity(fetch,deals,tasks,details,evidence,started):
                     lead=row.get("leadId") or row.get("lead_id")
                     if lead not in current:continue
                     before=evidence[lead]["record_index"][feed].get(row["id"])
-                    if before is None or any(before["fields"].get(k)!=fingerprint(row[k]) for k in fields if k!="id" and k in row):
+                    if before is None or before["hash"] != fingerprint(captured_record(feed, row, fields)):
                         reread.add(lead)
                 cursor=page.get("next_cursor")
                 if not cursor:break

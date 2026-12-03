@@ -15,7 +15,7 @@ function DecisionForm({data,onClose,onSaved}){
   const old=data.previous;
   const [form,setForm]=useState(()=>({
     ...Object.fromEntries(Object.keys(fields).map(k=>[k,old[k]||''])),route:old.route||'',owner:old.owner||'',
-    priority:old.priority||'normal',review_after:localDate(old.review_after),
+    tim_opt_in:old.tim_opt_in,tim_visibility:old.tim_visibility||'',priority:old.priority||'normal',review_after:localDate(old.review_after),
     additional:(old.additional||[]).map(a=>({...a})),monitoring:'continue',release_reason:''}));
   const [selected,select]=useState(new Set());
   const [expanded,setExpanded]=useState(false);
@@ -29,6 +29,16 @@ function DecisionForm({data,onClose,onSaved}){
   const sources=[...data.sources,...prior.map(r=>({...r,historical:true}))];
   const shown=expanded?sources:sources.slice(0,12);
   function toggle(r){changed();const next=new Set(selected);if(next.has(ident(r)))next.delete(ident(r));else next.add(ident(r));select(next);}
+  function timChoice(action, setChoice){
+    if(action.route!=='Tim decision')return null;
+    const options=data.sources.filter(s=>selected.has(ident(s))).flatMap(s=>(s.tim_statements||[]).map(quote=>({type:s.type,id:s.id,at:s.at,quote})));
+    return <label className="block">Tim’s dated acceptance of this action
+      <select required className="block w-full rounded border bg-background p-2" value={options.some(o=>JSON.stringify(o)===JSON.stringify(action.tim_opt_in))?JSON.stringify(action.tim_opt_in):''}
+        onChange={e=>setChoice(JSON.parse(e.target.value))}>
+        <option value="" disabled>Select Tim’s statement from the cited originals</option>
+        {options.map(o=><option key={JSON.stringify(o)} value={JSON.stringify(o)}>{o.at} · {o.quote}</option>)}</select>
+      {!options.length&&<small>Select a dated source in which Tim personally accepts this action. Optional visibility is available below.</small>}</label>;
+  }
   async function submit(e){
     e.preventDefault();setError('');
     if(!data.sources.some(s=>selected.has(ident(s)))){setError('Select at least one record from this Leo capture.');return;}
@@ -59,8 +69,11 @@ function DecisionForm({data,onClose,onSaved}){
       <label className="block">Route<select aria-label="Route" required className="block w-full rounded border bg-background p-2" value={form.route} onChange={e=>field('route',e.target.value)}>
         <option value="">Select a route</option>{routes.map(v=><option key={v}>{v}</option>)}</select></label>
       <label className="block">Accountable person<input required maxLength={180} readOnly={Boolean(owners[form.route])} className="block w-full rounded border bg-background p-2" value={owners[form.route]||form.owner} onChange={e=>field('owner',e.target.value)}/></label>
+      {timChoice(form,v=>field('tim_opt_in',v))}
       {Object.entries(fields).map(([k,label])=><label key={k} className="block">{label}
         <textarea required rows={k==='basis'?3:2} maxLength={1800} className="block w-full rounded border bg-background p-2" value={form[k]} onChange={e=>field(k,e.target.value)}/></label>)}
+      <label className="block">Material issue Tim may choose to review (optional)
+        <textarea maxLength={1000} rows={2} className="block w-full rounded border bg-background p-2" value={form.tim_visibility} onChange={e=>field('tim_visibility',e.target.value)}/></label>
       <label className="block">Priority<select className="ml-2 rounded border bg-background p-2" value={form.priority} onChange={e=>field('priority',e.target.value)}>
         <option value="normal">Normal</option><option value="immediate">Immediate</option></select></label>
       <label className="block">Internal recheck in {Intl.DateTimeFormat().resolvedOptions().timeZone}
@@ -68,6 +81,7 @@ function DecisionForm({data,onClose,onSaved}){
       {form.additional.map((a,i)=><fieldset className="space-y-2 rounded border p-3" key={i}><legend>Additional owner decision</legend>
         <label className="block">Decision owner<select aria-label="Decision owner" required className="ml-2 rounded border bg-background p-2" value={a.route} onChange={e=>extra(i,'route',e.target.value)}>
           <option value="">Select an owner</option>{Object.keys(owners).filter(r=>r!==form.route).map(r=><option key={r} value={r}>{owners[r]}</option>)}</select></label>
+        {timChoice(a,v=>extra(i,'tim_opt_in',v))}
         {['action','checkpoint','proof'].map(k=><label key={k} className="block">{fields[k]}
           <textarea required maxLength={1200} className="block w-full rounded border bg-background p-2" value={a[k]} onChange={e=>extra(i,k,e.target.value)}/></label>)}
         <button type="button" className="underline" onClick={()=>field('additional',form.additional.filter((_,j)=>i!==j))}>Remove additional decision</button>

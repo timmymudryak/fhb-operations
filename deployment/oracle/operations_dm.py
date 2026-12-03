@@ -74,7 +74,7 @@ def scan(fetch,previous,now,board_data=None):
             if recent:
                 seller=seller_result(fetch,row,profile,active[lid])
                 report['sellers'][lid]=seller
-                if seller['state'] not in {'Text delivered','Other coordinator'}:
+                if seller['state']=='Check contact hold' or (seller['state'] in {'Connected call only','Text not recorded'} and seller.get('clock') != 'first observed on the signed board'):
                     label=seller.get('clock')
                     summary=seller['summary']+(' Clock starts at '+label+'.' if label else '')
                     report['issues']['seller:'+lid]=issue(seller['owner'],summary,lid,row['address'])
@@ -220,15 +220,16 @@ def workflow_state(system,now):
         row=rows[k]
         stamp=instant(row[1]+'+00:00') if row and row[1] and not re.search(r'Z|\+\d\d:\d\d$',row[1]) else instant(row[1]) if row else None
         if not row or row[0]!='success' or not stamp or now-stamp>max_age:
-            issues['health:'+k]=issue('Tim',label+' needs attention. Oracle has a failed or missing run.')
+            issues['health:'+k]=issue('Tim' if k=='backup' else 'Operations',label+' needs attention. Oracle has a failed or missing run.')
     daily_problem=daily_health_issue(state/'cloud-jobs',now)
     if daily_problem:
         issues['health:daily-evidence']=issue('Operations',daily_problem)
-    if recent.get('status')=='Read failed':issues['health:signed']=issue('Tim','Leo could not complete the signed-deal read. Oracle will retry.')
+    if recent.get('status')=='Read failed':issues['health:signed']=issue('Operations','Leo could not complete the signed-deal read. Oracle will retry.')
     for f in desk.get('files',[]):
         if f['state']!='Reviewed':continue
         for idx,a in enumerate(f.get('actions',[])):
             if a['route'] not in {'Tim decision','Cris intervention'}:continue
+            if a['route']=='Tim decision' and a.get('timOptInVerified') is not True:continue
             owner='Tim' if a['route']=='Tim decision' else 'Cris'
             action=a['action']
             if re.search(r'\b(code|password|lockbox|routing|account number|wire instructions)\b|\d{3}[- .]\d{3}[- .]\d{4}|@|https?://',action,re.I):

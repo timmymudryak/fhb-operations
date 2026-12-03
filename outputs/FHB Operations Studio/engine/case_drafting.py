@@ -6,7 +6,7 @@ import os
 import re
 import uuid
 
-from deal_evidence import record_index
+from deal_evidence import evidenced_tim_choice,record_index,tim_assignment
 from flows import FLOWS
 from paths import atomic,EXCHANGE,STATE,vault
 from run import lock,n8n,read_json,save_json,start_model
@@ -59,6 +59,11 @@ def make_packet(key,facts,previous,delta,reason,batch):
         if len(sources)>=6:break
         sources.append({"label":"S"+str(len(sources)+1),"id":rid,"kind":kind+"."+field,"when":stamp,"text":excerpt,
                         "direction":direction})
+    previous = dict(previous)
+    if tim_assignment(previous) and not evidenced_tim_choice(previous, previous.get("references", [])):
+        previous.update(owner="Unverified",route="Evidence review")
+    previous["additional"] = [a for a in previous.get("additional", []) if not tim_assignment(a)
+                              or evidenced_tim_choice(a, previous.get("references", []))]
     return {"batch":batch,"id":key,"address":facts["deal"].get("address") or "Previously reviewed file","sources":sources,
             "reason":reason,"immediate":previous.get("priority")=="immediate","earlier":{
                 "action":safe_text(previous.get("action","None recorded")),"owner":previous.get("owner","Unknown"),

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import uuid
 
-from deal_evidence import changes_since_review, fingerprint, generic, read_decisions, reconstruct_previous_index
+from deal_evidence import changes_since_review, evidenced_tim_choice, fingerprint, generic, ownership_current, read_decisions, reconstruct_previous_index, tim_assignment
 from leo_reader import capture
 from paths import EXCHANGE, FOUNDATION, STATE, atomic, vault
 from prepare import signed_packet
@@ -71,7 +71,7 @@ def triage(census, history):
             continue
         source = census["deal_evidence"].get(key, {})
         matches = bool(source.get("complete") and previous.get("monitoring")!="released" and previous.get("schema") == source.get("schema")
-                       and previous.get("fingerprint") == source.get("fingerprint"))
+                       and previous.get("fingerprint") == source.get("fingerprint") and ownership_current(previous))
         changed = [name for name, feed in source.get("feeds", {}).items()
                    if feed != previous.get("feeds", {}).get(name)]
         due=bool(matches and previous.get("review_after") and timestamp(census["captured_at"])>=timestamp(previous["review_after"]))
@@ -156,6 +156,20 @@ def validate_draft(row, current, facts, previous):
         clean.append({"type": feed, "id": ident, "at": when or "Undated in source"})
     if not matched_live:
         raise ValueError("At least one reference must match this fresh Leo capture")
+    def choice(action):
+        if not tim_assignment(action):
+            return {}
+        opt = action.get("tim_opt_in")
+        if not evidenced_tim_choice(action, clean):
+            raise ValueError("A Tim decision needs his own dated, cited statement accepting this action.")
+        source = next((r for r in facts.get(opt["type"], []) if r.get("id") == opt["id"]), {})
+        if opt["quote"] not in source.get("tim_statements", []):
+            raise ValueError("The original does not verify Tim personally accepted this action.")
+        return {"tim_opt_in": {k: opt[k] for k in ("type", "id", "at", "quote")}}
+    primary_choice = choice(row)
+    visibility = row.get("tim_visibility", "")
+    if not isinstance(visibility, str) or len(visibility) > 1000:
+        raise ValueError("Describe the documented issue Tim may choose to review in 1000 characters or fewer.")
     additional = []
     recorded_routes = {row["route"]}
     for action in row.get("additional", []):
@@ -164,7 +178,7 @@ def validate_draft(row, current, facts, previous):
         fields = ("owner", "action", "checkpoint", "proof")
         if not all(isinstance(action.get(k), str) and 0 < len(action[k].strip()) <= 1200 for k in fields):
             raise ValueError("An additional decision needs an accountable owner, action, checkpoint and proof")
-        additional.append({k: action[k].strip() for k in ("route", *fields)})
+        additional.append({**{k: action[k].strip() for k in ("route", *fields)}, **choice(action)})
         recorded_routes.add(action["route"])
     monitoring=row.get("monitoring","continue")
     if monitoring not in ("continue","released"):
@@ -173,7 +187,7 @@ def validate_draft(row, current, facts, previous):
         reason=row.get("release_reason")
         if not isinstance(reason,str) or not reason.strip() or len(reason)>1200 or row["route"] in {"Tim decision","Cris intervention"} or additional:
             raise ValueError("Releasing a case needs proof that its outstanding owner interventions are resolved")
-    return {**{k: row[k].strip() for k in FIELDS}, **timing(row), "schema": current["schema"], "lead_id": row["lead_id"],
+    return {**{k: row[k].strip() for k in FIELDS}, **timing(row), **primary_choice, "tim_visibility":visibility.strip(), "schema": current["schema"], "lead_id": row["lead_id"],
             "address":facts.get("deal",{}).get("address"),"monitoring":monitoring,
             "record_index":current.get("record_index"),
             "release_reason":row.get("release_reason","").strip() if monitoring=="released" else None,

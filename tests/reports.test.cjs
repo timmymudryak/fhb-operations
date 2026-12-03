@@ -103,10 +103,21 @@ test('owner order and equivalent offsets preserve a match; old captures work wit
 
 test('signed deal decisions require current matching evidence and generic tasks', () => {
   const feeds={texts:{sha256:'v1'}};
-  const review={schema:1, fingerprint:'original',feeds,route:'Tim decision',owner:'Tim',waiting_on:'Agent',action:'Review the written JV',checkpoint:'Before signing',proof:'Decision in file',escalation:'Named signer',basis:'An invitation arrived',references:[],reviewed_at:when};
+  const ref={type:'notes',id:'acceptance',at:when};
+  const review={tim_opt_in:{...ref,quote:'I will take ownership of the JV.'},schema:1, fingerprint:'original',feeds,route:'Tim decision',owner:'Tim',waiting_on:'Agent',action:'Review the written JV',checkpoint:'Before signing',proof:'Decision in file',escalation:'Named signer',basis:'Tim personally took the JV',references:[ref],reviewed_at:when};
   const d={id:'a',address:'Practice file',parked:false,tc:'Cris',dispo:'Cris',stage:'In escrow',actionReview:review,evidenceCheck:{schema:1,complete:true,fingerprint:'original',feeds}};
   const base={batch:'demo',captured:when,reviewAt:when,deals:[d],tasks:[{id:'t',lead_id:'a',title:'Follow up with seller/agent'}]};
   assert.match(render('deals',base),/1 files · 1 Tim decision/);
+  const old={...review,tim_opt_in:null};
+  const legacy=JSON.parse(result('deals',{...base,deals:[{...d,actionReview:old}]}).ownerDesk).files[0];
+  assert.equal(legacy.state,'Ownership review');
+  assert.equal(legacy.actions.length,0);
+  const outside={...review,route:'Waiting on third party',owner:'Seller',tim_opt_in:undefined,tim_visibility:'Documented access issue for optional review.'};
+  const optional=JSON.parse(result('deals',{...base,deals:[{...d,tc:null,dispo:null,actionReview:outside}]}).ownerDesk).files[0];
+  assert.equal(optional.welcomeCallOwner,'Cris Santos');
+  assert.equal(optional.dispositionOwner,'Cris Santos');
+  assert.equal(optional.actions[0].owner,'Seller');
+  assert.equal(optional.timVisibility,outside.tim_visibility);
   const shared={...d,actionReview:{...review,additional:[{owner:'Cris',route:'Cris intervention',action:'Resolve the access hold',checkpoint:'Before the visit'}]}};
   const both=render('deals',{...base,deals:[shared]});
   const ownerDesk=JSON.parse(result('deals',{...base,deals:[shared]}).ownerDesk);
@@ -122,7 +133,7 @@ test('signed deal decisions require current matching evidence and generic tasks'
   assert.doesNotMatch(expired.markdown,/^## Tim decision$/m);
   assert.match(expired.markdown,/^## Evidence review$/m);
   assert.match(expired.markdown,/Previously reported immediate concerns awaiting verification/);
-  assert.match(expired.markdown,/\*\*Review owner\*\* Tim/);
+  assert.match(expired.markdown,/\*\*Evidence review\*\* Operations desk/);
   assert.match(expired.markdown,/Look for Decision in file/);
   const bothDue=render('deals',{...base,deals:[{...due,actionReview:{...shared.actionReview,review_after:due.actionReview.review_after}}]});
   assert.match(bothDue,/Last reviewed action for Cris, pending recheck\*\* Resolve the access hold/);
@@ -194,4 +205,13 @@ test('portfolio uses individual profiles for contact methods and separates curre
   assert.match(report,/\| Alice Example \| 1 \| 0 \| 0 \| 0 \|/);
   assert.throws(() => render('portfolio',{...packet,portfolio:{...packet.portfolio,
     contacts:{...packet.portfolio.contacts,changedPerPass:[2]}}}),/Incomplete contacts census/);
+});
+
+test('an intake request for Tim stays optional until his exact current action is evidenced', () => {
+  const item={link:'Example',owner:'Seller',action:'Confirm access',due:'2027-01-01',evidence:'Dated file',status:'open',decision:'Tim'};
+  const output=render('handoffs',{batch:'demo',prepared:when,intake:[item]});
+  assert.match(output,/Optional for Tim · 1/);
+  assert.match(output,/Tim decision · 0/);
+  assert.match(output,/Seller/);
+  assert.match(render('handoffs',{batch:'demo',prepared:when,intake:[{...item,owner:'Tim',timAccepted:true}]}),/Tim decision · 1/);
 });
