@@ -10,7 +10,7 @@ from uuid import uuid4
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"outputs/FHB Operations Studio/engine"))
 import signed_desk
 import signed_operator
-from deal_evidence import fingerprint,record_index
+from deal_evidence import captured_record,fingerprint,ownership_current,record_index,TIM_LEO_ID
 from run import read_json,save_json
 
 
@@ -60,6 +60,49 @@ class Review(unittest.TestCase):
         self.assertEqual(self.render.call_count,1)
         self.payload["decision"]["action"]="A different action"
         with self.assertRaisesRegex(ValueError,"different decision"):signed_operator.save(self.payload)
+
+    def test_optional_visibility_preserves_seller_and_rejects_unsubstantiated_tim(self):
+        row=self.payload['decision']
+        row.update(route='Waiting on third party',owner='Seller',tim_visibility='Tim may review the denied access if he chooses.')
+        self.assertTrue(ownership_current(row))
+        row['additional']=[{'route':'Tim decision','owner':'Tim Mudryak','action':'Decide the access route.',
+                            'checkpoint':'Before scheduling','proof':'Written decision.'}]
+        self.assertFalse(ownership_current(row))
+        with self.assertRaisesRegex(ValueError,'his own dated'):
+            signed_operator.save(self.payload)
+        row['additional']=[]
+        row['owner']='Tim'
+        with self.assertRaisesRegex(ValueError,'his own dated'):
+            signed_operator.save(self.payload)
+        row['owner']='Seller'
+        signed_operator.save(self.payload)
+        saved=signed_desk.reviewed()[self.key]
+        self.assertEqual((saved['owner'],saved['tim_visibility'],saved['additional']),('Seller',row['tim_visibility'],[]))
+
+    def test_verified_voluntary_choice_can_be_recorded_as_a_secondary_decision(self):
+        row=self.payload['decision']
+        ref=row['references'][0]
+        original="I'll handle the lender negotiation."
+        native={'id':self.ref,'createdAt':ref['at'],'body':original,'sentBy':{'id':TIM_LEO_ID},
+                'direction':'outbound','purpose':'manual','logged':False,'isReaction':False}
+        fields=('id','createdAt','body')
+        source=captured_record('texts',native,fields)
+        self.assertEqual(source['tim_statements'],[original])
+        for changes in ({'sentBy':{'id':'rep'}},{'body':'Cris says '+original},{'logged':True},
+                        {'body':"I'll handle it if the seller calls."},{'direction':'inbound'},{'purpose':'campaign'}):
+            self.assertNotIn('tim_statements',captured_record('texts',{**native,**changes},fields))
+        row['additional']=[{'route':'Tim decision','owner':'Tim Mudryak','action':'Take the lender negotiation.',
+                            'checkpoint':'Before closing','proof':'Written lender response.',
+                            'tim_opt_in':{**ref,'quote':original}}]
+        with self.assertRaisesRegex(ValueError,'original does not verify'):
+            signed_operator.save(self.payload)
+        saved=read_json(self.work/'review-input.json')
+        saved['cases'][self.key]['texts'][0]=source
+        save_json(self.work/'review-input.json',saved)
+        signed_operator.save(self.payload)
+        reviewed=signed_desk.reviewed()[self.key]
+        self.assertTrue(ownership_current(reviewed))
+        self.assertEqual(reviewed['additional'][0]['tim_opt_in'],{**ref,'quote':original})
 
     def test_retries_a_partial_publication_once(self):
         self.render.side_effect=[RuntimeError("n8n unavailable"),"recovered"]

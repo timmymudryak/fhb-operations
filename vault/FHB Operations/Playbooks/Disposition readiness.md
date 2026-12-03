@@ -1,11 +1,11 @@
 ---
-owner_role: "Dispositions owner"
+owner_role: "Cris Santos"
 outcome: "A property that can be marketed with documented authority and access"
 ---
 
 # Disposition readiness
 
-Start with the right property and the seller agreement, including any amendment that changes price, access or the exit. Confirm the file’s disposition owner and TC.
+Start with the right property and the seller agreement, including any amendment that changes price, access or the exit. Cris Santos owns all dispositions and seller welcome calls. Record the native TC separately and keep the next action with its actual actor. An unanswered access request or unconfirmed visit leaves the relevant access restriction in force.
 
 | Work | Record three distinct milestones |
 | --- | --- |

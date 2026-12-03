@@ -2,16 +2,17 @@ import React,{useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import DecisionHistory from './DecisionHistory';
 
-const choices=[['owners','Owner decisions'],['tim','Tim'],['cris','Cris'],['review','Needs review'],['team','Team and waiting']];
+const choices=[['owners','Owner decisions'],['tim','Tim'],['cris','Cris'],['optional','Optional for Tim'],['review','Needs review'],['team','Team and waiting']];
 const assigned={tim:'Tim decision',cris:'Cris intervention'};
-const ownerRoute=route=>Object.values(assigned).includes(route);
+const ownerAction=a=>a.route==='Cris intervention'||(a.route==='Tim decision'&&a.timOptInVerified===true);
 const time=stamp=>new Date(stamp).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 function relevant(file,view){
   if(view==='review')return file.state!=='Reviewed';
   if(file.state!=='Reviewed')return false;
-  if(view==='team')return !file.actions.some(a=>ownerRoute(a.route));
-  if(view==='owners')return file.actions.some(a=>ownerRoute(a.route));
-  return file.actions.some(a=>a.route===assigned[view]);
+  if(view==='optional')return Boolean(file.timVisibility);
+  if(view==='team')return !file.actions.some(a=>ownerAction(a));
+  if(view==='owners')return file.actions.some(a=>ownerAction(a));
+  return file.actions.some(a=>ownerAction(a)&&a.route===assigned[view]);
 }
 
 function Evidence({file}){
@@ -35,11 +36,12 @@ export default function OwnerDecisions({desk}){
   const selected=view==='history'?[]:desk.files.filter(file=>relevant(file,view));
   const visible=selected.filter(file=>(file.address||'').toLowerCase().includes(query.trim().toLowerCase()));
   const pending=desk.files.filter(file=>file.state!=='Reviewed');
-  const prior=pending.filter(file=>view==='review'?false:view==='team'?!file.actions.some(a=>ownerRoute(a.route)):
-    view==='owners'?file.actions.some(a=>ownerRoute(a.route)):file.actions.some(a=>a.route===assigned[view]));
+  const prior=pending.filter(file=>['review','optional'].includes(view)?false:view==='team'?!file.actions.some(a=>ownerAction(a)):
+    view==='owners'?file.actions.some(a=>ownerAction(a)):file.actions.some(a=>ownerAction(a)&&a.route===assigned[view]));
   function choose(key,file){const next=new URLSearchParams(params);next.set('view',key);if(file)next.set('file',file);else next.delete('file');setParams(next);setQuery('');}
   return <section aria-label="Signed deal decisions" className="space-y-4">
     <h1 className="text-2xl font-bold">Signed deal decisions</h1>
+    <p>Cris Santos owns seller welcome calls and dispositions. Each file shows who can complete its next action.</p>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Filter handoffs">{views.map(([key,label])=>
       <button key={key} type="button" aria-pressed={view===key} onClick={()=>choose(key)}
         className={'rounded-md border px-3 py-2 text-sm '+(view===key?'bg-primary text-primary-foreground':'bg-card')}>
@@ -56,7 +58,8 @@ export default function OwnerDecisions({desk}){
         <p className="text-sm">{[file.immediate?'Immediate attention':null,file.stage,file.state!=='Reviewed'?file.state:null].filter(Boolean).join(' · ')}</p></header>
       {file.state!=='Reviewed'&&<p className="text-sm">{file.changed.length?'Changed sources include '+file.changed.join(', ')+'. ':''}
         {file.actions.length?'The actions below are from the previous review.':'The accountable person and next step need verification.'}</p>}
-      {file.actions.filter(a=>view==='tim'||view==='cris'?a.route===assigned[view]:view==='owners'?ownerRoute(a.route):true).map((a,i)=>
+      {file.timVisibility&&file.state==='Reviewed'&&<p><strong>For Tim’s optional review</strong> {file.timVisibility}</p>}
+      {file.actions.filter(a=>a.route!=='Tim decision'||ownerAction(a)).filter(a=>view==='tim'||view==='cris'?a.route===assigned[view]:view==='owners'?ownerAction(a):true).map((a,i)=>
         <section key={a.route+i} className="space-y-1 border-l-2 pl-3">
           <h3 className="font-semibold">{a.owner} · {a.route}</h3>
           <p>{a.action}</p><p className="text-sm"><strong>When</strong> {a.checkpoint}</p>

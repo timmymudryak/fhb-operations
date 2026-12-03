@@ -23,16 +23,18 @@ def seed(cfg):
     now=datetime.now(timezone.utc).isoformat()
     deal={"id":key,"address":"Practice property","stage":"Signed","parked":False,"dispo":"Demo operations","tc":"Demo coordinator","target":None,"exit":"Assignment","contract_date":None}
     task={"id":str(uuid4()),"lead_id":key,"owners":["Demo coordinator"],"title":"Follow up with seller/agent","source":"practice","due_at":now}
-    facts={"deal":{"address":deal["address"],"stage":deal["stage"]},"texts":[{"id":source,"createdAt":now,"body":"The sample lender requested a corrected rider before releasing funds."}]}
+    consent=str(uuid4())
+    quote="I will take ownership of the revised economics decision."
+    facts={"deal":{"address":deal["address"],"stage":deal["stage"]},"texts":[{"id":source,"createdAt":now,"body":"The sample lender requested a corrected rider before releasing funds."}], "notes":[{"id":consent,"createdAt":now,"body":quote,"tim_statements":[quote]}]}
     feeds={k:{"count":len(v) if isinstance(v,list) else 1,"sha256":digest(v)} for k,v in facts.items()}
     check={"schema":1,"complete":True,"feeds":feeds,"fingerprint":digest(feeds)}
     save(census,{"schema":1,"complete":True,"captured_at":now,"started_at":now,"tasks":[task],"deals":[deal],"deal_evidence":{key:check}})
     save(state/"signed-desk/review-input.json",{"captured_at":now,"cases":{key:facts},"changes":{key:[]}})
     save(state/"signed-desk/last-check.json",{"captured_at":now,"checked":1,"verified":0,"needs_review":[{"lead_id":key,"source_complete":True}]})
-    return {"lead_id":key,"fingerprint":check["fingerprint"],"references":[{"type":"texts","id":source,"at":now}],"route":"Cris intervention",
+    return {"lead_id":key,"fingerprint":check["fingerprint"],"references":[{"type":"texts","id":source,"at":now},{"type":"notes","id":consent,"at":now}],"route":"Cris intervention",
             "waiting_on":"Practice lender","action":"Collect the corrected rider and present it to the lender.",
             "checkpoint":"Before the demonstration closing.","proof":"Lender acceptance of the corrected rider.","basis":"The lender requested the rider.",
-            "escalation":"Tim reviews any changed economics.","additional":[{"owner":"Tim Mudryak","route":"Tim decision","action":"Decide whether to accept changed economics.","checkpoint":"After reviewing the written change.","proof":"Recorded decision."}]}
+            "escalation":"Cris retains the disposition. Tim elected to take the documented terms decision.","additional":[{"owner":"Tim Mudryak","route":"Tim decision","tim_opt_in":{"type":"notes","id":consent,"at":now,"quote":quote},"action":"Decide whether to accept changed economics.","checkpoint":"After reviewing the written change.","proof":"Recorded decision."}]}
 
 
 def exercise(cfg,env):

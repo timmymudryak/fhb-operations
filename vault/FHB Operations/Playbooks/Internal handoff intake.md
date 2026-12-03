@@ -8,7 +8,7 @@ outcome: "A reviewable internal action with a source and named owner"
 Use this for cross-functional work, process changes and decisions you want visible in the vault. For a live deal, link to its Leo record and keep the actual deal task there.
 
 1. From [[Operations desk]], choose **New internal handoff**. The new note opens in Obsidian.
-2. Complete its properties: **owner**, **next_action**, **source**, and **checkpoint** (YYYY-MM-DD). In **decision_for**, enter Tim or Cris only if that person has a genuine choice to make. Team or blank keeps an ordinary handoff with its owner.
+2. Complete its properties: **owner**, **next_action**, **source**, and **checkpoint** (YYYY-MM-DD). Cris owns all dispositions and welcome calls. Use **decision_for** Cris for a specific blocker. Tim appears under optional review unless the source links the exact Leo file and the wording matches his current, explicitly accepted signed-desk action. Team or blank keeps routine work with its actual owner.
 3. Set **status** to open, waiting, hold or closed. Waiting needs a checkpoint. Hold keeps the restriction visible. Closed and example items have their own sections.
 4. Refresh handoffs and open [[Internal handoff register]]. Missing fields are called out by name. Correct the original intake note and refresh again.
 

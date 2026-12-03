@@ -1,6 +1,6 @@
 """Single-use verified import of an exact six-row human-reviewed private package.
 
-Install reviewed-six-native-text-fields.json and the two original <call-id>-device-asr.json
+Install reviewed-six-native-text-fields.json and the referenced <call-id>-device-asr.json
 files owner-only in runtime-state/cloud-jobs/reviewed-field-once/. 'verify' is read-only.
 'probe' opens and cancels the visible empty editor. Only 'apply' can submit.
 No scheduled importer or general text extraction uses this package.
@@ -19,10 +19,16 @@ from urllib.parse import urlsplit
 from urllib.request import Request, build_opener
 from uuid import UUID
 
-PACKAGE_HASH="c259bcd4d59b3e59962b4b6e96a6117de3386c80c49d3743890aa4f7b352d441"
+PACKAGE_HASH="31a1ac62f0fde3ffe5f9845d8c619f3ac0f182f17825c426f227b3dbec06dc85"
 OWNER_HASH={
     "9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b":"9ad8512a68ccd9dbdade65a3bfca142d9a27b50ca5b99c78e5decb9779712c5e",
     "eaff296c4a953e1270e2fd24bf849425e2e1ca759526c97acb9ca13a3850b929":"9fb45c0d7189faee061c11390d6cd0dc2846668d409a5950ddcf55406a6f7902",
+}
+SUPPLEMENTAL_CALLS={
+    ("9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b", "custom_fields.property_condition"):
+        "3a59022b44bef87cefecff0ebb55a2bdfad54941590a00e49169d280fa09b453",
+    ("9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b", "custom_fields.mortgage"):
+        "7a4c7d7440491f328f90b49e28e3f48b93e343fd8d17e5d5fc1bd740f423e682",
 }
 LABELS={"custom_fields.property_condition":"Property condition","custom_fields.reason_for_selling":"Reason for selling",
         "custom_fields.mortgage":"Mortgage"}
@@ -71,10 +77,9 @@ def load():
         primary=r["call"];additional=r.get("additional_call")
         allowed_dates={primary["started_at"]}
         if additional:
-            require(r["field"]=="custom_fields.property_condition" and
-                    primary["original_sha256"]=="9a956f8dea0cf971f893179d39ab885704e2ca1897bc9a266cf28533003c408b" and
-                    additional["original_sha256"]=="3a59022b44bef87cefecff0ebb55a2bdfad54941590a00e49169d280fa09b453" and
-                    additional["id"]!=primary["id"] and additional["ranges"],"unknown additional recorded witness")
+            expected=SUPPLEMENTAL_CALLS.get((primary["original_sha256"], r["field"]))
+            require(expected and additional["original_sha256"]==expected and additional["id"]!=primary["id"] and
+                    additional["ranges"],"unknown additional recorded witness")
             allowed_dates.add(additional["started_at"])
         require(primary["original_sha256"] in OWNER_HASH and r["event_at"] in allowed_dates,"unrecognized source")
         require(0<len(r["value"])<=500 and len(r["slack"]["refs"]) and r["call"]["ranges"],"incomplete evidence")

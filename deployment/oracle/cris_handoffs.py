@@ -42,12 +42,11 @@ def seller_result(fetch,board,profile,observed):
     stage=str(board.get("stage") or "").strip().lower()
     stage_at=instant(lead.get("stage_entered_at")) if stage in {"under contract","welcome call"} else None
     anchors=[(t,label) for t,label in [(stage_at,"stage entry"),(signed[0] if signed else None,"signed agreement upload"),(instant(observed),"first observed on the signed board")] if t]
-    if not anchors:return {"state":"Timing unavailable","owner":"Review","summary":"Verify when the seller handoff began."}
+    if not anchors:return {"state":"Timing unavailable","owner":"Cris","summary":"Verify when the seller handoff began."}
     start,label=min(anchors)
     query={"lead_id":lid,"since":start.isoformat(),"limit":100}
     seller=lead.get("contact_id")
     if not seller or seller!=profile["contact"].get("id"):raise ValueError("Primary seller not verified")
-    owner=(profile["owners"].get("transaction_coordinator") or {}).get("user_id")
     texts=pages(fetch,"leo_messages_list",{**query,"include_logged":"true"},"messages")
     calls=pages(fetch,"leo_calls_list",query,"calls")
     notes=pages(fetch,"leo_notes_list",{"lead_id":lid,"updated_since":(start-timedelta(days=2)).isoformat(),"limit":100},"notes")
@@ -69,8 +68,6 @@ def seller_result(fetch,board,profile,observed):
     common={"anchor":start.isoformat(),"clock":label,"intro":intro["createdAt"] if intro else None,
             "personal":personal["createdAt"] if personal else None,"connected":connected[0]["startedAt"] if connected else None,
             "attempt":min((c["startedAt"] for c in calls if c.get("direction")=="outbound"),default=None)}
-    if not owner: return {**common,"state":"Owner unclear","owner":"Tim","summary":"Confirm who owns the welcome handoff in Leo."}
-    if owner!=CRIS: return {**common,"state":"Other coordinator","owner":"Assigned coordinator","summary":"Another coordinator owns this handoff."}
     if held:return {**common,"state":"Check contact hold","owner":"Cris","summary":"Check the contact restriction or hold in Leo before any outreach."}
     if personal:return {**common,"state":"Text delivered","owner":"Cris","summary":"Cris’s personal text reached the primary seller."}
     if connected:return {**common,"state":"Connected call only","owner":"Cris","summary":"Seller call connected. Verify whether the personal welcome text is still needed."}
