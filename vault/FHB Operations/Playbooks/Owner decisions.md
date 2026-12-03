@@ -14,6 +14,14 @@ outcome: "A decision with a source and next action"
 | A new proposal changes price, FHB’s contribution, seller proceeds, access strategy, or a material deadline | Cris retains the disposition decision unless Tim personally takes a specific action. Record the actual terms, the financial or timing effect and the date a decision is needed. |
 | A file is on hold, in dispute or subject to a contact restriction | Keep the restriction visible. Check existing documents and permitted contacts before creating outreach. |
 
+## How signed-file work reaches Cris and Tim
+
+Put Cris’s confirmed next action on the property in Leo. Include the person he needs to hear from, the result he needs, and a workable checkpoint in the property’s time zone. An internal due time guides Cris’s work. Only a documented agreement establishes a contractual deadline.
+
+Read the latest notes, calls, messages and open tasks before assigning work. Clarify an existing reminder when it covers the same action, keeping its owner and due time. Keep a separate promise to update the seller when resolving the underlying issue is a different action. Reopen the file after saving and verify the task, owner and time.
+
+Keep an outside party’s work on the signed-deal desk until Cris has a specific action or has promised an update. Keep automatic posts to the shared Slack DM off. Tell Tim what decision is needed, what is at stake and when it matters. Mark a developing issue as optional for Tim and apply any direction he has already given.
+
 **What to put in front of an owner**
 
 - Deal link and property, including unit where relevant.
