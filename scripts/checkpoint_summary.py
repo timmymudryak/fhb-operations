@@ -12,13 +12,13 @@ def extract(report, pattern):
 def render(task_report, signed_report):
     opened, overdue, ownerless, undated = extract(
         task_report, r"^\*\*(\d+) open · (\d+) overdue at capture · (\d+) without a named owner · (\d+) without a due date\.\*\*$")
-    active, parked, missing = extract(signed_report, r"^\*\*(\d+) active transactions · (\d+) parked files · (\d+) missing a dispositions or TC assignment\.\*\*$")
+    active, parked, missing = extract(signed_report, r"^\*\*(\d+) active transactions · (\d+) parked files · (\d+) (?:with a blank native dispositions or TC field|missing a dispositions or TC assignment)\.\*\*$")
     generic, parked_without_task = extract(signed_report, r"^(\d+) active deals have only the generic reminder\. (\d+) parked files have no task\.")
     rows = [
         ("Open tasks", opened), ("Overdue tasks", overdue), ("Tasks without a named owner", ownerless),
         ("Tasks without a deadline", undated), ("Active transactions", active),
         ("Active transactions with only a generic reminder", generic),
-        ("Transactions missing a dispositions or TC assignment", missing),
+        ("Transactions with a blank native dispositions or TC field", missing),
         ("Parked transactions", parked), ("Parked transactions with no open task", parked_without_task),
     ]
     if "Generic-reminder review:" in signed_report:
