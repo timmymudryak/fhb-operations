@@ -75,7 +75,6 @@ def reviewed_tasks(foundation):
     updates=sorted((foundation/'evidence/operations-task-updates').glob('*.json'))
     paths=base[-1:]+updates
     if not paths:return None
-    from datetime import date, datetime, timezonetime
     documents=[json.loads(p.read_text()) for p in paths]
     documents.sort(key=lambda d:datetime.fromisoformat(d['rechecked_at'].replace('Z','+00:00')),reverse=True)
     seen=set()
