@@ -19,4 +19,4 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: Register the Oracle request
-        run: echo 'Oracle picks up this request on its next five-minute check. The result goes to the partner DM when Slack is connected.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Oracle picks up this request on its next five-minute check. Oracle records completion in its private request history.' >> "$GITHUB_STEP_SUMMARY"

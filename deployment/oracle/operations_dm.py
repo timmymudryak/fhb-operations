@@ -1,6 +1,5 @@
-"""Send changed FHB evidence to the two owners' existing Slack conversation."""
+"""Maintain the FHB handoff checks and record their health on Oracle."""
 import fcntl
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,18 +9,13 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime,timedelta,timezone
-from urllib.request import Request, build_opener
-from uuid import UUID, uuid5, NAMESPACE_URL
 from zoneinfo import ZoneInfo
 
 from cris_handoffs import HOLD, SHOW, STOP, YES, instant, explicit_slot, pages, seller_result, visit_candidates, visit_result
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'outputs/FHB Operations Studio/engine'))
-from leo_http import SameOriginOnly,direct_reader
+from leo_http import direct_reader
 from record_upkeep import ASK,seller_pairs,TC_RECEIPTS,PLATFORM,property_zone,safe_confirmation,tc_snapshot,tc_evidence,fresh_slot,reconcile_showing,write_showing
-TEAM="T06GCSTE2UX"
-TIM="U0AEB0ATT89"
-DM="D0AEB0BL9KK"
 PT=ZoneInfo("America/Los_Angeles")
 def read(path, default=None):
     return json.loads(path.read_text()) if path.is_file() else default
@@ -30,9 +24,6 @@ def save(path,data):
     with tempfile.NamedTemporaryFile(mode="w",dir=path.parent,delete=False) as out:
         json.dump(data,out);out.flush();os.fsync(out.fileno())
     os.replace(out.name,path)
-
-def digest(value):
-    return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
 def issue(owner,summary,lid=None,address=None):
     return {"owner":owner,"summary":summary,"lead":lid,"address":address}
@@ -238,63 +229,6 @@ def workflow_state(system,now):
             issues['desk:'+f['id']+':'+str(idx)]=issue(owner,action,f['id'],f['address'])
     return issues,recent,backup
 
-def slack(method,token,params):
-    req=Request('https://slack.com/api/'+method,data=json.dumps(params).encode(),method='POST',headers={'Authorization':'Bearer '+token,'Content-Type':'application/json; charset=utf-8'})
-    with build_opener(SameOriginOnly()).open(req,timeout=15) as response:
-        data=json.load(response)
-    if not data.get('ok'):raise RuntimeError('Slack '+method+' failed: '+str(data.get('error')))
-    return data
-
-def render(key,entry):
-    safe=lambda value:str(value).replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace('\n',' ')
-    label=safe(entry.get('address') or 'Operations')
-    if entry.get('lead'):label='<https://leo.sm3marketing.com/leads/'+str(UUID(entry['lead']))+'|'+label.replace('|',' ')+'>'
-    return safe(entry['owner'])+' · '+label+' — '+safe(entry['summary'])
-
-def notify(folder,current,health,backup):
-    path=folder/'dm-delivery.json'
-    ledger=read(path,{'sent':{},'serial':0})
-    token_path=Path('/srv/fhb/keys/slack-operations-user')
-    if not token_path.is_file():return 'Awaiting Slack sign-in'
-    from leo_http import key_from_file
-    token=key_from_file(token_path)
-    identity=slack('auth.test',token,{})
-    if identity.get('team_id')!=TEAM or identity.get('user_id')!=TIM:raise ValueError('Unexpected Slack identity')
-    # Retire the old showing reminders, including a retry queued before deployment.
-    if any(k.startswith('show:') for k in ledger['sent']) or any(
-            k.startswith('show:') for k in (ledger.get('pending') or {}).get('updates',{})):
-        ledger['sent']={k:v for k,v in ledger['sent'].items() if not k.startswith('show:')}
-        ledger.pop('pending',None)
-        save(path,ledger)
-    first=not ledger.get('started')
-    items={k:digest(v) for k,v in current.items()}
-    while True:
-        if not ledger.get('pending'):
-            changed=[k for k in current if ledger['sent'].get(k)!=items[k]]
-            removed=[k for k in ledger['sent'] if k not in current]
-            if not (first or changed or removed):break
-            group=changed[:5]
-            resolved=removed[:8]
-            lines=['*FHB Operations*']
-            if first:
-                lines.append('Oracle is watching seller welcomes, confirmed showings and the signed-deal desk. It checks the GitHub backup hourly.')
-                if backup.get('verified'):lines.append('Latest encrypted backup passed its restore check.')
-                lines.append('Signed desk: '+str(health.get('monitored','?'))+' monitored, '+str(health.get('awaitingReview','?'))+' awaiting evidence review.')
-            lines.extend(render(k,current[k]) for k in group)
-            if resolved:lines.append(str(len(resolved))+' previously flagged item(s) left the active review list.')
-            event=str(uuid5(NAMESPACE_URL,DM+':'+str(ledger['serial'])+':'+digest(lines)))
-            ledger['pending']={'text':'\n'.join(lines),'updates':{k:items[k] for k in group},'remove':resolved,'event':event}
-            save(path,ledger)
-        pending=ledger['pending']
-        answer=slack('chat.postMessage',token,{'channel':DM,'text':pending['text'],'client_msg_id':pending['event'],'unfurl_links':False,'unfurl_media':False})
-        if answer.get('channel')!=DM or not answer.get('ts'):raise ValueError('Slack did not confirm the existing partner DM')
-        ledger['sent'].update(pending['updates'])
-        for k in pending['remove']:ledger['sent'].pop(k,None)
-        ledger.update(started=True,serial=ledger['serial']+1,last_ts=answer['ts']);ledger.pop('pending')
-        save(path,ledger)
-        first=False
-    return 'Connected'
-
 def main():
     os.umask(0o077)
     system=Path(os.environ['FHB_CLOUD_SYSTEM'])
@@ -351,14 +285,10 @@ def main():
             report=previous
             jobs['source:error']=issue('Operations','The seller and showing evidence read is incomplete. Oracle will retry.')
         current={k:v for k,v in {**report.get('issues',{}),**jobs}.items() if not k.startswith('show:')}
-        # Identical evidence-review counts stay quiet. Direct owner decisions appear above.
         if health.get('awaitingReview'):
             jobs['desk:review']=issue('Operations',str(health['awaitingReview'])+' of '+str(health.get('monitored','?'))+' signed files need evidence review before ownership can be confirmed.')
             current['desk:review']=jobs['desk:review']
-        result={'at':now.isoformat(),'tc_current':tc_ok,'tc_writer':tc_writer_result,'delivery':'Pending','issues':len(current),'board':report.get('board_count'),'sellers':len(report.get('sellers',{})),'showing_slots':len(report.get('showings',{})),'source_ok':'source:error' not in current,'partial':len(report.get('reads_incomplete',[]))}
-        try:
-            result['delivery']=notify(folder,current,health,backup)
-        finally:
-            save(folder/'operations-dm-health.json',result)
+        result={'at':now.isoformat(),'tc_current':tc_ok,'tc_writer':tc_writer_result,'delivery':'Disabled','issues':len(current),'board':report.get('board_count'),'sellers':len(report.get('sellers',{})),'showing_slots':len(report.get('showings',{})),'source_ok':'source:error' not in current,'partial':len(report.get('reads_incomplete',[]))}
+        save(folder/'operations-dm-health.json',result)
         return result
 if __name__=='__main__':print(json.dumps(main()))

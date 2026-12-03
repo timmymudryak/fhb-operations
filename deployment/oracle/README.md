@@ -39,13 +39,13 @@ GitHub access for rehearsal is limited to this repository's Contents and Actions
 
 ## Partner updates and Cris’s handoffs
 
-[Run FHB operations](https://github.com/timmymudryak/fhb-operations/actions/workflows/operations-request.yml) accepts an on-demand signed-deal read, backup or both from the repository owner's account. Oracle collects completed requests from the main branch on its five-minute schedule. GitHub's green request check confirms receipt. The partner DM receives the result after Oracle completes the work. Regular schedules stay active without a request.
+[Run FHB operations](https://github.com/timmymudryak/fhb-operations/actions/workflows/operations-request.yml) accepts an on-demand signed-deal read, backup or both from the repository owner's account. Oracle collects completed requests from the main branch on its five-minute schedule. GitHub's green request check confirms receipt. Oracle records completion in its private request history. Regular schedules stay active without a request.
 
 The handoff workflow checks active signed-board files with a recent contract date or a newly observed board entry. It distinguishes signed agreement upload, known current stage entry and first observation. It records the acquisitions introduction, personal delivered text from Cris, call attempt, and connected call against the primary seller ID. A contact restriction goes to human review. Absence of a personal text is a record gap. No lateness deadline has been set.
 
 Confirmed Leo appointments and dated confirmations from linked participants or Leo notes are compared with native showing times in the property's time zone. A matching time alone cannot establish visitor identity. Proposed visits, changes and possible cancellations stay distinct. Text-only times such as “tomorrow at three,” off-platform conversations and unrecorded approvals require human verification. The initial correspondence lookback is three days, with later updates collected incrementally.
 
-The service posts under Tim's authorized Slack identity to the verified two-person DM with Cris. Only the Slack user permission `chat:write` is needed. Keep the user credential in `/srv/fhb/keys/slack-operations-user` (service owner, mode 0600). Each post begins with FHB Operations. The monitor sends verified owner decisions, seller welcome gaps, manual check results and job health changes. It suppresses unchanged items and keeps a private delivery receipt on Oracle. The first connection announces the verified backup. The seller welcome check is read-only.
+Automatic Slack delivery to Tim and Cris’s conversation is disabled. The signed-deal report contains owner decisions. Oracle records handoff health in `runtime-state/cloud-jobs/operations-dm-health.json` and on-demand results in `github-requests.json` in the same directory. The handoff service needs no Slack sending credential.
 
 ### Showing entries and the TC checklist
 
