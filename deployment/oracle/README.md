@@ -1,5 +1,7 @@
 # FHB operations on Oracle Always Free
 
+The [cloud editing and recovery guide](cloud-editors.md) covers the hourly production backup, Nucleus, recordings, workflow editing and recovery verification.
+
 The [nightly Slack portfolio review](nightly-portfolio.md) covers asking price, published list price, dated offers and other evidence-backed fields. Its verification command checks the live Oracle deployment.
 
 

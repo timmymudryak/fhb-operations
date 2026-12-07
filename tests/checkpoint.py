@@ -110,6 +110,13 @@ def check(snapshot, summary=None):
             journals=list((restored/"field-writes").glob("*.json"))+list((restored/"reviewed-field-once").glob("*.receipt.json"))
             verified=sum(json.loads(j.read_text()).get("status")=="Verified" for j in journals)
             counts+=f" Verified native field edits in the recovered Oracle journal: {verified}."
+    if (snapshot/"primary").is_dir():
+        sys.path.insert(0,str(ROOT/"deployment/oracle"))
+        from primary_backup import verify_primary
+        primary = verify_primary(snapshot)
+        counts += ("\n\nVerified cloud editing sources: " + str(len(primary["files"])) +
+                   ". Nucleus checkpoint: " + primary["nucleus"]["tag"] +
+                   ". Recording library: " + primary["nucleus"]["media_tag"] + ".")
     if summary:
         with summary.open("a") as output:
             output.write(counts + "\n")

@@ -68,7 +68,12 @@ PORTFOLIO_JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?
                                r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition|reason_for_selling))"
                                r"\.json|review-required\.json")
 NIGHTLY = re.compile(r"(?:last-complete|health)\.json|\d{4}-\d{2}-\d{2}\.[1-9]\d*\.(?:json\.gz|error\.json)")
+PPC = re.compile(r"initial-checkpoint\.tar\.age|initial-receipt\.json|baseline\.json|state\.json|unresolved\.json|intent\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age")
 PREFIX = "oracle-state/cloud-jobs/"
+
+def is_age_file(path):
+    with path.open("rb") as source:
+        return source.readline(22) == b"age-encryption.org/v1\n"
 
 def file_hash(path):
     value=hashlib.sha256()
@@ -93,7 +98,7 @@ def evidence_manifest(cloud):
             raise ValueError("Unsafe private evidence directory")
         if fixed.exists() or fixed.is_symlink():
             paths.append(fixed)
-    for directory,allowed in (("portfolio-writes",PORTFOLIO_JOURNAL),("nightly-portfolio",NIGHTLY),("daily-evidence",DAILY),("field-writes",JOURNAL),("reviewed-field-once",REVIEWED_IMPORT),("underwriting-slack/threads",THREAD)):
+    for directory,allowed in (("ppc-grading",PPC),("portfolio-writes",PORTFOLIO_JOURNAL),("nightly-portfolio",NIGHTLY),("daily-evidence",DAILY),("field-writes",JOURNAL),("reviewed-field-once",REVIEWED_IMPORT),("underwriting-slack/threads",THREAD)):
         area=cloud/directory
         if area.is_symlink() or area.parent.is_symlink():
             raise ValueError("Unsafe evidence directory")
@@ -107,6 +112,17 @@ def evidence_manifest(cloud):
         if p.is_symlink() or not p.is_file():
             raise ValueError("Unsafe evidence source")
         manifest[p.relative_to(cloud).as_posix()]=file_hash(p)
+    ppc=cloud/"ppc-grading"
+    checkpoint=("initial-checkpoint.tar.age","initial-receipt.json","baseline.json")
+    if any(ppc/name in paths for name in checkpoint):
+        if not all(ppc/name in paths for name in checkpoint):
+            raise ValueError("PPC source handoff is incomplete")
+        ppc_receipt=json.loads((ppc/"initial-receipt.json").read_text())
+        if (ppc_receipt["source_files"]!=37 or ppc_receipt["schema"]!=1 or
+            manifest["ppc-grading/initial-checkpoint.tar.age"]!=ppc_receipt["cipher_sha256"] or
+            manifest["ppc-grading/baseline.json"]!=ppc_receipt["baseline_sha256"] or
+            not is_age_file(ppc/"initial-checkpoint.tar.age")):
+            raise ValueError("PPC source handoff differs from the verified import")
     nightly=cloud/"nightly-portfolio/last-complete.json"
     if nightly in paths:
         receipt=json.loads(nightly.read_text())
@@ -173,8 +189,8 @@ def add_evidence(stage, cloud, expected):
     if evidence_manifest(stage/PREFIX)!=expected:
         raise ValueError("Private source restore rehearsal differs")
 
-def seal_host(dest,cfg,expected):
-    if not expected:
+def seal_host(dest,cfg,expected,primary=None):
+    if not expected and primary is None:
         return seal(dest)
     recipient=(ROOT/"recovery-recipient.txt").read_text().strip()
     if not re.fullmatch(r"age1[0-9a-z]{58}",recipient):
@@ -184,6 +200,9 @@ def seal_host(dest,cfg,expected):
         stage.mkdir(mode=0o700)
         assemble(cfg,stage)
         add_evidence(stage,cfg["runtime"]/"cloud-jobs",expected)
+        if primary is not None:
+            from primary_backup import add_primary
+            add_primary(stage, primary)
         verify(stage)
         plain=Path(tmp)/"inputs.tgz"
         with tarfile.open(plain,"w:gz") as tar:
@@ -215,30 +234,41 @@ def recover_evidence(checked,destination):
         target.rename(destination)
     return len(expected)
 
-def main():
+def main(primary=None):
     target = json.loads(gh("repo", "view", "--json", "nameWithOwner,visibility"))
     if target != {"nameWithOwner": REPO, "visibility": "PRIVATE"}:
         raise ValueError("Unexpected backup destination")
     cfg = load_config()
-    receipt = cfg["runtime"] / "cloud-jobs/rehearsal.json"
+    receipt = cfg["runtime"] / "cloud-jobs" / ("primary-backup.json" if primary else "rehearsal.json")
     before, evidence = evidence_stamp(cfg)
+    if primary:
+        before.append(["cloud-editing-sources", primary["digest"]])
     prior = json.loads(receipt.read_text()) if receipt.exists() else {}
     if prior.get("inputs") == before and prior.get("verified"):
-        print("Last restored rehearsal still matches inputs:", prior["tag"])
-        return
+        print("Last restored checkpoint still matches inputs:", prior["tag"])
+        return prior
     if prior.get("inputs") == before and prior.get("uploaded"):
         tag = prior["tag"]
     else:
         start = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        tag = "oracle-test-" + start + "-" + uuid.uuid4().hex[:8]
+        tag = ("checkpoint-" + start + "-" + str(uuid.uuid4().int)[:10] if primary else
+               "oracle-test-" + start + "-" + uuid.uuid4().hex[:8])
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "report-inputs.tar.gz.age"
-            seal_host(out,cfg,evidence)
-            if before != evidence_stamp(cfg)[0]:
+            seal_host(out,cfg,evidence,primary)
+            current = evidence_stamp(cfg)[0]
+            if primary:
+                from primary_backup import assert_sources_current
+                assert_sources_current(cfg, primary)
+                current.append(["cloud-editing-sources", primary["digest"]])
+            if before != current:
                 raise RuntimeError("Inputs changed while sealing")
-            gh("release", "create", tag, str(out), "--repo", REPO, "--prerelease", "--latest=false",
-               "--target", "main", "--title", "Oracle recovery rehearsal", "--notes",
-               "Encrypted host rehearsal. Kept separate from production checkpoints.")
+            options = (["--title","Oracle production recovery checkpoint","--notes",
+                        "Encrypted editing sources, report inputs, Oracle evidence and linked Nucleus system and recordings."]
+                       if primary else ["--prerelease","--title","Oracle recovery rehearsal","--notes",
+                                        "Encrypted host rehearsal. Kept separate from production checkpoints."])
+            gh("release", "create", tag, str(out), "--repo", REPO, "--latest=false",
+               "--target", primary["index"]["commit"] if primary else "main", *options)
         prior = {"tag": tag, "inputs": before, "uploaded": True, "oracle_evidence_files":len(evidence)}
         write(receipt, json.dumps(prior))
     print("Encrypted rehearsal release:", tag, flush=True)
@@ -253,7 +283,9 @@ def main():
         del prior["run"]
         write(receipt, json.dumps(prior))
         raise RuntimeError("GitHub did not complete the encrypted restore verification")
-    write(receipt, json.dumps({**prior, "verified": True}))
+    prior["verified"] = True
+    write(receipt, json.dumps(prior))
+    return prior
 
 
 if __name__ == "__main__":

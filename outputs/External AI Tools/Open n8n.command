@@ -1,5 +1,8 @@
 #!/bin/zsh
 set -eu
+if [[ -f "$HOME/.ssh/fhb-cloud-desk.json" ]]; then
+  exec /usr/bin/python3 -B "$HOME/Documents/GitHub/fhb-operations/deployment/oracle/open_editors.py" n8n
+fi
 runtime="$HOME/Library/Application Support/FHB Tools"
 export PATH="$runtime/node/bin:$PATH"
 export N8N_USER_FOLDER="$runtime/n8n-data"
