@@ -1,0 +1,7 @@
+[Unit]
+Description=Observe current operations report changes for the Nucleus editor
+[Path]
+PathChanged=/srv/fhb/system/YIMMY FHB3M/FHB Operations/Reports
+Unit=fhb-nucleus-reports.service
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Observe new private Nucleus attachments
+[Path]
+PathChanged=/var/lib/fhb-nucleus/system/media
+Unit=fhb-nucleus-media-access.service
+[Install]
+WantedBy=multi-user.target
