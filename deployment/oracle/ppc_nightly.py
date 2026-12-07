@@ -327,6 +327,7 @@ def main():
             atomic(health,{"state":"access_blocked","reason":reason,"first_seen":prior.get("first_seen",now.isoformat()),"last_seen":now.isoformat()})
             print(reason+". No grading run completed.",flush=True)
             sys.exit(78)
+        atomic(health,{"state":"running","started":now.isoformat(),"last_complete":load(HOME/"state.json",{}).get("last_scan")})
         try:
             token=key_from_file(key)
             report=run(HighLevel(token),reader_for_host(),HOME,now)
