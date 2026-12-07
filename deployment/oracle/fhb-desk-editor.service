@@ -1,6 +1,7 @@
 [Unit]
 Description=FHB private n8n editing desk
-After=network.target
+Requires=fhb-desk-editor-settings.service
+After=network.target fhb-desk-editor-settings.service
 StartLimitIntervalSec=600
 StartLimitBurst=3
 
@@ -28,6 +29,7 @@ Environment=N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
 Environment=N8N_DIAGNOSTICS_ENABLED=false
 Environment=N8N_VERSION_NOTIFICATIONS_ENABLED=false
 Environment=GENERIC_TIMEZONE=America/Los_Angeles
+BindReadOnlyPaths=/run/fhb-editor-native/config:/srv/fhb/system/runtime-state/n8n-data/.n8n/config
 ExecStart=/usr/local/bin/node /srv/fhb/repo/runtime/node_modules/n8n/bin/n8n start
 Restart=on-failure
 RestartSec=20

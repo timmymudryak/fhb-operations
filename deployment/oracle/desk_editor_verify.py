@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import pwd
 import sqlite3
+import socket
 import subprocess
 import sys
 import tempfile
@@ -72,9 +73,8 @@ def native_roundtrip():
     with tempfile.TemporaryDirectory(dir="/var/lib/fhb-editor") as temporary:
         outer=Path(temporary);private=outer/".n8n";private.mkdir(mode=0o700)
         baseline=capture(DATA/"database.sqlite",private/"database.sqlite")
-        src=(DATA/"config").read_bytes()
-        (private/"config").write_bytes(src)
-        del src
+        # This manual-only verification workflow has no credentials. n8n issues
+        # a disposable local key when opening the copied database.
         probe="FhbDeskDraftProof"
         with connect(private/"database.sqlite") as db:
             if db.execute("SELECT count(*) FROM workflow_entity WHERE id=?",(probe,)).fetchone()[0]:
@@ -105,6 +105,45 @@ def native_roundtrip():
                 "live_records_written":0}
 
 
+def cli_render():
+    # Mount a disposable output over the production output directory in the test
+    # unit. Only render into that scratch mount, using a clone of the real database.
+    if pwd.getpwuid(os.geteuid()).pw_name != "fhb":
+        raise PermissionError("Use the original CLI account")
+    exchange = HOST / "system/exchange"
+    output = exchange / "out"
+    shadow = Path(os.environ["FHB_PROOF_OUT"])
+    if (not shadow.is_relative_to(Path("/run")) or not output.samefile(shadow)
+            or shadow.stat().st_uid != os.geteuid() or any(output.iterdir())):
+        raise ValueError("An empty private output mount is required")
+    info = Path("/proc/self/mountinfo").read_text().splitlines()
+    if not any(row.split()[4] == str(output) for row in info):
+        raise ValueError("The real report output must be shadowed")
+    batch = json.loads((exchange / "input/health.json").read_bytes())["batch"]
+    with tempfile.TemporaryDirectory(dir=shadow) as temporary:
+        home = Path(temporary) / ".n8n"
+        home.mkdir(mode=0o700)
+        capture(DATA / "database.sqlite", home / "database.sqlite")
+        with (DATA / "config").open() as original:
+            if not json.load(original).get("encryptionKey"):
+                raise ValueError("The existing CLI could not load its native settings")
+        with socket.socket() as broker:
+            broker.bind(("127.0.0.1", 0))
+            port = broker.getsockname()[1]
+        env = {"PATH":"/usr/local/bin:/usr/bin:/bin", "HOME":temporary, "N8N_USER_FOLDER":temporary,
+               "N8N_DIAGNOSTICS_ENABLED":"false", "GENERIC_TIMEZONE":"America/Los_Angeles",
+               "N8N_RUNNERS_BROKER_PORT":str(port), "N8N_LISTEN_ADDRESS":"127.0.0.1",
+               "N8N_RESTRICT_FILE_ACCESS_TO":str(exchange)}
+        result = subprocess.run([NODE, CLI, "execute", "--id=FHBHealth0000001"], env=env, cwd=temporary,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=210)
+        if result.returncode:
+            raise RuntimeError("Isolated native CLI render failed with exit "+str(result.returncode))
+        report = (output / "health.md").read_text()
+        if not report.startswith("<!-- fhb-generated "+batch+" -->\n") or "# Source coverage and freshness\n" not in report:
+            raise ValueError("The report failed its native batch or title check")
+    return {"native_cli_render":True,"batch_verified":True,"business_records_written":0}
+
+
 def verify_backup_read():
     if pwd.getpwuid(os.geteuid()).pw_name!="fhb":
         raise PermissionError("Run the database backup check as the real backup account")
@@ -118,6 +157,7 @@ if __name__=="__main__":
         with connect(DATA/"database.sqlite") as db:result={"editor":view(db),"scheduler":active_scheduler()}
     elif sys.argv[1]=="backup-read":result=verify_backup_read()
     elif sys.argv[1]=="native-roundtrip":result=native_roundtrip()
+    elif sys.argv[1]=="cli-render":result=cli_render()
     elif sys.argv[1]=="health":result=health()
     else:raise ValueError("Unexpected editor verification mode")
     print(json.dumps(result))
