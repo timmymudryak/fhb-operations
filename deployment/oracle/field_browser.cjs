@@ -74,7 +74,9 @@ async function main(mode=process.argv[2]) {
     const r=JSON.parse(fs.readFileSync(0,'utf8'));
     request=r;
     const reviewed=/^[a-f0-9]{64}$/.test(r.review_fingerprint||'');
-    if((r.review_fingerprint && !reviewed) || (r.field==='custom_fields.reason_for_selling' && !reviewed) || !['probe','write'].includes(mode) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.lid)
+    const portfolio=/^[a-f0-9]{64}$/.test(r.portfolio_fingerprint||'');
+    const guardScript=portfolio?'portfolio_writer.py':'field_browser.py';
+    if((r.portfolio_fingerprint && !portfolio) || (portfolio && reviewed) || (r.review_fingerprint && !reviewed) || (r.field==='custom_fields.reason_for_selling' && !reviewed && !portfolio) || !['probe','write'].includes(mode) || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.lid)
       || !Object.hasOwn(labels,r.field) || labels[r.field]!==r.label || typeof r.value!=='string' ||
       !r.value || r.value.length>(reviewed?500:160) || !r.address || !r.street || !r.contact || !r.phone) throw Error('invalid target');
     progress('service-profile');
@@ -146,7 +148,7 @@ async function main(mode=process.argv[2]) {
     const state=await checked('blank');
     if(state!=='ready'){reply('held',state);return;}
     progress('live-evidence-guard');
-    execFileSync('/usr/bin/python3',['-B',path.join(__dirname,'field_browser.py'),'guard'],
+    execFileSync('/usr/bin/python3',['-B',path.join(__dirname,guardScript),'guard'],
       {input:JSON.stringify(r),stdio:['pipe','ignore','ignore'],timeout:90000});
     progress('blank-recheck');
     const final=await checked('blank');
@@ -158,7 +160,7 @@ async function main(mode=process.argv[2]) {
     await page.keyboard.type(r.value);
     if(await checked('typed')!=='ready'){await page.keyboard.press('Escape');reply('unverified','entered value changed');return;}
     try {
-      execFileSync('/usr/bin/python3',['-B',path.join(__dirname,'field_browser.py'),'guard-blank'],
+      execFileSync('/usr/bin/python3',['-B',path.join(__dirname,guardScript),'guard-blank'],
         {input:JSON.stringify(r),stdio:['pipe','ignore','ignore'],timeout:55000});
     } catch {
       await page.keyboard.press('Escape');reply('unverified','native field changed while the editor was open');return;

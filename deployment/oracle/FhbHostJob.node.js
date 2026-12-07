@@ -13,6 +13,7 @@ class FhbHostJob {
       displayName: 'Operation', name: 'operation', type: 'options', default: 'signed',
       options: [
         { name: 'Check signed files', value: 'signed' },
+        { name: 'Reconcile the nightly Slack portfolio', value: 'portfolio' },
         { name: 'Read daily Leo field evidence', value: 'evidence' },
         { name: 'Back up company operations', value: 'backup' },
         { name: 'Check owner handoffs and deliver Slack updates', value: 'handoffs' },
@@ -22,10 +23,13 @@ class FhbHostJob {
 
   async execute() {
     const operation = this.getNodeParameter('operation', 0);
-    if (!['signed', 'backup', 'handoffs', 'evidence'].includes(operation)) throw new Error('Unknown FHB operation');
+    if (!['signed', 'backup', 'handoffs', 'evidence', 'portfolio'].includes(operation)) throw new Error('Unknown FHB operation');
     try {
       let args;
-      if (operation === 'evidence') {
+      if (operation === 'portfolio') {
+        if (this.getWorkflow().id !== 'FHBOCIPortfolio1' || this.getMode() !== 'trigger') throw new Error('Expected nightly workflow clock');
+        args = [path.join(__dirname, 'nightly_portfolio.py'), this.getMode(), String(this.getExecutionId())];
+      } else if (operation === 'evidence') {
         if (this.getWorkflow().id !== 'FHBOCIEvidence01') throw new Error('Unexpected workflow');
         args = [path.join(__dirname, 'daily_evidence.py'), this.getMode(), String(this.getExecutionId())];
       } else if (operation === 'handoffs') {

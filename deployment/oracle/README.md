@@ -1,5 +1,8 @@
 # FHB operations on Oracle Always Free
 
+The [nightly Slack portfolio review](nightly-portfolio.md) covers asking price, published list price, dated offers and other evidence-backed fields. Its verification command checks the live Oracle deployment.
+
+
 The two workflows in `schedules.json` run in a separate, loopback-only n8n scheduler. The signed workflow checks the existing Pacific-time due dates every five minutes. Leo reads occur at 8 a.m., 2 p.m., a dated file checkpoint, or a retry due under the signed-desk rules. The backup workflow runs twelve minutes past each hour. No incoming webhook, public n8n editor or desktop session is required.
 
 ## FHB's December 1, 2026 installation

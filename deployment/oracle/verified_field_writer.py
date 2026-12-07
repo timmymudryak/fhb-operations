@@ -102,6 +102,16 @@ def process(cloud,folder,fetch,now,c,earlier,refresh,write,save):
         entry=private_json(journal) if journal.exists() else {}
         if entry.get("status")=="Verified":
             return "noop"
+        # The nightly workflow shares this lock and can verify the same native field.
+        # A later human clear is authoritative, and a possibly submitted edit needs
+        # readback by its originating workflow. Preserve a legacy pending readback.
+        nightly=cloud/"portfolio-writes"/(lid+"."+field+".json")
+        if entry.get("status")!="Submitted" and nightly.exists():
+            nightly_status=private_json(nightly).get("status")
+            if nightly_status=="verified":
+                return "noop"
+            if nightly_status!="no_submission":
+                return "held"
         # Only pre-submit transport/lock failures can be tried with entirely fresh proof.
         # A lost UI response or a possible submission always follows the read-only path.
         if (entry.get("status")=="No submission" and entry.get("submitted") is False
