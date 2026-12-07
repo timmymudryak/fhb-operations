@@ -43,7 +43,7 @@ class HighLevel:
         payload=None if stage is None else json.dumps({"pipelineStageId":ident(stage)}).encode()
         url=ORIGIN+path+("?" + urlencode(params) if params else "")
         req=Request(url,data=payload,method="GET" if payload is None else "PUT",
-                    headers={"Version":"v3","Authorization":"Bearer "+self.token,"Content-Type":"application/json","Accept":"application/json"})
+                    headers={"User-Agent":"FHB-Oracle-PPC/1.0","Version":"v3","Authorization":"Bearer "+self.token,"Content-Type":"application/json","Accept":"application/json"})
         for attempt in range(4):
             try:
                 with self.http.open(req,timeout=45) as res:
