@@ -99,7 +99,7 @@ class HighLevel:
         return {key:row.get(key) for key in fields}
 
     def workflows(self):
-        rows=self._call("/workflows",params={"locationId":LOCATION})["workflows"]
+        rows=self._call("/workflows/",params={"locationId":LOCATION})["workflows"]
         if not isinstance(rows,list) or not rows or len({i["id"] for i in rows})!=len(rows):
             raise Closed("workflow census is unavailable")
         versions={}

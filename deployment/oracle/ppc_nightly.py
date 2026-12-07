@@ -76,7 +76,7 @@ def scope(opp,stage):
 
 
 def preserved(opp):
-    transient={"pipelineStageId","updatedAt","lastStageChangeAt","lastStageChangeDate","lastUpdatedAt","indexVersion","lastActionDate"}
+    transient={"pipelineStageId","updatedAt","lastStageChangeAt","lastStageChangeDate","lastUpdatedAt","indexVersion","lastActionDate","pipelineStageUId","stageTime","effectiveProbability"}
     return {k:v for k,v in opp.items() if k not in transient}
 
 
