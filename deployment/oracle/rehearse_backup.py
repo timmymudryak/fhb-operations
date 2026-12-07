@@ -23,6 +23,9 @@ from watch import saved_inputs_stamp
 
 REPO = "timmymudryak/fhb-operations"
 
+class SourceChanged(ValueError):
+    """The source advanced before an independently verifiable copy was frozen."""
+
 
 def gh(*args):
     return subprocess.check_output(["gh", *args], cwd=ROOT, text=True, stderr=subprocess.PIPE).strip()
@@ -183,15 +186,18 @@ def add_evidence(stage, cloud, expected):
         target=stage/relative
         copy(cloud/name,target)
         if file_hash(target)!=digest:
-            raise ValueError("Private source changed during sealing")
+            raise SourceChanged("Private source changed during sealing")
         manifest["files"][relative]=digest
     manifest_path.write_text(json.dumps(manifest,indent=2))
     if evidence_manifest(stage/PREFIX)!=expected:
         raise ValueError("Private source restore rehearsal differs")
 
-def seal_host(dest,cfg,expected,primary=None):
+def seal_host(dest,cfg,expected,primary=None,report_stamp=None):
     if not expected and primary is None:
-        return seal(dest)
+        result = seal(dest)
+        if report_stamp is not None and report_stamp != saved_inputs_stamp(cfg):
+            raise SourceChanged("Report source changed during sealing")
+        return result
     recipient=(ROOT/"recovery-recipient.txt").read_text().strip()
     if not re.fullmatch(r"age1[0-9a-z]{58}",recipient):
         raise ValueError("Unexpected recovery recipient")
@@ -199,10 +205,13 @@ def seal_host(dest,cfg,expected,primary=None):
         stage=Path(tmp)/"snapshot"
         stage.mkdir(mode=0o700)
         assemble(cfg,stage)
+        if report_stamp is not None and report_stamp != saved_inputs_stamp(cfg):
+            raise SourceChanged("Report source changed during capture")
         add_evidence(stage,cfg["runtime"]/"cloud-jobs",expected)
         if primary is not None:
-            from primary_backup import add_primary
+            from primary_backup import add_primary, assert_sources_current
             add_primary(stage, primary)
+            assert_sources_current(cfg, primary)
         verify(stage)
         plain=Path(tmp)/"inputs.tgz"
         with tarfile.open(plain,"w:gz") as tar:
@@ -234,13 +243,14 @@ def recover_evidence(checked,destination):
         target.rename(destination)
     return len(expected)
 
-def main(primary=None):
+def capture_checkpoint(primary=None):
     target = json.loads(gh("repo", "view", "--json", "nameWithOwner,visibility"))
     if target != {"nameWithOwner": REPO, "visibility": "PRIVATE"}:
         raise ValueError("Unexpected backup destination")
     cfg = load_config()
     receipt = cfg["runtime"] / "cloud-jobs" / ("primary-backup.json" if primary else "rehearsal.json")
     before, evidence = evidence_stamp(cfg)
+    report_stamp = before[:-1] if evidence else before[:]
     if primary:
         before.append(["cloud-editing-sources", primary["digest"]])
     prior = json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -255,14 +265,9 @@ def main(primary=None):
                "oracle-test-" + start + "-" + uuid.uuid4().hex[:8])
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "report-inputs.tar.gz.age"
-            seal_host(out,cfg,evidence,primary)
-            current = evidence_stamp(cfg)[0]
-            if primary:
-                from primary_backup import assert_sources_current
-                assert_sources_current(cfg, primary)
-                current.append(["cloud-editing-sources", primary["digest"]])
-            if before != current:
-                raise RuntimeError("Inputs changed while sealing")
+            # Each source is validated against its frozen bytes. Later work belongs
+            # in the next checkpoint and does not invalidate a completed snapshot.
+            seal_host(out,cfg,evidence,primary,report_stamp)
             options = (["--title","Oracle production recovery checkpoint","--notes",
                         "Encrypted editing sources, report inputs, Oracle evidence and linked Nucleus system and recordings."]
                        if primary else ["--prerelease","--title","Oracle recovery rehearsal","--notes",
@@ -286,6 +291,15 @@ def main(primary=None):
     prior["verified"] = True
     write(receipt, json.dumps(prior))
     return prior
+
+def main(primary=None):
+    for attempt in range(3):
+        try:
+            return capture_checkpoint(primary)
+        except SourceChanged:
+            if attempt == 2:
+                raise
+            time.sleep(2)
 
 
 if __name__ == "__main__":
