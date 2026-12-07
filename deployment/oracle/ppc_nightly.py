@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import traceback
 import stat
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -145,7 +146,7 @@ def proof(folder,name,run_id):
 
 
 def read_workflow_review():
-    path=Path("/etc/fhb/ppc-reviewed-workflows.json")
+    path=Path(__file__).with_name("ppc-reviewed-workflows.json")
     if not path.exists():
         return {}
     info=path.lstat()
@@ -331,7 +332,8 @@ def main():
             report=run(HighLevel(token),reader_for_host(),HOME,now)
         except Exception as exc:
             reason=str(exc) if isinstance(exc,Closed) else type(exc).__name__
-            atomic(health,{"state":"failed","reason":reason,"first_seen":prior.get("first_seen",now.isoformat()) if prior.get("reason")==reason else now.isoformat(),"last_seen":now.isoformat()})
+            point=traceback.extract_tb(exc.__traceback__)[-1]
+            atomic(health,{"state":"failed","reason":reason,"origin":f"{Path(point.filename).name}:{point.lineno} ({point.name})","first_seen":prior.get("first_seen",now.isoformat()) if prior.get("reason")==reason else now.isoformat(),"last_seen":now.isoformat()})
             print("PPC grading failed. The private health record identifies the cause.",flush=True)
             sys.exit(1)
         atomic(health,{"state":"completed","phase":report["phase"],"last_seen":now.isoformat(),"open":report["open"],"new_or_changed":report["new_or_changed"]})
