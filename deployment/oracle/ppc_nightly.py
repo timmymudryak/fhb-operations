@@ -68,7 +68,7 @@ def scope(opp,stage):
 
 
 def preserved(opp):
-    transient={"pipelineStageId","updatedAt","lastStageChangeAt","lastStageChangeDate","lastUpdatedAt"}
+    transient={"pipelineStageId","updatedAt","lastStageChangeAt","lastStageChangeDate","lastUpdatedAt","indexVersion","lastActionDate"}
     return {k:v for k,v in opp.items() if k not in transient}
 
 
@@ -162,8 +162,8 @@ def run(api,read,folder,now):
     if old_until:
         for kind,field in (("notes","updated_since"),("calls","since"),("messages","updated_since")):
             changed.update(r["leadId"] for r in rows(read,kind,{field:old_until.isoformat()}) if r.get("leadId"))
-    dup_contacts=collections.Counter(o["contactId"] for o in gh.values())
-    protected_contacts={o["contactId"] for o in gh.values() if o["pipelineStageId"]==stages["Under Contract"]}
+    dup_contacts=collections.Counter(o.get("contactId") for o in gh.values())
+    protected_contacts={o["contactId"] for o in gh.values() if o.get("contactId") and o["pipelineStageId"]==stages["Under Contract"]}
     for oid,opp in gh.items():
         baseline=initial.get(oid,{})
         if not baseline and norm(opp.get("source")) not in PPC_SOURCES:
@@ -174,7 +174,7 @@ def run(api,read,folder,now):
         if baseline and time_at(baseline["inquiry"])<COHORT:
             counts["before_cohort"]+=1
             continue
-        stage=names.get(opp["pipelineStageId"]); cid=opp["contactId"]; old=previous.get(oid,{})
+        stage=names.get(opp["pipelineStageId"]); cid=opp.get("contactId"); old=previous.get(oid,{})
         row={"oid":oid,"stage":stage}; why=None; refs=[]
         if oid in intents:
             result=reconcile(api,oid,intents[oid])
@@ -186,7 +186,7 @@ def run(api,read,folder,now):
         if not why and (cid in protected_contacts or baseline.get("stage")=="Under Contract"):
             row["result"]="protected";items.append(row);counts["protected"]+=1
             continue
-        if not why and (not stage or dup_contacts[cid]!=1):
+        if not why and (not cid or not stage or dup_contacts[cid]!=1):
             why="unknown pipeline stage or multiple opportunities for this contact"
         if not why:
             person=api.contact(cid)
