@@ -50,7 +50,7 @@ def run_job(action, force=False):
             if mode == "rehearsal":
                 args = [sys.executable, "-B", str(Path(__file__).with_name("rehearse_backup.py"))]
             elif mode == "primary":
-                args = [sys.executable, "-B", str(ROOT / "scripts/watch.py")]
+                args = [sys.executable, "-B", str(Path(__file__).with_name("primary_backup.py"))]
             else:
                 raise ValueError("Unknown backup mode")
             subprocess.run(args, cwd=ROOT, env=env, stdout=log, stderr=log, check=True)

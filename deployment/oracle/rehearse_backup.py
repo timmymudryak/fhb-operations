@@ -173,8 +173,8 @@ def add_evidence(stage, cloud, expected):
     if evidence_manifest(stage/PREFIX)!=expected:
         raise ValueError("Private source restore rehearsal differs")
 
-def seal_host(dest,cfg,expected):
-    if not expected:
+def seal_host(dest,cfg,expected,primary=None):
+    if not expected and primary is None:
         return seal(dest)
     recipient=(ROOT/"recovery-recipient.txt").read_text().strip()
     if not re.fullmatch(r"age1[0-9a-z]{58}",recipient):
@@ -184,6 +184,9 @@ def seal_host(dest,cfg,expected):
         stage.mkdir(mode=0o700)
         assemble(cfg,stage)
         add_evidence(stage,cfg["runtime"]/"cloud-jobs",expected)
+        if primary is not None:
+            from primary_backup import add_primary
+            add_primary(stage, primary)
         verify(stage)
         plain=Path(tmp)/"inputs.tgz"
         with tarfile.open(plain,"w:gz") as tar:
@@ -215,30 +218,41 @@ def recover_evidence(checked,destination):
         target.rename(destination)
     return len(expected)
 
-def main():
+def main(primary=None):
     target = json.loads(gh("repo", "view", "--json", "nameWithOwner,visibility"))
     if target != {"nameWithOwner": REPO, "visibility": "PRIVATE"}:
         raise ValueError("Unexpected backup destination")
     cfg = load_config()
-    receipt = cfg["runtime"] / "cloud-jobs/rehearsal.json"
+    receipt = cfg["runtime"] / "cloud-jobs" / ("primary-backup.json" if primary else "rehearsal.json")
     before, evidence = evidence_stamp(cfg)
+    if primary:
+        before.append(["cloud-editing-sources", primary["digest"]])
     prior = json.loads(receipt.read_text()) if receipt.exists() else {}
     if prior.get("inputs") == before and prior.get("verified"):
-        print("Last restored rehearsal still matches inputs:", prior["tag"])
-        return
+        print("Last restored checkpoint still matches inputs:", prior["tag"])
+        return prior
     if prior.get("inputs") == before and prior.get("uploaded"):
         tag = prior["tag"]
     else:
         start = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        tag = "oracle-test-" + start + "-" + uuid.uuid4().hex[:8]
+        tag = ("checkpoint-" + start + "-" + str(uuid.uuid4().int)[:10] if primary else
+               "oracle-test-" + start + "-" + uuid.uuid4().hex[:8])
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "report-inputs.tar.gz.age"
-            seal_host(out,cfg,evidence)
-            if before != evidence_stamp(cfg)[0]:
+            seal_host(out,cfg,evidence,primary)
+            current = evidence_stamp(cfg)[0]
+            if primary:
+                from primary_backup import assert_sources_current
+                assert_sources_current(cfg, primary)
+                current.append(["cloud-editing-sources", primary["digest"]])
+            if before != current:
                 raise RuntimeError("Inputs changed while sealing")
-            gh("release", "create", tag, str(out), "--repo", REPO, "--prerelease", "--latest=false",
-               "--target", "main", "--title", "Oracle recovery rehearsal", "--notes",
-               "Encrypted host rehearsal. Kept separate from production checkpoints.")
+            options = (["--title","Oracle production recovery checkpoint","--notes",
+                        "Encrypted editing sources, report inputs, Oracle evidence and linked Nucleus system and recordings."]
+                       if primary else ["--prerelease","--title","Oracle recovery rehearsal","--notes",
+                                        "Encrypted host rehearsal. Kept separate from production checkpoints."])
+            gh("release", "create", tag, str(out), "--repo", REPO, "--latest=false",
+               "--target", primary["index"]["commit"] if primary else "main", *options)
         prior = {"tag": tag, "inputs": before, "uploaded": True, "oracle_evidence_files":len(evidence)}
         write(receipt, json.dumps(prior))
     print("Encrypted rehearsal release:", tag, flush=True)
@@ -253,7 +267,9 @@ def main():
         del prior["run"]
         write(receipt, json.dumps(prior))
         raise RuntimeError("GitHub did not complete the encrypted restore verification")
-    write(receipt, json.dumps({**prior, "verified": True}))
+    prior["verified"] = True
+    write(receipt, json.dumps(prior))
+    return prior
 
 
 if __name__ == "__main__":
