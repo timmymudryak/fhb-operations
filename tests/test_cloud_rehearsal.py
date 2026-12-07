@@ -53,8 +53,21 @@ class RehearsalTest(unittest.TestCase):
                     return ""
                 self.fail(f"Unexpected GitHub request: {args}")
 
-            with patch.object(backup, "load_config", return_value={"runtime": root}), \
-                 patch.object(backup, "saved_inputs_stamp", return_value=[["example", 1, 4]]), \
+            fixture = b"Report note with original CRLF\r\n"
+            source = root / backup.annotations.RECOVERED / "20261207T233212Z-fixture-training.md"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(fixture)
+            vault = root / "vault"
+
+            def stamped_inputs(cfg):
+                folder = vault / backup.annotations.DESTINATION
+                archived = folder / (hashlib.sha256(fixture).hexdigest() + ".md")
+                self.assertEqual(archived.read_bytes(), fixture)
+                self.assertEqual(len(list(folder.glob("*.md"))), 2)
+                return [[p.name, p.stat().st_mtime_ns, p.stat().st_size] for p in sorted(folder.glob("*.md"))]
+
+            with patch.object(backup, "load_config", return_value={"runtime": root, "vault": vault}), \
+                 patch.object(backup, "saved_inputs_stamp", side_effect=stamped_inputs), \
                  patch.object(backup, "seal", side_effect=lambda p: p.write_bytes(b"example")), \
                  patch.object(backup, "gh", side_effect=fake_gh), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaises(subprocess.CalledProcessError):
