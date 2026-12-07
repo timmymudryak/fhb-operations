@@ -2,6 +2,7 @@
 Description=FHB private n8n editing desk
 Requires=fhb-desk-editor-settings.service
 After=network.target fhb-desk-editor-settings.service
+Wants=fhb-desk-editor-idle.timer
 StartLimitIntervalSec=600
 StartLimitBurst=3
 
@@ -12,6 +13,8 @@ Group=fhb-editor
 WorkingDirectory=/srv/fhb/system/runtime-state/n8n-data
 StateDirectory=fhb-editor
 StateDirectoryMode=0700
+RuntimeDirectory=fhb-desk-editor-use
+RuntimeDirectoryMode=0700
 Environment=HOME=/var/lib/fhb-editor
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 Environment=NODE_OPTIONS=--max-old-space-size=576
@@ -21,6 +24,7 @@ Environment=N8N_HOST=127.0.0.1
 Environment=N8N_PORT=5783
 Environment=N8N_RUNNERS_BROKER_LISTEN_ADDRESS=127.0.0.1
 Environment=N8N_RUNNERS_BROKER_PORT=5694
+Environment=N8N_RUNNERS_GRANT_TOKEN_TTL=180
 Environment=N8N_EDITOR_BASE_URL=http://127.0.0.1:15783/
 Environment=N8N_SECURE_COOKIE=false
 Environment=N8N_RESTRICT_FILE_ACCESS_TO=/srv/fhb/system/exchange
@@ -31,6 +35,8 @@ Environment=N8N_VERSION_NOTIFICATIONS_ENABLED=false
 Environment=GENERIC_TIMEZONE=America/Los_Angeles
 BindReadOnlyPaths=/run/fhb-editor-native/config:/srv/fhb/system/runtime-state/n8n-data/.n8n/config
 ExecStart=/usr/local/bin/node /srv/fhb/repo/runtime/node_modules/n8n/bin/n8n start
+ExecStartPost=/usr/bin/python3 -I /usr/local/libexec/fhb-desk-editor-verify.py wait-native
+TimeoutStartSec=16min
 Restart=on-failure
 RestartSec=20
 TimeoutStopSec=90
@@ -48,12 +54,11 @@ NoNewPrivileges=true
 ReadWritePaths=/srv/fhb/system/runtime-state/n8n-data /srv/fhb/system/exchange/out
 InaccessiblePaths=/srv/fhb/keys /etc/fhb /srv/fhb/scheduler /srv/fhb/system/runtime-state/cloud-jobs
 IPAddressDeny=169.254.169.254/32
-MemoryHigh=384M
+CPUWeight=20
+IOWeight=20
+MemoryHigh=448M
 MemoryMax=480M
 MemorySwapMax=768M
 LimitCORE=0
 OOMScoreAdjust=500
 Nice=8
-
-[Install]
-WantedBy=multi-user.target

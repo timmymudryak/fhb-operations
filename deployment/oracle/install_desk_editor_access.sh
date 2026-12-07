@@ -25,6 +25,8 @@ install -m644 "$here/desk_editor_settings.py" /usr/local/libexec/fhb-desk-editor
 install -m644 "$here/desk_editor_packet_access.py" /usr/local/libexec/fhb-desk-editor-packets.py
 install -m644 "$here/desk_editor_verify.py" /usr/local/libexec/fhb-desk-editor-verify.py
 install -m644 "$here/fhb-desk-editor-settings.service" /etc/systemd/system/fhb-desk-editor-settings.service
+install -m644 "$here/fhb-desk-editor-idle.service" /etc/systemd/system/fhb-desk-editor-idle.service
+install -m644 "$here/fhb-desk-editor-idle.timer" /etc/systemd/system/fhb-desk-editor-idle.timer
 install -m644 "$here/fhb-desk-editor.service" /etc/systemd/system/fhb-desk-editor.service
 # The producer creates mode-0600 temporary files and renames them atomically.
 # ACL defaults alone cannot retain access to replacement inputs.
@@ -60,4 +62,8 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now fhb-desk-editor-packets.path
 systemctl start fhb-desk-editor-packets.service
-systemctl enable --now fhb-desk-editor.service
+# Retire the previous automatic start only when upgrading a boot-enabled editor.
+# A repeated installation must preserve an open, on-demand editing session.
+if test -L /etc/systemd/system/multi-user.target.wants/fhb-desk-editor.service; then
+  systemctl disable --now fhb-desk-editor.service
+fi
