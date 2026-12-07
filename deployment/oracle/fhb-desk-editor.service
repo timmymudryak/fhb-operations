@@ -14,7 +14,7 @@ StateDirectory=fhb-editor
 StateDirectoryMode=0700
 Environment=HOME=/var/lib/fhb-editor
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-Environment=NODE_OPTIONS=--max-old-space-size=288
+Environment=NODE_OPTIONS=--max-old-space-size=576
 Environment=N8N_USER_FOLDER=/srv/fhb/system/runtime-state/n8n-data
 Environment=N8N_LISTEN_ADDRESS=127.0.0.1
 Environment=N8N_HOST=127.0.0.1
@@ -51,6 +51,7 @@ IPAddressDeny=169.254.169.254/32
 MemoryHigh=384M
 MemoryMax=480M
 MemorySwapMax=768M
+LimitCORE=0
 OOMScoreAdjust=500
 Nice=8
 
