@@ -1,0 +1,38 @@
+"""Render the private PPC owner view to the authenticated SSH session only."""
+import html
+import json
+from pathlib import Path
+from uuid import UUID
+
+ROOT=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
+
+def read(path,default):
+    return json.loads(path.read_bytes()) if path.is_file() else default
+
+def render(folder):
+    health=read(folder/"health.json",{"state":"awaiting initial run"})
+    state=read(folder/"state.json",{})
+    issues=read(folder/"unresolved.json",{}); open_items=issues.get("open",{})
+    esc=lambda text:html.escape(str(text or ""),quote=True)
+    lines=["<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>",
+           "<title>FHB PPC review</title><style>body{font:17px system-ui;max-width:54rem;margin:2rem auto;padding:0 1rem;color:#202529}li{margin:1rem 0}small{color:#585f65}</style>",
+           "<h1>PPC leads needing review</h1>",f"<p>{esc(health['state'].replace('_',' ').title())} &nbsp; {esc(health.get('reason',''))}</p>"]
+    if not state:
+        lines.append("<p>Oracle has not completed its first live PPC review.</p>")
+    else:
+        lines.append(f"<p>Last review {esc(state['last_scan'])}. Phase {esc(state['phase'].replace('_',' '))}. {len(open_items)} unresolved.</p>")
+        lines.append("<ol>")
+        for oid,issue in sorted(open_items.items()):
+            lead=issue.get("leo_id")
+            try:
+                lead=str(UUID(lead)) if lead else None
+            except (ValueError,TypeError):
+                lead=None
+            link=f"<br><a href='https://leo.sm3marketing.com/leads/{lead}'>Open the matched Leo file</a>" if lead else ""
+            lines.append(f"<li><b>{esc(issue['reason'])}</b> {esc(issue.get('stage',''))}{link}<br><small>GHL opportunity {esc(oid)}</small></li>")
+        lines.append("</ol>")
+    lines.append("<p><a href='https://app.reidealsystems.com/v2/location/FXZL8dRea1kxuSiBF7L3/opportunities/list'>Open the GHL pipeline</a></p></html>")
+    return "".join(lines)
+
+if __name__=="__main__":
+    print(render(ROOT))

@@ -5,13 +5,14 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from uuid import uuid4
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"deployment/oracle"))
 from ppc_decisions import classify,identity,protected
 from ppc_highlevel import Closed,HighLevel,LOCATION,PIPELINE,hash_value
-from ppc_nightly import check_write,reconcile,scope,run
+from ppc_nightly import check_write,reconcile,scope,run,proof,original_inquiry
 
 LID="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 CID="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
@@ -38,7 +39,7 @@ def opp():
 
 class Vendor:
     def __init__(self):
-        self.raw=opp();self.mutations=0;self.safe=True;self.lose=False
+        self.raw=opp();self.enrollment="test_only";self.mutations=0;self.safe=True;self.lose=False
     def stages(self):
         return {"Under Contract":"stageprotected","New PPC Leads":"stagestart","Not Interested":"stagedest"}
     def inventory(self,*a):return {self.raw["id"]:copy.deepcopy(self.raw)}
@@ -103,11 +104,61 @@ class PPC(unittest.TestCase):
                 if protected_leo:p["stage"]["name"]="Under Contract"
                 if protected_gh:api.raw["pipelineStageId"]="stageprotected"
                 (folder/"baseline.json").write_text(json.dumps({"opportunity00":{"inquiry":DATE,"stage":"New PPC Leads","lead":LID,"unresolved":True,"through":DATE}}))
-                with patch("ppc_nightly.archive",return_value="receipt.age"),patch("ppc_nightly.read_workflow_review",return_value={}):
-                    first=run(api,reader(p),folder,now);second=run(api,reader(p),folder,now)
+                def seal(f,day,value):
+                    name=day+"."+uuid4().hex+".json.age"
+                    (f/name).write_bytes(json.dumps(value).encode())
+                    return name
+                with patch("ppc_nightly.archive",side_effect=seal),patch("ppc_nightly.read_workflow_review",return_value={}):
+                    first=run(api,reader(p),folder,now)
+                    self.assertEqual(first["phase"],"dry_run");self.assertEqual(api.mutations,0)
+                    second=run(api,reader(p),folder,now)
+                    self.assertEqual(second["phase"],"pilot")
+                    third=run(api,reader(p),folder,now)
+                    if not (protected_gh or protected_leo or unsafe):self.assertEqual(third["phase"],"active")
                 self.assertEqual(api.mutations,0 if protected_gh or protected_leo or unsafe else 1)
                 self.assertEqual(second["new_or_changed"],0)
                 if unsafe:self.assertEqual(first["open"],1)
+    def test_live_pinned_revision_and_google_conversion(self):
+        api=HighLevel("unused")
+        audited=json.loads((ROOT/"deployment/oracle/ppc_workflow_audit.json").read_text())
+        v={i:[a[0],DATE] for i,a in audited["workflows"].items()}
+        for dest in ("Offer Made - Cold","Offer Made - Warm","Offer Made - Hot","Opportunity","Under Contract"):
+            self.assertFalse(api.harmless(v,{},("New PPC Leads",dest)))
+        self.assertTrue(api.harmless(v,{},("New PPC Leads","Not Interested")))
+        v["8a0ba82a-d322-4f25-9fb4-ba7d0257a194"][0]+=1
+        with patch.object(api,"_call",return_value={"workflowId":"unknown","status":"published","definition":{}}):
+            self.assertFalse(api.harmless(v,{},("New PPC Leads","Not Interested")))
+    def test_contact_response_is_minimized(self):
+        api=HighLevel("unused")
+        with patch.object(api,"_call",return_value={"contact":{**customer(),"locationId":LOCATION,"irrelevant_private_field":"drop"}}):
+            self.assertNotIn("irrelevant_private_field",api.contact("contact00"))
+    def test_updated_transcript_changes_event_hash(self):
+        from ppc_nightly import events
+        record={"id":"call1","leadId":LID,"contactId":CID,"transcript":None}
+        def source(endpoint,args):
+            k=endpoint.removeprefix("leo_").removesuffix("_list")
+            return {k:[record] if k=="calls" else [],"next_cursor":None}
+        before=hash_value(events(source,LID));record["transcript"]="Seller: I don't want to sell."
+        self.assertNotEqual(hash_value(events(source,LID)),before)
+    def test_missing_or_tampered_dry_receipt_blocks_promotion(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as td:
+            base=Path(td);name="2026-12-07."+"a"*32+".json.age";(base/name).write_bytes(b"test")
+            rec={"sha256":hashlib.sha256(b"test").hexdigest(),"receipt":name,"environment":"env"}
+            self.assertTrue(proof(base,rec,"env"));self.assertFalse(proof(base,rec,"rotated"))
+            (base/name).write_bytes(b"changed")
+            self.assertFalse(proof(base,rec,"env"))
+    def test_original_inquiry_does_not_use_new_opportunity_for_old_contact(self):
+        self.assertIsNone(original_inquiry({**opp(),"createdAt":DATE},{"dateAdded":"2026-06-01T10:00:00Z","source":"PPC Call"}))
+        self.assertIsNone(original_inquiry({**opp(),"createdAt":DATE},{"dateAdded":DATE,"source":"organic"}))
+        self.assertIsNotNone(original_inquiry({**opp(),"createdAt":DATE},{"dateAdded":DATE,"source":"PPC Call"}))
+    def test_owner_view_escapes_evidence_and_no_private_fields_in_alert(self):
+        from ppc_owner import render
+        with tempfile.TemporaryDirectory() as td:
+            d=Path(td)
+            (d/"state.json").write_text(json.dumps({"phase":"dry_run","last_scan":DATE}))
+            (d/"unresolved.json").write_text(json.dumps({"open":{"opportunity0":{"reason":"<script>bad</script>","leo_id":LID}}}))
+            body=render(d);self.assertIn("&lt;script&gt;",body);self.assertNotIn("<script>",body);self.assertIn("https://leo.sm3marketing.com/leads/"+LID,body)
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):

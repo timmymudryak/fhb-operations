@@ -3,6 +3,8 @@ import collections
 import fcntl
 import json
 import os
+import re
+import sys
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 import shutil
@@ -12,7 +14,7 @@ import stat
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from daily_evidence import atomic, reader_for_host, ROOT
+from daily_evidence import atomic, reader_for_host, sha_file, ROOT
 from leo_http import key_from_file
 from portfolio_sources import census
 from ppc_decisions import classify,identity,norm,phone,protected,street,time_at
@@ -46,8 +48,14 @@ def rows(read,kind,query):
 
 
 def events(read,lid):
-    return {k:rows(read,k,{"lead_id":lid,**options}) for k,options in
-            (("notes",{}),("messages",{"include_logged":"true"}),("calls",{"include":"transcript"}))}
+    fields={"notes":("id","leadId","kind","tag","body","author","createdAt","editedAt"),
+            "messages":("id","leadId","contactId","direction","fromE164","toE164","body","createdAt","sentBy","sentVia","logged","isReaction"),
+            "calls":("id","leadId","contactId","direction","fromE164","toE164","status","startedAt","answeredAt","voicemail","transcript","hasRecording")}
+    stream={}
+    for kind,options in (("notes",{}),("messages",{"include_logged":"true"}),("calls",{"include":"transcript"})):
+        source=rows(read,kind,{"lead_id":lid,**options})
+        stream[kind]=sorted(({k:r.get(k) for k in fields[kind]} for r in source),key=lambda r:r["id"])
+    return stream
 
 
 def original_inquiry(opp,contact):
@@ -126,6 +134,16 @@ def reconcile(api,oid,intent):
     return "previous write has unverified outcome"
 
 
+def proof(folder,name,run_id):
+    if not name or not isinstance(name,dict) or name.get("environment")!=run_id:
+        return False
+    filename=name.get("receipt","")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age",filename):
+        return False
+    path=folder/filename
+    return path.is_file() and not path.is_symlink() and sha_file(path)==name["sha256"]
+
+
 def read_workflow_review():
     path=Path("/etc/fhb/ppc-reviewed-workflows.json")
     if not path.exists():
@@ -146,6 +164,15 @@ def run(api,read,folder,now):
     issues=load(folder/"unresolved.json",{}).get("open",{})
     intents=load(folder/"intent.json",{})
     review=read_workflow_review()
+    versions=api.workflows()
+    version=hash_value([2,api.enrollment,versions,review,sha_file(Path(__file__).with_name("ppc_workflow_audit.json"))])
+    dry=state.get("dry_run"); pilot=state.get("pilot")
+    if not proof(folder,dry,version):
+        dry=None;pilot=None
+    if not proof(folder,pilot,version):
+        pilot=None
+    phase="dry_run" if dry is None else "pilot" if pilot is None else "active"
+    ready={}; pilot_attempted=False; pilot_verified=None
     stages=api.stages(); names={v:k for k,v in stages.items()}
     gh=api.inventory(int(COHORT.timestamp()*1000),int(now.timestamp()*1000))
     leads,_=census(read)
@@ -157,13 +184,10 @@ def run(api,read,folder,now):
             if value:
                 index[value].add(lid)
     counts=collections.Counter(); records={}; open_issues={}; items=[]
-    old_until=time_at(state["last_scan"])-timedelta(days=2) if state.get("last_scan") else None
-    changed=set()
-    if old_until:
-        for kind,field in (("notes","updated_since"),("calls","since"),("messages","updated_since")):
-            changed.update(r["leadId"] for r in rows(read,kind,{field:old_until.isoformat()}) if r.get("leadId"))
     dup_contacts=collections.Counter(o.get("contactId") for o in gh.values())
-    protected_contacts={o["contactId"] for o in gh.values() if o.get("contactId") and o["pipelineStageId"]==stages["Under Contract"]}
+    protected_stage_names={"Under Contract","Closed","Closed & Funded"}
+    protected_stage_ids={stages[n] for n in protected_stage_names if n in stages}
+    protected_contacts={o["contactId"] for o in gh.values() if o.get("contactId") and o["pipelineStageId"] in protected_stage_ids}
     for oid,opp in gh.items():
         baseline=initial.get(oid,{})
         if not baseline and norm(opp.get("source")) not in PPC_SOURCES:
@@ -183,7 +207,7 @@ def run(api,read,folder,now):
                 why=result
             else:
                 row["confirmed_intent"]=intents[oid]
-        if not why and (cid in protected_contacts or baseline.get("stage")=="Under Contract"):
+        if not why and (cid in protected_contacts or baseline.get("stage") in protected_stage_names):
             row["result"]="protected";items.append(row);counts["protected"]+=1
             continue
         if not why and (not cid or not stage or dup_contacts[cid]!=1):
@@ -214,11 +238,12 @@ def run(api,read,folder,now):
             if protected(profile):
                 row["result"]="protected";items.append(row);counts["protected"]+=1
                 continue
-            if (old.get("stamp")==stamp and old_until and lid not in changed and oid not in issues and
-                not intents.get(oid) and int(hash_value(oid)[:4],16)%7!=now.astimezone(PACIFIC).weekday()):
+            stream=events(read,lid)
+            event_hash=hash_value(stream)
+            if (phase=="active" and old.get("stamp")==stamp and old.get("source_hash")==event_hash
+                    and oid not in issues and not intents.get(oid)):
                 records[oid]=old;counts["unchanged_verified_inputs"]+=1
                 continue
-            stream=events(read,lid)
             bound=time_at(baseline["through"]) if baseline.get("through") and not baseline.get("unresolved") and stage==baseline.get("stage") else None
             dest,reason,refs=classify(profile,stream,bound,stage,baseline.get("unresolved"))
             row.update(leo_id=lid,proposed=dest,reason=reason,refs=[list(ref) for ref in refs])
@@ -230,14 +255,35 @@ def run(api,read,folder,now):
                 else:
                     ctx={"oid":oid,"cid":cid,"lid":lid,"stage":stage,"target":dest,"stages":stages,"scope":scope(opp,opp["pipelineStageId"]),
                          "updated":opp.get("updatedAt"),"evidence_hash":hash_value(stream),"lead_hash":hash_value(profile["lead"])}
-                    # Write-ahead evidence is durable before the native mutation is attempted.
-                    row["source_archive"]=archive(folder,day,{"native_before":opp,"leo":profile,"sources":stream,"review":row})
-                    result=check_write(api,read,ctx,folder,intents,review)
-                    if result=="verified":
-                        row["confirmed_intent"]=intents[oid]
+                    candidate=hash_value([oid,cid,lid,stage,dest,ctx["evidence_hash"],ctx["lead_hash"]])
+                    try:
+                        safe=api.harmless(versions,review,(stage,dest))
+                    except Closed:
+                        safe=False
+                    if not safe:
+                        why="published workflow would run or has unverified stage effects"
+                    elif phase=="dry_run":
+                        ready[oid]=candidate
+                        row["preflight"]="eligible, read only"
+                    elif phase=="pilot" and (pilot_attempted or (dry or {}).get("eligible",{}).get(oid)!=candidate):
+                        row["preflight"]="awaiting eligible pilot"
+                        ready[oid]=candidate
                     else:
-                        why=result
-            records[oid]={"stamp":stamp,"lead":lid}
+                        if phase=="pilot":
+                            pilot_attempted=True
+                        row["source_archive"]=archive(folder,day,{"native_before":opp,"leo":profile,"sources":stream,"review":row})
+                        result=check_write(api,read,ctx,folder,intents,review)
+                        if result=="verified":
+                            row["confirmed_intent"]=intents[oid]
+                            if phase=="pilot":
+                                check=read("leo_lead_get",{"id":lid})
+                                if reconcile(api,oid,intents[oid])=="verified" and not protected(check) and api.workflows()==versions:
+                                    pilot_verified=oid
+                                else:
+                                    why="pilot did not pass the independent release check"
+                        else:
+                            why=result
+            records[oid]={"stamp":stamp,"source_hash":event_hash,"lead":lid}
         if why:
             open_issues[oid]={"reason":why,"stage":stage,"leo_id":row.get("leo_id"),"refs":[list(ref) for ref in refs]}
         row["result"]="unresolved" if why else "verified_write" if row.get("confirmed_intent") else "retained"
@@ -247,15 +293,22 @@ def run(api,read,folder,now):
     for oid in intents.keys()-gh.keys():
         open_issues[oid]={"reason":"prior unverified write absent from live census","refs":[]}
     delta={oid:i for oid,i in open_issues.items() if i!=issues.get(oid)}
-    receipt=archive(folder,day,{"observed_at":now.isoformat(),"counts":counts,"decisions":items,
+    receipt=archive(folder,day,{"observed_at":now.isoformat(),"phase":phase,"workflow_versions":versions,"counts":counts,"decisions":items,
                                "open":open_issues,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys())})
     atomic(folder/"unresolved.json",{"open":open_issues,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys()),"receipt":receipt})
-    atomic(folder/"state.json",{"last_scan":now.isoformat(),"records":records,"counts":counts,"receipt":receipt})
+    verified={"receipt":receipt,"sha256":sha_file(folder/receipt),"environment":version}
+    if phase=="dry_run" or (phase=="pilot" and not pilot_verified and ready):
+        # A new/changed candidate waits through a fresh, sealed preflight before a pilot.
+        dry={**verified,"eligible":ready}
+    if pilot_verified:
+        pilot={**verified,"opportunity":pilot_verified}
+    atomic(folder/"state.json",{"last_scan":now.isoformat(),"records":records,"counts":counts,"receipt":receipt,
+                               "phase":phase,"dry_run":dry,"pilot":pilot})
     for item in items:
         if item.get("confirmed_intent"):
             intents.pop(item["oid"],None)
     atomic(folder/"intent.json",intents)
-    return {"status":"completed","new_or_changed":len(delta),"open":len(open_issues),"counts":counts,"receipt":receipt}
+    return {"status":"completed","phase":phase,"new_or_changed":len(delta),"open":len(open_issues),"counts":counts,"receipt":receipt}
 
 
 def main():
@@ -265,12 +318,24 @@ def main():
     with (HOME/"run.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         key=Path("/srv/fhb/keys/ghl-ppc")
+        health=HOME/"health.json"
+        prior=load(health,{})
+        now=datetime.now(timezone.utc)
         if not key.exists():
-            from sys import exit
-            print("Waiting for the dedicated HighLevel PPC integration. No grading run completed.",flush=True)
-            exit(78)
-        token=key_from_file(key)
-        print(json.dumps(run(HighLevel(token),reader_for_host(),HOME,datetime.now(timezone.utc))))
+            reason="Waiting for the dedicated HighLevel PPC integration"
+            atomic(health,{"state":"access_blocked","reason":reason,"first_seen":prior.get("first_seen",now.isoformat()),"last_seen":now.isoformat()})
+            print(reason+". No grading run completed.",flush=True)
+            sys.exit(78)
+        try:
+            token=key_from_file(key)
+            report=run(HighLevel(token),reader_for_host(),HOME,now)
+        except Exception as exc:
+            reason=str(exc) if isinstance(exc,Closed) else type(exc).__name__
+            atomic(health,{"state":"failed","reason":reason,"first_seen":prior.get("first_seen",now.isoformat()) if prior.get("reason")==reason else now.isoformat(),"last_seen":now.isoformat()})
+            print("PPC grading failed. The private health record identifies the cause.",flush=True)
+            sys.exit(1)
+        atomic(health,{"state":"completed","phase":report["phase"],"last_seen":now.isoformat(),"open":report["open"],"new_or_changed":report["new_or_changed"]})
+        print(json.dumps(report))
 
 
 if __name__=="__main__":

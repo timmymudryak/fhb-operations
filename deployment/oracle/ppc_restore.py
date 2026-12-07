@@ -45,3 +45,10 @@ if __name__=="__main__":
         n=check(args.folder,args.age,args.identity)
         with args.summary.open("a") as out:
             print(f"Restored the encrypted PPC handoff and verified the individual checksums of all {n} source files.",file=out)
+            h=args.folder/"health.json"
+            if h.is_file():
+                health=json.loads(h.read_bytes())
+                if health.get("state") in {"access_blocked","failed"}:
+                    print("PPC grading needs administrator attention. Open the authenticated Oracle owner view for details.",file=out)
+                elif isinstance(health.get("new_or_changed"),int) and health["new_or_changed"]>0:
+                    print(f"PPC grading has {health['new_or_changed']} new or changed unresolved cases. Open the authenticated Oracle owner view for details.",file=out)

@@ -1,6 +1,7 @@
 """Single-location HighLevel reader with a single stage-only native mutation."""
 import hashlib
 import json
+from pathlib import Path
 import re
 import time
 from urllib.error import HTTPError
@@ -35,6 +36,7 @@ def hash_value(value):
 class HighLevel:
     def __init__(self,token):
         self.token=token
+        self.enrollment=hash_value(["private-ppc-token",token])
         self.http=build_opener(NoRedirect())
 
     def _call(self,path,*,params=None,stage=None):
@@ -111,6 +113,15 @@ class HighLevel:
         return versions
 
     def harmless(self,versions,review,route):
+        audit=json.loads(Path(__file__).with_name("ppc_workflow_audit.json").read_text())
+        # Published version is the provider's monotonically incrementing save counter.
+        pinned={key:row[0] for key,row in audit["workflows"].items()}
+        observed_conversion=versions.get("8a0ba82a-d322-4f25-9fb4-ba7d0257a194",[])
+        if observed_conversion and observed_conversion[0]==8 and route[1] in audit["destinations_with_side_effects"]:
+            return False
+        if ({key:value[0] for key,value in versions.items()}==pinned and
+            audit["location"]==LOCATION and audit["pipeline"]==PIPELINE):
+            return route[1] not in audit["destinations_with_side_effects"]
         # A signed-in reviewer can certify an exact location/revision set using
         # native trigger filters. A changed or added published workflow invalidates it.
         if (review.get("location")==LOCATION and review.get("pipeline")==PIPELINE and

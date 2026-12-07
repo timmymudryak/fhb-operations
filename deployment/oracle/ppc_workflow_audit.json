@@ -1,0 +1,23 @@
+{
+  "location": "FXZL8dRea1kxuSiBF7L3",
+  "pipeline": "OaWzBn5FLVyGJ0GepxOr",
+  "observed": "2026-12-07",
+  "source": "Fast Home Buyer native Workflow Builder, trigger filters and published version history, across all three folders and both distribution pages",
+  "workflows": {
+    "020ca6c9-8978-4f2a-b4c5-05f60b767422": [6, "Offline Conversion - Contract", "Pipeline Stage Changed: Under Contract"],
+    "8a0ba82a-d322-4f25-9fb4-ba7d0257a194": [8, "Offline Conversion - Qualified Lead", "Pipeline Stage Changed: Opportunity, Offer Made - Hot, Offer Made - Warm, Offer Made - Cold; Add to Google Adwords"],
+    "a4f02673-d274-4822-8585-19622d0aae2e": [11, "Call Leads | Google Ads Tracking", "Incoming call"],
+    "e329a73f-35df-472c-9195-92df48090daa": [11, "Front End Capture - Step 2 Survey Only", "Survey submitted"],
+    "0d072d18-2b78-4208-a7ce-67ad24c5996e": [15, "NY New Survey Lead", "Survey submitted"],
+    "3a3aaef9-77f2-49c0-a25c-92ab916302c0": [22, "New Survey Lead", "Survey submitted"],
+    "69fd309b-36d7-400a-952c-16395b3fd4a1": [17, "PPC Call In Lead", "Incoming call"],
+    "9b2fa961-eefd-45cd-93a0-083a5ba855bb": [5, "Rochester NY Call-in Lead (Gem)", "Incoming call"],
+    "529de516-d376-4ae3-9df3-181cf572c5a2": [10, "Rochester NY New Lead (Gem)", "Inbound webhook"],
+    "cff546a5-577b-4c60-9395-f8185ebcd1c5": [16, "Rochester NY Step 2 (Gem)", "Inbound webhook"],
+    "4153f7ed-fc71-4af2-b8bc-5ff31eaeccc3": [2, "Slack Notif (Webhook)", "Survey submitted"],
+    "6971768a-d231-433a-8621-cff9d7b94bd8": [3, "Webhook for Under Contract", "Pipeline Stage Changed: Under Contract; webhook"],
+    "0832419e-f121-4b27-bf7c-2988d5e73521": [6, "Youtube New Lead", "Survey submitted"]
+  },
+  "destinations_with_side_effects": ["Under Contract", "Opportunity", "Offer Made - Hot", "Offer Made - Warm", "Offer Made - Cold"],
+  "draft_at_review": ["Missed PPC Call", "Remove From Warm Drip - copy", "Warm - Branded Drip"]
+}
