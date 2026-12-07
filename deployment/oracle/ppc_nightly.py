@@ -326,7 +326,7 @@ def run(api,read,folder,now):
         if item.get("confirmed_intent"):
             intents.pop(item["oid"],None)
     atomic(folder/"intent.json",intents)
-    return {"status":"completed","phase":phase,"new_or_changed":len(delta),"open":len(open_issues),"counts":counts,"receipt":receipt}
+    return {"status":"completed","phase":phase,"pilot_ready":bool(ready) and not pilot_attempted and phase in {"dry_run","pilot"},"new_or_changed":len(delta),"open":len(open_issues),"counts":counts,"receipt":receipt}
 
 
 def main():
@@ -347,7 +347,13 @@ def main():
         atomic(health,{"state":"running","started":now.isoformat(),"last_complete":load(HOME/"state.json",{}).get("last_scan")})
         try:
             token=key_from_file(key)
-            report=run(HighLevel(token),reader_for_host(),HOME,now)
+            api=HighLevel(token)
+            reader=reader_for_host()
+            report=run(api,reader,HOME,now)
+            if report["pilot_ready"]:
+                # The preceding read-only preflight has closed and its receipt is on disk.
+                # A fresh pass revalidates it and may write exactly one eligible opportunity.
+                report=run(api,reader,HOME,datetime.now(timezone.utc))
         except Exception as exc:
             reason=str(exc) if isinstance(exc,Closed) else type(exc).__name__
             point=traceback.extract_tb(exc.__traceback__)[-1]
