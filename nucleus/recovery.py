@@ -49,6 +49,10 @@ def stage_system(system, staged, reports, library=None):
     source = system / "nucleus.sqlite"
     with sqlite3.connect(source.as_uri() + "?mode=ro", uri=True) as live, sqlite3.connect(staged / "nucleus.sqlite") as copy:
         live.backup(copy)
+        # This copy is private scratch space. A failed pack discards it in full.
+        # Avoid a second, database-sized WAL while scrubbing and compacting it.
+        copy.execute("PRAGMA journal_mode=DELETE").fetchone()
+        copy.execute("PRAGMA synchronous=OFF")
         copy.execute("PRAGMA secure_delete=ON")
         for table in ("sessions", "tickets"):
             copy.execute("DELETE FROM " + table)

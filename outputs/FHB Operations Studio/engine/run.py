@@ -30,7 +30,9 @@ def n8n(*args):
         sock.bind(('127.0.0.1',0));env['N8N_RUNNERS_BROKER_PORT']=str(sock.getsockname()[1])
     env['N8N_RESTRICT_FILE_ACCESS_TO']=str(EXCHANGE)
     cmd=[os.environ.get('FHB_N8N_BINARY') or str(RUNTIME/'n8n-runtime/node_modules/.bin/n8n'),*args]
-    result=subprocess.run(cmd,env=env,capture_output=True,text=True,timeout=210)
+    # The Oracle micro instance may need more time for a cold native worker to start.
+    timeout = 420 if env.get("FHB_CLOUD_SYSTEM") else 210
+    result=subprocess.run(cmd,env=env,capture_output=True,text=True,timeout=timeout)
     if result.returncode:
         useful=[l for l in (result.stdout+'\n'+result.stderr).splitlines() if any(k in l.lower() for k in ('error','forbidden','missing','failed','denied','invalid','not allowed')) and len(l)<480]
         raise RuntimeError('n8n '+args[0]+' failed. '+(' '.join(useful[-3:])[:650] or 'Check the native workflow execution.'))

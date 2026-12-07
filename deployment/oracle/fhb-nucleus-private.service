@@ -1,0 +1,27 @@
+[Unit]
+Description=FHB private Nucleus editing desk
+After=network.target
+
+[Service]
+Type=simple
+User=fhb-nucleus
+Group=fhb-nucleus
+WorkingDirectory=/var/lib/fhb-nucleus/system
+Environment=FHB_NUCLEUS_SYSTEM=/var/lib/fhb-nucleus/system
+Environment=FHB_NUCLEUS_PORT=5797
+Environment=FHB_NUCLEUS_ORIGIN=http://127.0.0.1:15797
+Environment="FHB_NUCLEUS_REPORTS=/srv/fhb/system/YIMMY FHB3M/FHB Operations/Reports"
+ExecStartPre=/usr/bin/test -s nucleus.sqlite
+ExecStartPre=/usr/bin/test -s dist/index.html
+ExecStart=/usr/local/bin/node server/main.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0007
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/fhb-nucleus/system
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

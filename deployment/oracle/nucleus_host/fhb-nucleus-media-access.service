@@ -1,0 +1,13 @@
+[Unit]
+Description=Allow the trusted snapshot account to read newly attached Nucleus files
+[Service]
+Type=oneshot
+User=fhb-nucleus
+Group=fhb-nucleus
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/fhb-nucleus-media-access
+UMask=0007
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/fhb-nucleus/system/media
+ProtectHome=true
+PrivateTmp=true

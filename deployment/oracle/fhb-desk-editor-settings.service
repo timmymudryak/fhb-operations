@@ -1,0 +1,19 @@
+[Unit]
+Description=Prepare the private n8n editor's memory-only settings
+PartOf=fhb-desk-editor.service
+StopWhenUnneeded=yes
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=fhb-editor-native
+RuntimeDirectoryMode=0700
+WorkingDirectory=/
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/fhb-desk-editor-settings.py
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_SETUID CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+InaccessiblePaths=/srv/fhb/keys /etc/fhb /srv/fhb/scheduler /srv/fhb/system/runtime-state/cloud-jobs
+IPAddressDeny=any
