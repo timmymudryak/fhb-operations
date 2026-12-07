@@ -47,6 +47,9 @@ def identity(contact,profile):
         a,b=norm(contact.get(label)),norm(profile.get("property_"+label))
         if a and b and a!=b:
             return False
+    zip_a,zip_b=str(contact.get("postalCode") or "")[:5],str(profile.get("property_postal_code") or "")[:5]
+    if zip_a and zip_b and zip_a!=zip_b:
+        return False
     return any(a and b and a==b for a,b in (email,address))
 
 
@@ -98,7 +101,7 @@ def seller_target(text):
     return None
 
 
-def classify(profile,streams,since,stage,known_unresolved=False):
+def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
     """Only an exact dated disposition or unqualified first-person outcome qualifies."""
     lid=profile["lead_id"]; facts=[]; unanswered=[]; had_contact=False
     for note in streams["notes"]:
@@ -144,7 +147,10 @@ def classify(profile,streams,since,stage,known_unresolved=False):
             if any(seller_target(line)!=target and not re.fullmatch(r"(?:hello|hi|yes|no|okay|ok|thank you)[.! ]*",line,re.I) for line in seller[:-1]):
                 target=None
             facts.append((at,target,"call",call["id"]))
-    recent=sorted([f for f in facts if since is None or f[0]>since])
+    recent=sorted([f for f in facts if since is None or f[0]>since or f[3] in revised],
+                  key=lambda f:(f[0],f[2],f[3]))
+    if recent and since and recent[-1][0]<=since and any(f[0]>recent[-1][0] for f in facts):
+        return None,"changed historical evidence precedes a later documented outcome",[(recent[-1][2],recent[-1][3])]
     if recent:
         end=recent[-1][0]; last=[r for r in recent if r[0]==end]
         dests={r[1] for r in last}

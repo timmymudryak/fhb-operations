@@ -103,7 +103,7 @@ class PPC(unittest.TestCase):
                 p=sample_profile();now=datetime(2026,12,8,tzinfo=timezone.utc)
                 if protected_leo:p["stage"]["name"]="Under Contract"
                 if protected_gh:api.raw["pipelineStageId"]="stageprotected"
-                (folder/"baseline.json").write_text(json.dumps({"opportunity00":{"inquiry":DATE,"stage":"New PPC Leads","lead":LID,"unresolved":True,"through":DATE}}))
+                (folder/"baseline.json").write_text(json.dumps({"opportunity00":{"inquiry":DATE,"stage":"New PPC Leads","lead":LID,"unresolved":True,"through":"2026-12-07T20:00:00Z"}}))
                 def seal(f,day,value):
                     name=day+"."+uuid4().hex+".json.age"
                     (f/name).write_bytes(json.dumps(value).encode())
@@ -159,6 +159,12 @@ class PPC(unittest.TestCase):
             (d/"state.json").write_text(json.dumps({"phase":"dry_run","last_scan":DATE}))
             (d/"unresolved.json").write_text(json.dumps({"open":{"opportunity0":{"reason":"<script>bad</script>","leo_id":LID}}}))
             body=render(d);self.assertIn("&lt;script&gt;",body);self.assertNotIn("<script>",body);self.assertIn("https://leo.sm3marketing.com/leads/"+LID,body)
+    def test_human_reviewed_exception_needs_new_evidence(self):
+        cutoff=datetime(2026,12,8,tzinfo=timezone.utc);s=empty();s["messages"]=[message()]
+        self.assertIsNone(classify(sample_profile(),s,cutoff,"New PPC Leads",True)[0])
+        self.assertEqual(classify(sample_profile(),s,cutoff,"New PPC Leads",True,{"message1"})[0],"Not Interested")
+        s["messages"].append({**message("I changed my mind"),"id":"m2","createdAt":"2026-12-07T22:10:00Z"})
+        self.assertIsNone(classify(sample_profile(),s,cutoff,"New PPC Leads",True,{"message1"})[0])
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):

@@ -166,7 +166,7 @@ def run(api,read,folder,now):
     intents=load(folder/"intent.json",{})
     review=read_workflow_review()
     versions=api.workflows()
-    version=hash_value([2,api.enrollment,versions,review,sha_file(Path(__file__).with_name("ppc_workflow_audit.json"))])
+    version=hash_value([3,api.enrollment,versions,review,sha_file(Path(__file__).with_name("ppc_workflow_audit.json"))])
     dry=state.get("dry_run"); pilot=state.get("pilot")
     if not proof(folder,dry,version):
         dry=None;pilot=None
@@ -189,7 +189,9 @@ def run(api,read,folder,now):
     protected_stage_names={"Under Contract","Closed","Closed & Funded"}
     protected_stage_ids={stages[n] for n in protected_stage_names if n in stages}
     protected_contacts={o["contactId"] for o in gh.values() if o.get("contactId") and o["pipelineStageId"] in protected_stage_ids}
-    for oid,opp in gh.items():
+    for index,(oid,opp) in enumerate(gh.items()):
+        if index%20==0:
+            atomic(folder/"progress.json",{"started":now.isoformat(),"phase":phase,"processed":index,"inventory":len(gh)})
         baseline=initial.get(oid,{})
         if not baseline and norm(opp.get("source")) not in PPC_SOURCES:
             counts["unknown_source" if not opp.get("source") else "other_source"]+=1
@@ -245,8 +247,18 @@ def run(api,read,folder,now):
                     and oid not in issues and not intents.get(oid)):
                 records[oid]=old;counts["unchanged_verified_inputs"]+=1
                 continue
-            bound=time_at(baseline["through"]) if baseline.get("through") and not baseline.get("unresolved") and stage==baseline.get("stage") else None
-            dest,reason,refs=classify(profile,stream,bound,stage,baseline.get("unresolved"))
+            event_hashes={r["id"]:hash_value(r) for group in stream.values() for r in group}
+            old_hashes=old.get("event_hashes")
+            revised={key for key,value in event_hashes.items() if old_hashes is not None and old_hashes.get(key)!=value}
+            original_unclear=bool(baseline.get("unresolved"))
+            bound=time_at(baseline["through"]) if baseline.get("through") else None
+            if old.get("confirmed_stage")==stage and old.get("confirmed_at"):
+                bound=time_at(old["confirmed_at"]); original_unclear=False
+            elif baseline and stage!=baseline.get("stage"):
+                original_unclear=True
+                if opp.get("lastStageChangeAt"):
+                    bound=max(bound,time_at(opp["lastStageChangeAt"])) if bound else time_at(opp["lastStageChangeAt"])
+            dest,reason,refs=classify(profile,stream,bound,stage,original_unclear,revised)
             row.update(leo_id=lid,proposed=dest,reason=reason,refs=[list(ref) for ref in refs])
             if not dest:
                 why=reason
@@ -284,11 +296,16 @@ def run(api,read,folder,now):
                                     why="pilot did not pass the independent release check"
                         else:
                             why=result
-            records[oid]={"stamp":stamp,"source_hash":event_hash,"lead":lid}
+            records[oid]={"stamp":stamp,"source_hash":event_hash,"event_hashes":event_hashes,"lead":lid}
+            if row.get("confirmed_intent") and not why:
+                records[oid].update(confirmed_stage=row["confirmed_intent"]["to"],confirmed_at=now.isoformat())
+            elif old.get("confirmed_stage")==stage and old.get("confirmed_at"):
+                records[oid].update(confirmed_stage=stage,confirmed_at=old["confirmed_at"])
         if why:
             open_issues[oid]={"reason":why,"stage":stage,"leo_id":row.get("leo_id"),"refs":[list(ref) for ref in refs]}
         row["result"]="unresolved" if why else "verified_write" if row.get("confirmed_intent") else "retained"
         items.append(row);counts[row["result"]]+=1
+    atomic(folder/"progress.json",{"started":now.isoformat(),"phase":phase,"processed":len(gh),"inventory":len(gh)})
     for oid in initial.keys()-gh.keys():
         open_issues[oid]={"reason":"previously reviewed opportunity absent from current same-window census","refs":[]}
     for oid in intents.keys()-gh.keys():

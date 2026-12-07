@@ -17,6 +17,10 @@ def render(folder):
     lines=["<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>",
            "<title>FHB PPC review</title><style>body{font:17px system-ui;max-width:54rem;margin:2rem auto;padding:0 1rem;color:#202529}li{margin:1rem 0}small{color:#585f65}</style>",
            "<h1>PPC leads needing review</h1>",f"<p>{esc(health['state'].replace('_',' ').title())} &nbsp; {esc(health.get('reason',''))}</p>"]
+    if health.get("state")=="running":
+        progress=read(folder/"progress.json",{})
+        if progress.get("started")==health.get("started"):
+            lines.append(f"<p>Checked {int(progress['processed'])} of {int(progress['inventory'])} opportunity records.</p>")
     if not state:
         lines.append("<p>Oracle has not completed its first live PPC review.</p>")
     else:
