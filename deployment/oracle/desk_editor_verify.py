@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import select
 import sqlite3
 import socket
 import subprocess
@@ -144,6 +145,54 @@ def cli_render():
     return {"native_cli_render":True,"batch_verified":True,"business_records_written":0}
 
 
+def wal_rollover():
+    # Recreate the actual ACLs on a small disposable database. Force the editor
+    # to create new WAL files and verify the normal CLI can write and back up.
+    if os.geteuid() != 0:
+        raise PermissionError("Use the service manager for the two-account rollover test")
+    producer = pwd.getpwnam("fhb")
+    editor = pwd.getpwnam("fhb-editor")
+
+    def run_as(account, script, folder, wait=True):
+        command = ["/usr/bin/python3", "-I", "-c", script]
+        options = {"user":account.pw_uid, "group":account.pw_gid, "extra_groups":[],
+                   "cwd":folder, "umask":0o077, "text":True}
+        if wait:
+            return subprocess.run(command, check=True, capture_output=True, **options)
+        return subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, **options)
+
+    def clone_acl(source, target):
+        acl = subprocess.check_output(["getfacl", "-cp", str(source)])
+        subprocess.run(["setfacl", "--set-file=-", str(target)], input=acl, check=True)
+
+    with tempfile.TemporaryDirectory(dir="/run") as temporary:
+        folder = Path(temporary)
+        os.chown(folder, producer.pw_uid, producer.pw_gid)
+        clone_acl(DATA, folder)
+        run_as(producer, "import sqlite3; c=sqlite3.connect('probe.sqlite'); "
+               "c.execute('PRAGMA journal_mode=WAL'); c.execute('CREATE TABLE proof(n)'); c.close()", folder)
+        db = folder / "probe.sqlite"
+        clone_acl(DATA / "database.sqlite", db)
+        writer = run_as(editor, "import sqlite3,sys; c=sqlite3.connect('probe.sqlite'); "
+                        "c.execute('INSERT INTO proof VALUES(1)'); c.commit(); "
+                        "print('ready',flush=True); sys.stdin.readline(); c.close()", folder, wait=False)
+        try:
+            if not select.select([writer.stdout], [], [], 10)[0] or writer.stdout.readline().strip() != "ready":
+                raise ValueError("The editor could not open the recreated database")
+            if any((folder / ("probe.sqlite-"+suffix)).stat().st_uid != editor.pw_uid for suffix in ("wal","shm")):
+                raise ValueError("The editor did not create the new SQLite sidecars")
+            run_as(producer, "import sqlite3; c=sqlite3.connect('probe.sqlite'); "
+                   "c.execute('INSERT INTO proof VALUES(2)'); c.commit(); b=sqlite3.connect(':memory:'); "
+                   "c.backup(b); assert b.execute('SELECT sum(n) FROM proof').fetchone()==(3,); "
+                   "assert c.execute('PRAGMA wal_checkpoint(PASSIVE)').fetchone()[0]==0; c.close()", folder)
+        finally:
+            writer.communicate(input="close\n", timeout=15)
+        if writer.returncode:
+            raise ValueError("The native editor could not close the recreated database")
+    return {"editor_created_new_wal_and_shm":True, "fhb_write_backup_and_checkpoint":True}
+
+
 def verify_backup_read():
     if pwd.getpwuid(os.geteuid()).pw_name!="fhb":
         raise PermissionError("Run the database backup check as the real backup account")
@@ -158,6 +207,7 @@ if __name__=="__main__":
     elif sys.argv[1]=="backup-read":result=verify_backup_read()
     elif sys.argv[1]=="native-roundtrip":result=native_roundtrip()
     elif sys.argv[1]=="cli-render":result=cli_render()
+    elif sys.argv[1]=="wal-rollover":result=wal_rollover()
     elif sys.argv[1]=="health":result=health()
     else:raise ValueError("Unexpected editor verification mode")
     print(json.dumps(result))
