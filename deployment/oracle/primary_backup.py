@@ -135,7 +135,7 @@ def add_primary(stage, packet):
 
 def main():
     os.umask(0o077)
-    cfg = load_config()
+    cfg = {**load_config(), "reports_in_primary_checkpoint": True}
     failures = []
     try:
         subprocess.run([sys.executable,"-B",str(ROOT/"scripts/capture.py")], cwd=ROOT, check=True)

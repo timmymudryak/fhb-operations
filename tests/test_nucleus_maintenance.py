@@ -8,10 +8,27 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nucleus"))
 from knowledge import sync
-from maintenance import check_run
+from maintenance import check_run, checkpoint_revision
 
 
 class NucleusMaintenance(unittest.TestCase):
+    def test_joined_checkpoint_decouples_reports_and_still_tracks_library_edits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            system = Path(tmp)
+            reports = system / "FHB Operations/Reports"
+            library = system / "Nucleus library"
+            reports.mkdir(parents=True)
+            library.mkdir()
+            cfg = {"vault": system, "reports_in_primary_checkpoint": True}
+            with patch("maintenance.revision", side_effect=lambda s: {"system": "original"}):
+                first = checkpoint_revision(system, cfg)
+                independent = checkpoint_revision(system, {"vault": system})
+                (reports / "Example.md").write_text("New report")
+                self.assertEqual(first, checkpoint_revision(system, cfg))
+                self.assertNotEqual(independent, checkpoint_revision(system, {"vault": system}))
+                (library / "Procedure.md").write_text("A new procedure")
+                self.assertNotEqual(first, checkpoint_revision(system, cfg))
+
     def test_source_edits_reach_obsidian_once_and_existing_operator_edits_are_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             system = Path(tmp)
