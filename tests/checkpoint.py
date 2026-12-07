@@ -100,6 +100,13 @@ def check(snapshot, summary=None):
                     for lane in ("acquisitions","transactions"):
                         found=int(receipt["sources"][lane]["candidates"])
                         counts+=f" {lane.capitalize()} candidates: {found}."
+            nightly=restored/"nightly-portfolio/last-complete.json"
+            if nightly.is_file():
+                nr=json.loads(nightly.read_text())
+                counts+=(f" Nightly Slack portfolio for {nr['business_date']}: {int(nr['leads'])} Leo leads, "
+                         f"{int(nr['matched'])} matched to underwriting threads, "
+                         f"{int(nr['verified_saves'])} field saves verified, "
+                         f"{int(nr['offer_observations'])} dated offer observations.")
             journals=list((restored/"field-writes").glob("*.json"))+list((restored/"reviewed-field-once").glob("*.receipt.json"))
             verified=sum(json.loads(j.read_text()).get("status")=="Verified" for j in journals)
             counts+=f" Verified native field edits in the recovered Oracle journal: {verified}."

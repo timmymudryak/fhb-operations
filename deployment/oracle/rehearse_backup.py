@@ -64,6 +64,10 @@ JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:property_
 REVIEWED_IMPORT = re.compile(r"reviewed-six-native-text-fields(?:\.[0-9a-f]{64})?\.json|[0-9a-f]{64}\.(?:receipt|review)\.json|"
                             r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-device-asr\.json")
 THREAD = re.compile(r"\d{10}\.\d{6}(?:\.[0-9a-f]{64})?\.json\.gz")
+PORTFOLIO_JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:property_beds|property_baths|property_sqft|"
+                               r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition|reason_for_selling))"
+                               r"\.json|review-required\.json")
+NIGHTLY = re.compile(r"(?:last-complete|health)\.json|\d{4}-\d{2}-\d{2}\.[1-9]\d*\.(?:json\.gz|error\.json)")
 PREFIX = "oracle-state/cloud-jobs/"
 
 def file_hash(path):
@@ -84,12 +88,12 @@ def evidence_manifest(cloud):
     catalog=cloud/"original-evidence/catalog.json"
     sidecar=cloud/"original-evidence/catalog.json.sha256"
     coverage=cloud/"underwriting-slack/seed-coverage.json"
-    for fixed in (catalog,sidecar,coverage,cloud/"field-evidence-replay.json"):
+    for fixed in (catalog,sidecar,coverage,cloud/"field-evidence-replay.json",cloud/"portfolio-write-history.json"):
         if fixed.parent.is_symlink():
             raise ValueError("Unsafe private evidence directory")
         if fixed.exists() or fixed.is_symlink():
             paths.append(fixed)
-    for directory,allowed in (("daily-evidence",DAILY),("field-writes",JOURNAL),("reviewed-field-once",REVIEWED_IMPORT),("underwriting-slack/threads",THREAD)):
+    for directory,allowed in (("portfolio-writes",PORTFOLIO_JOURNAL),("nightly-portfolio",NIGHTLY),("daily-evidence",DAILY),("field-writes",JOURNAL),("reviewed-field-once",REVIEWED_IMPORT),("underwriting-slack/threads",THREAD)):
         area=cloud/directory
         if area.is_symlink() or area.parent.is_symlink():
             raise ValueError("Unsafe evidence directory")
@@ -103,6 +107,13 @@ def evidence_manifest(cloud):
         if p.is_symlink() or not p.is_file():
             raise ValueError("Unsafe evidence source")
         manifest[p.relative_to(cloud).as_posix()]=file_hash(p)
+    nightly=cloud/"nightly-portfolio/last-complete.json"
+    if nightly in paths:
+        receipt=json.loads(nightly.read_text())
+        name=receipt["artifact"]
+        if (not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.[1-9]\d*\.json\.gz",name)
+                or receipt.get("status")!="Completed" or manifest.get("nightly-portfolio/"+name)!=receipt["sha256"]):
+            raise ValueError("Completed nightly portfolio report is missing or differs from its receipt")
     if seed in paths:
         targets=json.loads(seed.read_text())
         if (not isinstance(targets,list) or any(not isinstance(row,list) or len(row)!=2
