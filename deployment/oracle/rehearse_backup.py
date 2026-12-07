@@ -20,6 +20,7 @@ from backup import assemble, copy, seal, verify
 from layout import load_config
 from capture import write
 from watch import saved_inputs_stamp
+import preserve_vault_annotations as annotations
 
 REPO = "timmymudryak/fhb-operations"
 
@@ -248,6 +249,7 @@ def capture_checkpoint(primary=None):
     if target != {"nameWithOwner": REPO, "visibility": "PRIVATE"}:
         raise ValueError("Unexpected backup destination")
     cfg = load_config()
+    annotations.preserve(cfg["runtime"] / annotations.RECOVERED, cfg["vault"] / annotations.DESTINATION)
     receipt = cfg["runtime"] / "cloud-jobs" / ("primary-backup.json" if primary else "rehearsal.json")
     before, evidence = evidence_stamp(cfg)
     report_stamp = before[:-1] if evidence else before[:]
