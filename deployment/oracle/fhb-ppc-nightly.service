@@ -1,0 +1,23 @@
+[Unit]
+Description=FHB nightly PPC lead grading
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=fhb
+Group=fhb
+UMask=0077
+WorkingDirectory=/srv/fhb/ppc
+Environment=PYTHONPATH=/srv/fhb/repo/deployment/oracle
+Environment=FHB_LEO_READ_KEY_FILE=/srv/fhb/keys/leo-read
+ExecStart=/usr/bin/python3 -B /srv/fhb/ppc/ppc_nightly.py
+TimeoutStartSec=4h
+NoNewPrivileges=yes
+PrivateTmp=yes
+TemporaryFileSystem=/srv/fhb/keys:ro
+BindReadOnlyPaths=/srv/fhb/keys/leo-read -/srv/fhb/keys/ghl-ppc
+InaccessiblePaths=-/srv/fhb/scheduler -/etc/fhb/n8n-host.env
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading
