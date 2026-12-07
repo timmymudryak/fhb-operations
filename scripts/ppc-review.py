@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Open the Oracle owner report over an already authorized SSH connection."""
 import argparse
+import json
+import re
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import secrets
@@ -13,8 +15,17 @@ def main():
     args.add_argument("--host",help="SSH alias for FHB's Oracle server")
     choice=args.parse_args()
     helper=Path.home()/"Library/Caches/FHB Oracle setup/remote.py"
+    profile=Path.home()/".ssh/fhb-cloud-desk.json"
     if choice.host:
         ssh=["ssh","--",choice.host]
+    elif profile.is_file():
+        if profile.is_symlink() or profile.stat().st_mode&0o077:
+            args.error("The enrolled private desk profile must be owner-only")
+        cfg=json.loads(profile.read_bytes())
+        if not re.fullmatch(r"[A-Za-z0-9.-]+",cfg["host"]):
+            args.error("Invalid enrolled Oracle host")
+        ssh=["ssh","-o","BatchMode=yes","-o","IdentitiesOnly=yes","-o","ConnectTimeout=12",
+             "-o","StrictHostKeyChecking=yes","-o","UserKnownHostsFile="+cfg["known_hosts"],"-i",cfg["key"],"opc@"+cfg["host"]]
     elif helper.is_file():
         ssh=[sys.executable,str(helper)]
     else:

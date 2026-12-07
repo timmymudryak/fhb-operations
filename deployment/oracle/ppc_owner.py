@@ -25,6 +25,12 @@ def render(folder):
         lines.append("<p>Oracle has not completed its first live PPC review.</p>")
     else:
         lines.append(f"<p>Last review {esc(state['last_scan'])}. Phase {esc(state['phase'].replace('_',' '))}. {len(open_items)} unresolved.</p>")
+        release=state.get("code_release") or {}
+        lines.append(f"<p><small>Oracle release {esc(release.get('commit','unverified'))}. "
+                     f"Sealed run {esc(state['receipt'])}.</small></p>")
+        dry,pilot=state.get("dry_run") or {},state.get("pilot") or {}
+        lines.append(f"<p>Read-only preflight candidates: {len(dry.get('eligible',{}))}. "
+                     + (f"Pilot stage readback verified on GHL opportunity {esc(pilot['opportunity'])}." if pilot else "A live pilot is pending a genuinely eligible correction.")+"</p>")
         lines.append("<ol>")
         for oid,issue in sorted(open_items.items()):
             lead=issue.get("leo_id")
@@ -33,7 +39,9 @@ def render(folder):
             except (ValueError,TypeError):
                 lead=None
             link=f"<br><a href='https://leo.sm3marketing.com/leads/{lead}'>Open the matched Leo file</a>" if lead else ""
-            lines.append(f"<li><b>{esc(issue['reason'])}</b> {esc(issue.get('stage',''))}{link}<br><small>GHL opportunity {esc(oid)}</small></li>")
+            evidence=", ".join(esc(k)+" "+esc(v) for k,v in issue.get("refs",[]) if k and v)
+            lines.append(f"<li><b>{esc(issue['reason'])}</b> {esc(issue.get('stage',''))}{link}<br><small>GHL opportunity {esc(oid)}"
+                         +(f"<br>Source records: {evidence}" if evidence else "")+"</small></li>")
         lines.append("</ol>")
         holds=issues.get("source_holds",{})
         if holds:

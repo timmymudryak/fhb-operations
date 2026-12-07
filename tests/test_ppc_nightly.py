@@ -156,7 +156,7 @@ class PPC(unittest.TestCase):
         from ppc_owner import render
         with tempfile.TemporaryDirectory() as td:
             d=Path(td)
-            (d/"state.json").write_text(json.dumps({"phase":"dry_run","last_scan":DATE}))
+            (d/"state.json").write_text(json.dumps({"phase":"dry_run","last_scan":DATE,"receipt":"test-receipt"}))
             (d/"unresolved.json").write_text(json.dumps({"open":{"opportunity0":{"reason":"<script>bad</script>","leo_id":LID}}}))
             body=render(d);self.assertIn("&lt;script&gt;",body);self.assertNotIn("<script>",body);self.assertIn("https://leo.sm3marketing.com/leads/"+LID,body)
     def test_human_reviewed_exception_needs_new_evidence(self):
