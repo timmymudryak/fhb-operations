@@ -134,7 +134,10 @@ def evidence_manifest(cloud):
                 or "ppc-grading/"+run_name not in manifest or not is_age_file(ppc/run_name)):
             raise ValueError("PPC grading is missing its sealed run receipt")
         for proof in (summary.get("dry_run"),summary.get("pilot")):
-            if proof and (manifest.get("ppc-grading/"+proof["receipt"])!=proof["sha256"] or not is_age_file(ppc/proof["receipt"])):
+            if proof and (not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age",proof["receipt"])
+                          or not re.fullmatch(r"[0-9a-f]{64}",proof["sha256"])
+                          or manifest.get("ppc-grading/"+proof["receipt"])!=proof["sha256"]
+                          or not is_age_file(ppc/proof["receipt"])):
                 raise ValueError("PPC release evidence is unavailable or changed")
     nightly=cloud/"nightly-portfolio/last-complete.json"
     if nightly in paths:
