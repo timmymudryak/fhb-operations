@@ -68,7 +68,12 @@ PORTFOLIO_JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?
                                r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition|reason_for_selling))"
                                r"\.json|review-required\.json")
 NIGHTLY = re.compile(r"(?:last-complete|health)\.json|\d{4}-\d{2}-\d{2}\.[1-9]\d*\.(?:json\.gz|error\.json)")
+PPC = re.compile(r"initial-checkpoint\.tar\.age|initial-receipt\.json|baseline\.json|state\.json|unresolved\.json|intent\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age")
 PREFIX = "oracle-state/cloud-jobs/"
+
+def is_age_file(path):
+    with path.open("rb") as source:
+        return source.readline(22) == b"age-encryption.org/v1\n"
 
 def file_hash(path):
     value=hashlib.sha256()
@@ -93,7 +98,7 @@ def evidence_manifest(cloud):
             raise ValueError("Unsafe private evidence directory")
         if fixed.exists() or fixed.is_symlink():
             paths.append(fixed)
-    for directory,allowed in (("portfolio-writes",PORTFOLIO_JOURNAL),("nightly-portfolio",NIGHTLY),("daily-evidence",DAILY),("field-writes",JOURNAL),("reviewed-field-once",REVIEWED_IMPORT),("underwriting-slack/threads",THREAD)):
+    for directory,allowed in (("ppc-grading",PPC),("portfolio-writes",PORTFOLIO_JOURNAL),("nightly-portfolio",NIGHTLY),("daily-evidence",DAILY),("field-writes",JOURNAL),("reviewed-field-once",REVIEWED_IMPORT),("underwriting-slack/threads",THREAD)):
         area=cloud/directory
         if area.is_symlink() or area.parent.is_symlink():
             raise ValueError("Unsafe evidence directory")
@@ -107,6 +112,17 @@ def evidence_manifest(cloud):
         if p.is_symlink() or not p.is_file():
             raise ValueError("Unsafe evidence source")
         manifest[p.relative_to(cloud).as_posix()]=file_hash(p)
+    ppc=cloud/"ppc-grading"
+    checkpoint=("initial-checkpoint.tar.age","initial-receipt.json","baseline.json")
+    if any(ppc/name in paths for name in checkpoint):
+        if not all(ppc/name in paths for name in checkpoint):
+            raise ValueError("PPC source handoff is incomplete")
+        ppc_receipt=json.loads((ppc/"initial-receipt.json").read_text())
+        if (ppc_receipt["source_files"]!=37 or ppc_receipt["schema"]!=1 or
+            manifest["ppc-grading/initial-checkpoint.tar.age"]!=ppc_receipt["cipher_sha256"] or
+            manifest["ppc-grading/baseline.json"]!=ppc_receipt["baseline_sha256"] or
+            not is_age_file(ppc/"initial-checkpoint.tar.age")):
+            raise ValueError("PPC source handoff differs from the verified import")
     nightly=cloud/"nightly-portfolio/last-complete.json"
     if nightly in paths:
         receipt=json.loads(nightly.read_text())
