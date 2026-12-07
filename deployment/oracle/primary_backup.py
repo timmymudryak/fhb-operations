@@ -40,9 +40,13 @@ def select_nucleus(cfg):
     if not (system / "nucleus.sqlite").is_file():
         raise RuntimeError("Live Nucleus database unavailable")
     work = system / "maintenance"
-    deadline = time.monotonic() + 900
+    # Budget the external restore wait after the first local sealing pass.
+    # A cold full-database check can itself exceed fifteen minutes on this host.
+    deadline = None
     while True:
         maintenance.maintain(system, cfg, os.environ["FHB_NUCLEUS_ORIGIN"])
+        if deadline is None:
+            deadline = time.monotonic() + 1800
         state = maintenance.read(work / "state.json")
         rev = maintenance.checkpoint_revision(system, cfg)
         if (not (work / "pending.json").exists() and state.get("system") == rev["system"]
