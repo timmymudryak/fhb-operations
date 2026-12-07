@@ -155,7 +155,7 @@ def main():
         rehearse_backup.main()
         raise RuntimeError("Incomplete primary backup: " + ", ".join(failures))
     packet = build(cfg, nucleus)
-    receipt = rehearse_backup.main(packet)
+    receipt = rehearse_backup.main(packet, cfg)
     print(json.dumps({"checkpoint":receipt["tag"], "restore":receipt["run"], "nucleus":nucleus["tag"],
                       "media":nucleus["media_tag"], "nucleus_restore":nucleus["run"]}))
 
