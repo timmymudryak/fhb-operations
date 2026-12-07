@@ -1,8 +1,10 @@
 """Conservative, repeatable PPC grading from identified first-party evidence."""
 from datetime import datetime,timezone
+import hashlib
 import re
 from ppc_highlevel import Closed
 from field_evidence import attributed
+from ppc_outcomes import amount,documented_rejection,active_seller,turns,outside_sale
 
 def norm(s):
     return " ".join(str(s or "").lower().split())
@@ -16,9 +18,37 @@ def phone(s):
     return value if len(value)==10 else ""
 
 
+_SUFFIX={"road":"rd","street":"st","avenue":"ave","drive":"dr","lane":"ln","court":"ct","boulevard":"blvd","unit":"#","apartment":"#","apt":"#",
+         "north":"n","south":"s","west":"w","east":"e","northwest":"nw","northeast":"ne","southeast":"se","southwest":"sw",
+         "highway":"hwy","terrace":"ter","trail":"trl","parkway":"pkwy","circle":"cir","place":"pl","way":"way","suite":"#"}
+_STATES=dict(pair.split("=") for pair in
+    "alabama=al;alaska=ak;arizona=az;arkansas=ar;california=ca;colorado=co;connecticut=ct;delaware=de;district of columbia=dc;florida=fl;georgia=ga;hawaii=hi;idaho=id;illinois=il;indiana=in;iowa=ia;kansas=ks;kentucky=ky;louisiana=la;maine=me;maryland=md;massachusetts=ma;michigan=mi;minnesota=mn;mississippi=ms;missouri=mo;montana=mt;nebraska=ne;nevada=nv;new hampshire=nh;new jersey=nj;new mexico=nm;new york=ny;north carolina=nc;north dakota=nd;ohio=oh;oklahoma=ok;oregon=or;pennsylvania=pa;rhode island=ri;south carolina=sc;south dakota=sd;tennessee=tn;texas=tx;utah=ut;vermont=vt;virginia=va;washington=wa;west virginia=wv;wisconsin=wi;wyoming=wy".split(";"))
+
 def street(value):
-    aliases={"road":"rd","street":"st","avenue":"ave","drive":"dr","lane":"ln","court":"ct","boulevard":"blvd","unit":"#","apt":"#"}
-    return " ".join(aliases.get(w,w) for w in re.findall(r"[a-z0-9]+|#",norm(value)))
+    return " ".join(_SUFFIX.get(w,w) for w in re.findall(r"[a-z0-9]+|#",norm(value)))
+
+def state_code(value):
+    return _STATES.get(norm(value),norm(value))
+
+def addresses(profile):
+    lead=profile["lead"]; first=street(profile.get("property_street") or lead.get("property_line1"))
+    unit=street(lead.get("property_unit")).removeprefix("# ").strip()
+    if unit and not re.search(r"#\s*"+re.escape(unit)+r"$",first):
+        first+=" # "+unit
+    if not first:return set()
+    city=street(profile.get("property_city") or lead.get("property_city")); state=state_code(profile.get("property_state") or lead.get("property_state"))
+    zipcode=str(profile.get("property_postal_code") or lead.get("property_zip") or "")[:5]
+    states={state}|{street(k) for k,v in _STATES.items() if v==state}
+    forms={first}
+    for s in states:
+        for suffix in ([city,s,zipcode],[city,s],[s,zipcode],[city,zipcode],[city],[zipcode]):
+            if all(suffix):
+                forms.add(" ".join([first,*suffix]))
+    return forms
+
+
+def clean_address(raw):
+    return street(re.sub(r"(?:,?\s+(?:usa|u\.?s\.?a?\.?|united states(?: of america)?))\s*$","",raw or "",flags=re.I))
 
 
 def time_at(value):
@@ -28,7 +58,7 @@ def time_at(value):
     return d.astimezone(timezone.utc)
 
 
-def identity(contact,profile):
+def identity(contact,profile,binding=None,inquiry=None,unique_phone=False):
     gh_phone=phone(contact.get("phone"))
     phones={phone(p.get("e164")) for p in profile.get("phones",[]) if not p.get("bad_at")}
     lid=profile.get("lead_id"); lead=profile["lead"]
@@ -36,21 +66,24 @@ def identity(contact,profile):
         lead["contact_id"]!=profile["contact"]["id"] or not gh_phone or gh_phone not in phones):
         return False
     email=(norm(contact.get("email")),norm(profile.get("email")))
-    unit=street(lead.get("property_unit"))
-    address=street(profile.get("property_street") or lead.get("property_line1"))
-    if unit and not re.search(r"(?:#|unit|apt|suite)\s*"+re.escape(unit)+r"$",address):
-        address+=" # "+unit
-    address=(street(contact.get("address1")),address)
-    if any(a and b and a!=b for a,b in (email,address)):
+    submitted=clean_address(contact.get("address1")); native=addresses(profile)
+    if (email[0] and email[1] and email[0]!=email[1]) or (submitted and native and submitted not in native):
         return False
-    for label in ("city","state"):
-        a,b=norm(contact.get(label)),norm(profile.get("property_"+label))
-        if a and b and a!=b:
+    for label,normal in (("city",norm),("state",state_code)):
+        x,y=normal(contact.get(label)),normal(profile.get("property_"+label))
+        if x and y and x!=y:
             return False
     zip_a,zip_b=str(contact.get("postalCode") or "")[:5],str(profile.get("property_postal_code") or "")[:5]
     if zip_a and zip_b and zip_a!=zip_b:
         return False
-    return any(a and b and a==b for a,b in (email,address))
+    if (email[0] and email[0]==email[1]) or (submitted and submitted in native):
+        return True
+    if not binding or not inquiry or not unique_phone or not lead.get("created_at"):
+        return False
+    return (binding.get("ghl_contact")==contact.get("id") and binding.get("leo_lead")==lid and
+            binding.get("leo_contact")==profile["contact"]["id"] and
+            binding.get("source_phone_sha")==hashlib.sha256(gh_phone.encode()).hexdigest() and
+            time_at(inquiry).replace(second=0,microsecond=0)==time_at(lead["created_at"]).replace(second=0,microsecond=0))
 
 
 def protected(profile):
@@ -78,8 +111,8 @@ def note_target(body,profile):
             return "Owes Too Much"
         if re.search(r"\b(mixed use|commercial|poor condition|uninhabitable)\b",reason):
             return "Bust"
-    amount=profile["lead"].get("offer_amount")
-    if label=="cold, offer is too low" and type(amount) in (int,float) and amount>0:
+    if documented_rejection(body,profile):return "Offer Made - Cold"
+    if label=="cold, offer is too low" and amount(profile["lead"].get("offer_amount")) is not None:
         return "Offer Made - Cold"
     return None
 
@@ -104,15 +137,22 @@ def seller_target(text):
 def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
     """Only an exact dated disposition or unqualified first-person outcome qualifies."""
     lid=profile["lead_id"]; facts=[]; unanswered=[]; had_contact=False
+    engaged=[time_at(m["createdAt"]) for m in streams["messages"] if m.get("direction")=="inbound" and not m.get("logged")
+             and attributed(profile,lid,m,m.get("fromE164")) and active_seller(m.get("body") or "")]
+
     for note in streams["notes"]:
         body=(note.get("body") or "").strip()
         if (note.get("leadId")==lid and note.get("kind")=="text" and isinstance(note.get("author"),dict)
-                and note["author"].get("id") and body and not re.search(r"^\s*(?:\[Previous CRM fields\]|Acquisition summary|AI summary|\* )",body,re.I)):
+                and (note["author"].get("id") or note["author"].get("userId")) and body and not re.search(r"^\s*(?:\[Previous CRM fields\]|Acquisition summary|AI summary|Leo \(AI|\* )",body,re.I)):
             stamp=time_at(note.get("editedAt") or note["createdAt"])
-            target=note_target(body,profile) if not note.get("editedAt") or note.get("editedAt")==note.get("createdAt") else None
+            original_time=time_at(note["createdAt"])
+            target=note_target(body,profile) if (not note.get("editedAt") or 0<=(stamp-original_time).total_seconds()<=120) else None
+            if (norm(body)=="cold, not ready" and any(0<=(stamp-t).total_seconds()<=3*86400 for t in engaged)
+                    and amount(profile["lead"].get("offer_amount")) is None):
+                target="Opportunity"
             if target=="Offer Made - Cold":
                 offer_at=profile["lead"].get("offer_amount_at")
-                if not offer_at or time_at(offer_at)>stamp:
+                if not offer_at or (time_at(offer_at)-stamp).total_seconds()>120:
                     target=None
             facts.append((stamp,target,"note",note["id"]))
     for msg in streams["messages"]:
@@ -128,7 +168,7 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
             continue
         body=(msg.get("body") or "").strip()
         had_contact=True
-        dest=seller_target(body)
+        dest=seller_target(body) or ("Opportunity" if active_seller(body) else None)
         facts.append((time_at(msg["createdAt"]),dest,"seller_text",msg["id"]))
     for call in streams["calls"]:
         other=call.get("fromE164") if call.get("direction")=="inbound" else call.get("toE164")
@@ -141,11 +181,13 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
             continue
         if call.get("answeredAt") or call.get("direction")=="inbound" or transcript:
             had_contact=True
-            lines=(transcript or "").strip().splitlines() if isinstance(transcript,str) else []
-            seller=[l[7:].strip() for l in lines if l.startswith("Seller:")]
+            spoken=turns(transcript)
+            seller=[line for role,line in spoken if role=="seller"]
             target=seller_target(seller[-1]) if seller else None
             if any(seller_target(line)!=target and not re.fullmatch(r"(?:hello|hi|yes|no|okay|ok|thank you)[.! ]*",line,re.I) for line in seller[:-1]):
                 target=None
+            if outside_sale(spoken):
+                target="Bust"
             facts.append((at,target,"call",call["id"]))
     recent=sorted([f for f in facts if since is None or f[0]>since or f[3] in revised],
                   key=lambda f:(f[0],f[2],f[3]))

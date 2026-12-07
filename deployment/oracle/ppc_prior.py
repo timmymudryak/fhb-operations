@@ -1,0 +1,48 @@
+"""Rebuild the original reviewed cross-system identity and exception index on Oracle."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+from daily_evidence import atomic
+
+FOLDER=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
+ORIGINAL=Path("/srv/fhb/ppc-grading-handoff/ppc-grading-handoff-20261207T231621Z")
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def derive():
+    receipt=json.loads((FOLDER/"initial-receipt.json").read_bytes())
+    payload=subprocess.check_output(["/usr/local/bin/age","-d","-i","/srv/fhb/keys/host-recovery",ORIGINAL/"ppc-grading-checkpoint.tar.gz.cloud.age"])
+    if digest(payload)!=receipt["archive_sha256"]:
+        raise ValueError("Archived material differs from the verified December 7 handoff")
+    with tarfile.open(fileobj=io.BytesIO(payload)) as t:
+        def load(name):return json.load(t.extractfile(name))
+        info=load("private/current-source-evidence.json")
+        exception=load("private/exceptions-recheck/current-source-evidence.json")
+        decisions=load("outputs/ppc-exceptions-recheck-2026-12-07/lead-review.json")
+        inv=load("outputs/ppc-grading-refresh-2026-12-07/current-inventory.json")
+        baseline=json.loads((FOLDER/"baseline.json").read_bytes())
+        old={r["Opportunity ID"]:r for r in inv}
+        result={}
+        for oid,row in baseline.items():
+            lid=row["lead"]
+            profile=exception["source"].get(lid,{}).get("detail") or info["details"].get(lid,{})
+            seller=profile.get("contact") or {}; c0=old[oid]; phone=c0.get("phone") or ""
+            if isinstance(phone,str):
+                phone="".join(c for c in phone if c.isdigit())[-10:]
+            else:phone=""
+            phone_ok=phone and any(str(p.get("e164",""))[-10:]==phone and not p.get("bad_at") for p in profile.get("phones",[]))
+            if not (lid and seller.get("id") and profile.get("lead",{}).get("id")==lid and phone_ok):
+                continue
+            result[oid]={"ghl_contact":c0["Contact ID"],"leo_lead":lid,"leo_contact":seller["id"],"source_phone_sha":digest(phone.encode())}
+        cases={x["ghlId"]:{"reason":x["reason"],"leo_id":x["leoId"]} for x in decisions if x["result"]=="reviewed_retained"}
+    if len(cases)!=23 or len(baseline)!=284:
+        raise ValueError("Unexpected reviewed source cohort")
+    return {"schema":1,"archive":receipt["archive_sha256"],"identities":result,"prior_unresolved":cases}
+
+if __name__=="__main__":
+    index=derive()
+    atomic(FOLDER/"ppc-prior.json",index)
+    print("Verified historical contact bindings:",len(index["identities"]),"previously unresolved:",len(index["prior_unresolved"]))

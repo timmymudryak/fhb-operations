@@ -108,7 +108,7 @@ class PPC(unittest.TestCase):
                     name=day+"."+uuid4().hex+".json.age"
                     (f/name).write_bytes(json.dumps(value).encode())
                     return name
-                with patch("ppc_nightly.archive",side_effect=seal),patch("ppc_nightly.read_workflow_review",return_value={}):
+                with patch("ppc_nightly.archive",side_effect=seal),patch("ppc_nightly.read_workflow_review",return_value={}),patch("ppc_nightly.runtime_receipt",return_value={"commit":"a"*40,"files":{}}):
                     first=run(api,reader(p),folder,now)
                     self.assertEqual(first["phase"],"dry_run");self.assertEqual(api.mutations,0)
                     second=run(api,reader(p),folder,now)
@@ -117,7 +117,7 @@ class PPC(unittest.TestCase):
                     if not (protected_gh or protected_leo or unsafe):self.assertEqual(third["phase"],"active")
                 self.assertEqual(api.mutations,0 if protected_gh or protected_leo or unsafe else 1)
                 self.assertEqual(second["new_or_changed"],0)
-                if unsafe:self.assertEqual(first["open"],1)
+                if unsafe:self.assertEqual((first["source_holds"],first["open"]),(1,0))
     def test_live_pinned_revision_and_google_conversion(self):
         api=HighLevel("unused")
         audited=json.loads((ROOT/"deployment/oracle/ppc_workflow_audit.json").read_text())
@@ -165,6 +165,30 @@ class PPC(unittest.TestCase):
         self.assertEqual(classify(sample_profile(),s,cutoff,"New PPC Leads",True,{"message1"})[0],"Not Interested")
         s["messages"].append({**message("I changed my mind"),"id":"m2","createdAt":"2026-12-07T22:10:00Z"})
         self.assertIsNone(classify(sample_profile(),s,cutoff,"New PPC Leads",True,{"message1"})[0])
+    def test_address_and_unit_native_format(self):
+        p=sample_profile();p.update(property_city="Charlotte",property_state="NC",property_postal_code="28202")
+        self.assertTrue(identity({**customer(),"address1":"123 Example Road, Charlotte, North Carolina 28202, USA"},p))
+        self.assertFalse(identity({**customer(),"address1":"123 Example Road, Charlotte, NC 28105, USA"},p))
+        p["lead"]["property_unit"]="B"
+        self.assertFalse(identity({**customer(),"address1":"123 Example Rd Apt A, Charlotte, NC"},p))
+    def test_spoken_roles_and_third_party_sale(self):
+        from ppc_outcomes import turns,outside_sale
+        words="Speaker 2: This is Ben with Fast Home Buyer.\nSpeaker 1: Hello.\nSpeaker 2: You were under contract with another company.\nSpeaker 1: Yes, we already sold the house and we already moved out."
+        self.assertTrue(outside_sale(turns(words)))
+        self.assertFalse(outside_sale(turns(words.replace("This is Ben with Fast Home Buyer.","Hello."))))
+        self.assertFalse(outside_sale(turns(words+"\nSpeaker 1: Actually that contract fell through.")))
+    def test_human_offer_receipt_must_match_qualified_original(self):
+        from ppc_outcomes import documented_rejection
+        p=sample_profile();p["lead"].update(temperature="cold",offer_amount_at=DATE,offer_type="novation",offer_amount="120000.00")
+        note="Offer way off from what she'd want - novation $120K - she wants $140K"
+        self.assertTrue(documented_rejection(note,p))
+        self.assertFalse(documented_rejection(note+" hypothetical",p))
+        self.assertFalse(documented_rejection(note.replace("$120K","$100K"),p))
+    def test_timing_inquiry_with_identified_rep(self):
+        p=sample_profile();s=empty()
+        s["messages"]=[message('I need to know what "as is" offers would look like and want time to arrange where I am moving.')]
+        s["notes"]=[{"id":"note","leadId":LID,"kind":"text","author":{"userId":"real-member"},"body":"Cold, Not ready","createdAt":"2026-12-07T22:00:00Z"}]
+        self.assertEqual(classify(p,s,None,"New PPC Leads")[0],"Opportunity")
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):

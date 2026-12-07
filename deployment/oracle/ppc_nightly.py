@@ -20,10 +20,17 @@ from leo_http import key_from_file
 from portfolio_sources import census
 from ppc_decisions import classify,identity,norm,phone,protected,street,time_at
 from ppc_highlevel import Closed,HighLevel,PPC_SOURCES,hash_value
+from ppc_release import runtime_receipt
 
 PACIFIC=ZoneInfo("America/Los_Angeles")
 COHORT=datetime(2026,10,1,tzinfo=PACIFIC)
 HOME=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
+SOURCE_HOLDS={"seller phone and property or email could not confirm one exact Leo file",
+              "original PPC inquiry date and source lack independent confirmation","unknown pipeline stage or multiple opportunities for this contact",
+              "published workflow would run or has unverified stage effects","published workflow stage effects unverified",
+              "published workflow definitions unavailable","previous write has unverified outcome","protected or changed identity on fresh read",
+              "opportunity changed before save","opportunity changed during side-effect review","evidence changed before save","corroborated stage route unavailable"}
+
 
 def load(path,default):
     return json.loads(path.read_bytes()) if path.exists() else default
@@ -105,7 +112,7 @@ def check_write(api,read,ctx,folder,intents,workflow_review):
     if scope(existing,existing["pipelineStageId"])!=ctx["scope"] or existing.get("updatedAt")!=ctx["updated"]:
         return "opportunity changed before save"
     live=read("leo_lead_get",{"id":lid})
-    if protected(live) or not identity(api.contact(cid),live):
+    if protected(live) or not identity(api.contact(cid),live,ctx.get("binding"),ctx.get("inquiry"),ctx.get("unique",False)):
         return "protected or changed identity on fresh read"
     fresh=events(read,lid)
     if hash_value(fresh)!=ctx["evidence_hash"] or hash_value(live["lead"])!=ctx["lead_hash"]:
@@ -165,8 +172,11 @@ def run(api,read,folder,now):
     issues=load(folder/"unresolved.json",{}).get("open",{})
     intents=load(folder/"intent.json",{})
     review=read_workflow_review()
+    prior_index=load(folder/"ppc-prior.json",{})
+    legacy=prior_index.get("prior_unresolved",{})
     versions=api.workflows()
-    version=hash_value([3,api.enrollment,versions,review,sha_file(Path(__file__).with_name("ppc_workflow_audit.json"))])
+    release=runtime_receipt()
+    version=hash_value([4,release["files"],prior_index.get("archive"),api.enrollment,versions,review,sha_file(Path(__file__).with_name("ppc_workflow_audit.json"))])
     dry=state.get("dry_run"); pilot=state.get("pilot")
     if not proof(folder,dry,version):
         dry=None;pilot=None
@@ -184,7 +194,7 @@ def run(api,read,folder,now):
         for index,value in ((phone_index,phone(c.get("phone"))),(email_index,norm(l.get("contactEmail"))),(street_index,street(l.get("propertyLine1")))):
             if value:
                 index[value].add(lid)
-    counts=collections.Counter(); records={}; open_issues={}; items=[]
+    counts=collections.Counter(); records={}; open_issues={}; source_holds={}; items=[]
     dup_contacts=collections.Counter(o.get("contactId") for o in gh.values())
     protected_stage_names={"Under Contract","Closed","Closed & Funded"}
     protected_stage_ids={stages[n] for n in protected_stage_names if n in stages}
@@ -196,7 +206,7 @@ def run(api,read,folder,now):
         if not baseline and norm(opp.get("source")) not in PPC_SOURCES:
             counts["unknown_source" if not opp.get("source") else "other_source"]+=1
             if not opp.get("source"):
-                open_issues[oid]={"reason":"PPC source attribution missing","refs":[]}
+                source_holds[oid]={"reason":"PPC source attribution missing","refs":[]}
             continue
         if baseline and time_at(baseline["inquiry"])<COHORT:
             counts["before_cohort"]+=1
@@ -232,7 +242,10 @@ def run(api,read,folder,now):
             if baseline.get("lead") in leads:
                 candidates.add(baseline["lead"])
             profiles=[read("leo_lead_get",{"id":key}) for key in sorted(candidates)]
-            matches=[p for p in profiles if identity(person,p)]
+            binding=prior_index.get("identities",{}).get(oid)
+            inquiry=baseline.get("inquiry")
+            unique=(len(phone_index.get(phone(person.get("phone")),set()))==1)
+            matches=[p for p in profiles if identity(person,p,binding,inquiry,unique)]
             if len(matches)!=1 or (baseline.get("lead") and matches[0]["lead_id"]!=baseline["lead"]):
                 why="seller phone and property or email could not confirm one exact Leo file"
         if not why:
@@ -244,7 +257,7 @@ def run(api,read,folder,now):
             stream=events(read,lid)
             event_hash=hash_value(stream)
             if (phase=="active" and old.get("stamp")==stamp and old.get("source_hash")==event_hash
-                    and oid not in issues and not intents.get(oid)):
+                    and oid not in issues and old.get("source_hold") is not True and not intents.get(oid)):
                 records[oid]=old;counts["unchanged_verified_inputs"]+=1
                 continue
             event_hashes={r["id"]:hash_value(r) for group in stream.values() for r in group}
@@ -268,6 +281,7 @@ def run(api,read,folder,now):
                 else:
                     ctx={"oid":oid,"cid":cid,"lid":lid,"stage":stage,"target":dest,"stages":stages,"scope":scope(opp,opp["pipelineStageId"]),
                          "updated":opp.get("updatedAt"),"evidence_hash":hash_value(stream),"lead_hash":hash_value(profile["lead"])}
+                    ctx.update(binding=binding,inquiry=inquiry,unique=unique)
                     candidate=hash_value([oid,cid,lid,stage,dest,ctx["evidence_hash"],ctx["lead_hash"]])
                     try:
                         safe=api.harmless(versions,review,(stage,dest))
@@ -302,18 +316,27 @@ def run(api,read,folder,now):
             elif old.get("confirmed_stage")==stage and old.get("confirmed_at"):
                 records[oid].update(confirmed_stage=stage,confirmed_at=old["confirmed_at"])
         if why:
-            open_issues[oid]={"reason":why,"stage":stage,"leo_id":row.get("leo_id"),"refs":[list(ref) for ref in refs]}
-        row["result"]="unresolved" if why else "verified_write" if row.get("confirmed_intent") else "retained"
+            detail={"reason":why,"stage":stage,"leo_id":row.get("leo_id"),"refs":[list(ref) for ref in refs]}
+            if why in SOURCE_HOLDS:
+                if oid in records:records[oid]["source_hold"]=True
+                source_holds[oid]=detail
+                if oid in legacy:
+                    open_issues[oid]={**legacy[oid],"stage":stage,"refs":[],"previous_review":True}
+            else:
+                if oid in legacy and not refs:
+                    detail={**legacy[oid],"stage":stage,"refs":[],"previous_review":True}
+                open_issues[oid]=detail
+        row["result"]="source_hold" if oid in source_holds else "unresolved" if why else "verified_write" if row.get("confirmed_intent") else "retained"
         items.append(row);counts[row["result"]]+=1
     atomic(folder/"progress.json",{"started":now.isoformat(),"phase":phase,"processed":len(gh),"inventory":len(gh)})
     for oid in initial.keys()-gh.keys():
-        open_issues[oid]={"reason":"previously reviewed opportunity absent from current same-window census","refs":[]}
+        source_holds[oid]={"reason":"previously reviewed opportunity absent from current same-window census","refs":[]}
     for oid in intents.keys()-gh.keys():
-        open_issues[oid]={"reason":"prior unverified write absent from live census","refs":[]}
-    delta={oid:i for oid,i in open_issues.items() if i!=issues.get(oid)}
-    receipt=archive(folder,day,{"observed_at":now.isoformat(),"phase":phase,"workflow_versions":versions,"counts":counts,"decisions":items,
-                               "open":open_issues,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys())})
-    atomic(folder/"unresolved.json",{"open":open_issues,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys()),"receipt":receipt})
+        source_holds[oid]={"reason":"prior unverified write absent from live census","refs":[]}
+    delta={oid:i for oid,i in open_issues.items() if i!=issues.get(oid) and not i.get("previous_review")}
+    receipt=archive(folder,day,{"observed_at":now.isoformat(),"phase":phase,"code_release":release,"workflow_versions":versions,"counts":counts,"decisions":items,
+                               "open":open_issues,"source_holds":source_holds,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys())})
+    atomic(folder/"unresolved.json",{"open":open_issues,"source_holds":source_holds,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys()),"receipt":receipt})
     verified={"receipt":receipt,"sha256":sha_file(folder/receipt),"environment":version}
     if phase=="dry_run" or (phase=="pilot" and not pilot_verified and ready):
         # A new/changed candidate waits through a fresh, sealed preflight before a pilot.
@@ -321,12 +344,12 @@ def run(api,read,folder,now):
     if pilot_verified:
         pilot={**verified,"opportunity":pilot_verified}
     atomic(folder/"state.json",{"last_scan":now.isoformat(),"records":records,"counts":counts,"receipt":receipt,
-                               "phase":phase,"dry_run":dry,"pilot":pilot})
+                               "phase":phase,"code_release":release,"dry_run":dry,"pilot":pilot})
     for item in items:
         if item.get("confirmed_intent"):
             intents.pop(item["oid"],None)
     atomic(folder/"intent.json",intents)
-    return {"status":"completed","phase":phase,"pilot_ready":bool(ready) and not pilot_attempted and phase in {"dry_run","pilot"},"new_or_changed":len(delta),"open":len(open_issues),"counts":counts,"receipt":receipt}
+    return {"status":"completed","phase":phase,"pilot_ready":bool(ready) and not pilot_attempted and phase in {"dry_run","pilot"},"new_or_changed":len(delta),"open":len(open_issues),"source_holds":len(source_holds),"counts":counts,"receipt":receipt}
 
 
 def main():

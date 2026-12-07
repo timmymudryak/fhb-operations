@@ -35,6 +35,12 @@ def render(folder):
             link=f"<br><a href='https://leo.sm3marketing.com/leads/{lead}'>Open the matched Leo file</a>" if lead else ""
             lines.append(f"<li><b>{esc(issue['reason'])}</b> {esc(issue.get('stage',''))}{link}<br><small>GHL opportunity {esc(oid)}</small></li>")
         lines.append("</ol>")
+        holds=issues.get("source_holds",{})
+        if holds:
+            lines.append(f"<details><summary>{len(holds)} source or automation holds</summary><p>Oracle rechecks these separately from decisions needing your attention.</p><ol>")
+            for oid,item in sorted(holds.items()):
+                lines.append(f"<li>{esc(item['reason'])}<br><small>GHL opportunity {esc(oid)}</small></li>")
+            lines.append("</ol></details>")
     lines.append("<p><a href='https://app.reidealsystems.com/v2/location/FXZL8dRea1kxuSiBF7L3/opportunities/list'>Open the GHL pipeline</a></p></html>")
     return "".join(lines)
 
