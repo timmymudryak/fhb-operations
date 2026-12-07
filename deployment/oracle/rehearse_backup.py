@@ -126,6 +126,16 @@ def evidence_manifest(cloud):
             manifest["ppc-grading/baseline.json"]!=ppc_receipt["baseline_sha256"] or
             not is_age_file(ppc/"initial-checkpoint.tar.age")):
             raise ValueError("PPC source handoff differs from the verified import")
+    ppc_state=ppc/"state.json"
+    if ppc_state in paths:
+        summary=json.loads(ppc_state.read_text())
+        run_name=summary["receipt"]
+        if (not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age",run_name)
+                or "ppc-grading/"+run_name not in manifest or not is_age_file(ppc/run_name)):
+            raise ValueError("PPC grading is missing its sealed run receipt")
+        for proof in (summary.get("dry_run"),summary.get("pilot")):
+            if proof and (manifest.get("ppc-grading/"+proof["receipt"])!=proof["sha256"] or not is_age_file(ppc/proof["receipt"])):
+                raise ValueError("PPC release evidence is unavailable or changed")
     nightly=cloud/"nightly-portfolio/last-complete.json"
     if nightly in paths:
         receipt=json.loads(nightly.read_text())
