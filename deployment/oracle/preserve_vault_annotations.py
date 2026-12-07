@@ -4,11 +4,14 @@ import os
 from pathlib import Path
 import re
 
-RECOVERED = Path('/srv/fhb/system/runtime-state/operations/recovered-report-edits')
-DESTINATION = Path('/srv/fhb/system/YIMMY FHB3M/FHB Operations/Inbox/Report annotations/Original recovered versions')
+from private_vault_notes import write_private
+
+RECOVERED = Path('operations/recovered-report-edits')
+DESTINATION = Path('FHB Operations/Inbox/Report annotations/Original recovered versions')
 
 
-def preserve(source=RECOVERED, destination=DESTINATION, origin='Oracle'):
+def preserve(source=Path('/srv/fhb/system/runtime-state') / RECOVERED,
+             destination=Path('/srv/fhb/system/YIMMY FHB3M') / DESTINATION, origin='Oracle'):
     os.umask(0o077)
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)
     saved = 0
@@ -29,14 +32,10 @@ def preserve(source=RECOVERED, destination=DESTINATION, origin='Oracle'):
                    f'Original file: {original.name}\n\nSHA-256: {digest}\n\n'
                    f'[Exact recovered report]({snapshot.name})\n').encode()
         for path, blob in ((snapshot, data), (receipt, content)):
-            try:
-                with path.open('xb') as stream:
-                    stream.write(blob)
-                    stream.flush()
-                    os.fsync(stream.fileno())
+            if not path.exists():
+                # Link the complete file atomically so interruption cannot strand a partial original.
+                write_private(path, blob)
                 saved += 1
-            except FileExistsError:
-                pass
             if path.is_symlink() or path.read_bytes() != blob:
                 raise ValueError('Existing recovered version differs')
         indexed += 1
