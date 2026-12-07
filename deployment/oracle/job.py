@@ -24,7 +24,11 @@ def run_job(action, force=False):
     # Child n8n CLI renders use the operating database, separate from the scheduler.
     for name in ("N8N_CUSTOM_EXTENSIONS", "N8N_ENCRYPTION_KEY", "N8N_RUNNERS_BROKER_PORT"):
         env.pop(name, None)
-    with (state / "execution.lock").open("a") as lock:
+    # Source-level locks protect native report renders. The primary backup can
+    # wait for GitHub without holding up the independent signed-deal schedule.
+    primary = action == "backup" and env.get("FHB_CLOUD_MODE") == "primary"
+    job_lock = "primary-backup.lock" if primary else "execution.lock"
+    with (state / job_lock).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         stamp = datetime.now(timezone.utc)
         with (state / (action + ".log")).open("a", encoding="utf-8") as log:

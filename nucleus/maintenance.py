@@ -110,7 +110,12 @@ def checkpoint_revision(system, cfg):
     pages = [(p.relative_to(library).as_posix(), sha(p)) for p in sorted(library.rglob("*"))
              if p.is_file() and (p.suffix == ".md" or p.name == ".nucleus-sync.json")]
     reports = cfg["vault"] / "FHB Operations/Reports"
-    saved_reports = [(p.name, sha(p)) for p in sorted(reports.glob("*.md")) if p.is_file()]
+    if cfg.get("reports_in_primary_checkpoint"):
+        # The joined cloud backup separately seals and verifies every live report.
+        # Its frequent signed-file refreshes must not invalidate the business database capture.
+        saved_reports = "reports-in-verified-primary-checkpoint-v1"
+    else:
+        saved_reports = [(p.name, sha(p)) for p in sorted(reports.glob("*.md")) if p.is_file()]
     verification = sha(REPOSITORY / "nucleus/verify_install.py")
     source["system"] = digest([source["system"], pages, saved_reports, verification])
     return source

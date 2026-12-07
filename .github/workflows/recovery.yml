@@ -52,6 +52,7 @@ jobs:
           "$RUNNER_TEMP/age-tools/age" -d -i "$RUNNER_TEMP/age-key" -o "$RUNNER_TEMP/plain.tgz" "$RUNNER_TEMP/report-inputs.tar.gz.age"
           python3 -B scripts/backup.py unpack "$RUNNER_TEMP/plain.tgz" "$RUNNER_TEMP/checked"
           python3 -B tests/checkpoint.py "$RUNNER_TEMP/checked" --summary "$GITHUB_STEP_SUMMARY"
+          python3 -B deployment/oracle/ppc_restore.py "$RUNNER_TEMP/checked/oracle-state/cloud-jobs/ppc-grading" "$RUNNER_TEMP/age-tools/age" "$RUNNER_TEMP/age-key" "$GITHUB_STEP_SUMMARY"
           python3 - "$RUNNER_TEMP/checked/manifest.json" "$GITHUB_STEP_SUMMARY" <<'PYCODE'
           import json,sys
           from datetime import datetime,timezone

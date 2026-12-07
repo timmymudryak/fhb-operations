@@ -200,7 +200,8 @@ def daily_health_issue(cloud, now):
 def workflow_state(system,now):
     state=system/'runtime-state'; desk=read(system/'exchange/out/signed-owner-desk.json',{})
     recent=read(state/'operations/signed-desk/schedule-health.json',{})
-    backup=read(state/'cloud-jobs/rehearsal.json',{})
+    receipt='primary-backup.json' if os.environ.get('FHB_CLOUD_MODE')=='primary' else 'rehearsal.json'
+    backup=read(state/'cloud-jobs'/receipt,{})
     dbpath=system.parent/'scheduler/.n8n/database.sqlite'
     rows={}
     with sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True) as db:

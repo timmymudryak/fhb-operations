@@ -1,0 +1,14 @@
+[Unit]
+Description=Publish the current Oracle operations reports to Nucleus
+
+[Service]
+Type=oneshot
+User=fhb
+Group=fhb-nucleus
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/fhb-nucleus-project-reports
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/fhb-nucleus/desktop-reports
