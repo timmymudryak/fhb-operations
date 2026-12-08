@@ -24,9 +24,9 @@ def store_key(key_path=KEY):
     """One-time private entry of a project key supplied by FHB. Never creates a provider key."""
     if not sys.stdin.isatty() or key_path.exists() or key_path.is_symlink():
         raise ValueError('Use an enrolled private terminal and an empty key location.')
-    with warnings.catch_warnings(), open('/dev/tty','r+') as tty:
+    with warnings.catch_warnings():
         warnings.simplefilter('error',getpass.GetPassWarning)
-        value=getpass.getpass('Existing restricted OpenAI project key (hidden): ',stream=tty)
+        value=getpass.getpass('Existing restricted OpenAI project key (hidden): ')
     if not re.fullmatch(r'sk-proj-[A-Za-z0-9_-]{20,4000}',value):
         raise ValueError('A restricted project key is required.')
     write_private(key_path,value.encode('ascii')+b'\n')
@@ -56,15 +56,15 @@ def initialize_ledger(ledger):
             return binding[0][0]
 
 
-def enroll(project, max_daily_calls, daily_limit_cents, expires_utc, ledger_id, *, policy_path=POLICY, key_path=KEY):
+def enroll(project, max_daily_calls, daily_limit_cents, expires_utc, ledger_id, *, monthly_limit_cents, policy_path=POLICY, key_path=KEY):
     if policy_path.exists() or policy_path.is_symlink():
         raise ValueError('Disable the previous enrollment before replacing it. Retain the budget ledger.')
     parents = [key_path.parent,policy_path.parent]
     if any(p.is_symlink() or not p.is_dir() or p.stat().st_mode & 0o022 for p in parents):
         raise ValueError('Expected existing private, non-writable-by-others host directories.')
     project_key(key_path)
-    policy={'schema':1,'enabled':True,'provider':'openai-api','model':MODEL,'project':project,
-            'allow_private_transcript_text':True,'max_daily_calls':max_daily_calls,'daily_limit_cents':daily_limit_cents,
+    policy={'schema':2,'enabled':True,'provider':'openai-api','model':MODEL,'project':project,
+            'allow_private_transcript_text':True,'max_daily_calls':max_daily_calls,'daily_limit_cents':daily_limit_cents,'monthly_limit_cents':monthly_limit_cents,
             'expires_utc':expires_utc,'ledger_id':ledger_id}
     checked_policy(policy)
     write_private(policy_path,(json.dumps(policy,sort_keys=True)+'\n').encode())
@@ -79,9 +79,10 @@ def main():
     enable=sub.add_parser('enroll',help='Use only after the owner explicitly approves this disclosure and budget.')
     enable.add_argument('--project',required=True)
     enable.add_argument('--ledger-id',required=True)
-    enable.add_argument('--max-daily-calls',type=int,required=True)
+    enable.add_argument('--max-daily-calls',type=int)
     enable.add_argument('--daily-limit-cents',type=int,required=True)
-    enable.add_argument('--expires-utc',required=True)
+    enable.add_argument('--monthly-limit-cents',type=int,required=True)
+    enable.add_argument('--expires-utc')
     enable.add_argument('--authorize-private-transcript-text',action='store_true',required=True)
     opts=ap.parse_args()
     if opts.action=='prepare-budget':
@@ -99,7 +100,7 @@ def main():
         store_key()
         print('Private project key saved. Enrollment is separate.')
     else:
-        enroll(opts.project,opts.max_daily_calls,opts.daily_limit_cents,opts.expires_utc,opts.ledger_id)
+        enroll(opts.project,opts.max_daily_calls,opts.daily_limit_cents,opts.expires_utc,opts.ledger_id,monthly_limit_cents=opts.monthly_limit_cents)
         print('Explicit provider policy saved. No API request was made.')
 
 

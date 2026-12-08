@@ -69,7 +69,7 @@ def local_completion(body):
         conn.close()
 
 
-def prepare(lead_id, streams, since, verified_refs):
+def prepare(lead_id, streams, since, verified_refs, *, max_bytes=MAX_REQUEST):
     """Only explicit roles and previously identity-verified rows may enter the private request."""
     if not uuid_text(lead_id) or verified_refs is None or set(streams) != {'calls', 'messages', 'notes'}:
         raise ValueError('incomplete_identity_or_source_scope')
@@ -124,7 +124,7 @@ def prepare(lead_id, streams, since, verified_refs):
             if not isinstance(body, str) or not body.strip():
                 raise ValueError('native_text_missing')
             raw_size += len(body.encode('utf-8'))
-            if raw_size > MAX_REQUEST:
+            if raw_size > max_bytes:
                 raise ValueError('source_window_exceeds_budget')
             if kind == 'calls':
                 spoken = []

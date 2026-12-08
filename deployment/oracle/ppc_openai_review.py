@@ -1,5 +1,6 @@
 """Disabled-by-default advisory review through FHB's separately authorized OpenAI API project."""
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import http.client
@@ -10,7 +11,7 @@ import re
 import sqlite3
 import stat
 
-from ppc_semantic_review import MAX_REPLY, MAX_REQUEST, STAGES, SYSTEM, UNRESOLVED, evaluate, known_reason, prepare, result
+from ppc_semantic_review import MAX_REPLY, STAGES, SYSTEM, UNRESOLVED, evaluate, known_reason, prepare, result
 
 CREDENTIALS = Path('/run/credentials/fhb-ppc-nightly.service')
 KEY = CREDENTIALS / 'ppc-openai-project'
@@ -18,13 +19,14 @@ POLICY = CREDENTIALS / 'ppc-openai-enrollment'
 LEDGER = Path('/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading/openai-budget.sqlite')
 MODEL = 'gpt-6.1-terra'
 OUTPUT_LIMIT = 1024
+MAX_REQUEST = 96 * 1024
 # Conservative planning allowances, in USD per one million tokens. Billing is provider-side.
 INPUT_RATE = 4
 OUTPUT_RATE = 10
 MASK = '[private detail]'
 IDENTIFIER = re.compile(r'https?://[^\s<>]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?<!\w)(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}(?!\w)|(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)', re.I)
 POLICY_FIELDS = {'schema','enabled','provider','model','project','allow_private_transcript_text',
-                 'daily_limit_cents','max_daily_calls','expires_utc','ledger_id'}
+                 'daily_limit_cents','monthly_limit_cents','max_daily_calls','expires_utc','ledger_id'}
 
 
 def private_bytes(path, limit):
@@ -43,16 +45,18 @@ def private_bytes(path, limit):
 def checked_policy(policy):
     now = datetime.now(timezone.utc)
     if (not isinstance(policy,dict) or set(policy) != POLICY_FIELDS or type(policy['schema']) is not int
-            or policy['schema'] != 1 or policy['enabled'] is not True or policy['provider'] != 'openai-api'
+            or policy['schema'] != 2 or policy['enabled'] is not True or policy['provider'] != 'openai-api'
             or policy['allow_private_transcript_text'] is not True or policy['model'] != MODEL
             or not re.fullmatch(r'proj_[A-Za-z0-9_-]{6,128}',policy['project'])
             or not re.fullmatch(r'[0-9a-f]{32}',policy['ledger_id'])
-            or type(policy['daily_limit_cents']) is not int or not 1 <= policy['daily_limit_cents'] <= 100
-            or type(policy['max_daily_calls']) is not int or not 1 <= policy['max_daily_calls'] <= 4):
+            or (policy['max_daily_calls'] is not None and
+                (type(policy['max_daily_calls']) is not int or policy['max_daily_calls'] <= 0))
+            or any(type(policy[k]) is not int or policy[k] <= 0 for k in ('daily_limit_cents','monthly_limit_cents'))):
         raise ValueError('invalid_enrollment')
-    expires = datetime.fromisoformat(policy['expires_utc'].replace('Z','+00:00'))
-    if expires.tzinfo is None or expires.utcoffset().total_seconds()!=0 or not 0 < (expires-now).total_seconds() <= 31*86400:
-        raise ValueError('expired_enrollment')
+    if policy['expires_utc'] is not None:
+        expires = datetime.fromisoformat(policy['expires_utc'].replace('Z','+00:00'))
+        if expires.tzinfo is None or expires.utcoffset().total_seconds() != 0 or expires <= now:
+            raise ValueError('expired_enrollment')
     return policy
 
 
@@ -116,9 +120,80 @@ def reserve(ledger, policy, ident, request_bytes):
             if db.execute('SELECT 1 FROM sends WHERE request_hash=?',(ident,)).fetchone():
                 raise ValueError('already_reserved')
             count,spent = db.execute('SELECT count(*),coalesce(sum(micro_usd),0) FROM sends WHERE day=?',(day,)).fetchone()
-            if count >= policy['max_daily_calls'] or spent+estimate > policy['daily_limit_cents']*10000:
+            month_spent=db.execute('SELECT coalesce(sum(micro_usd),0) FROM sends WHERE day>=? AND day<=?',
+                                  (day[:7]+'-01',day)).fetchone()[0]
+            if month_spent+estimate > policy['monthly_limit_cents']*10000:
+                raise ValueError('monthly_budget_exhausted')
+            if ((policy['max_daily_calls'] is not None and count >= policy['max_daily_calls']) or
+                    spent+estimate > policy['daily_limit_cents']*10000):
                 raise ValueError('daily_budget_exhausted')
             db.execute('INSERT INTO sends VALUES(?,?,?)',(ident,day,estimate))
+
+
+def canonical(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+
+def context_for(policy):
+    return {'provider':policy['provider'],'model':policy['model'],'project':policy['project'],
+            'ledger_id':policy['ledger_id'],'policy_sha256':canonical(policy)}
+
+
+@dataclass(frozen=True)
+class TransportResponse:
+    payload: dict
+    request_id: str
+    response_hash: str
+    received_at: str
+
+
+def persist_success(ledger, receipt, review):
+    with closing(sqlite3.connect(ledger.resolve().as_uri()+'?mode=rw',uri=True,timeout=5)) as db:
+        db.execute('PRAGMA synchronous=FULL')
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute('SELECT 1 FROM sends WHERE request_hash=?',(receipt['scope_sha256'],)).fetchone():
+                raise ValueError('budget_ledger_unavailable')
+            db.execute('CREATE TABLE IF NOT EXISTS successful(request_hash TEXT PRIMARY KEY, receipt_sha256 TEXT NOT NULL, review_json TEXT NOT NULL)')
+            db.execute('INSERT INTO successful VALUES(?,?,?)',(receipt['scope_sha256'],canonical(receipt),
+                       json.dumps({**review,'provider_receipt':receipt},separators=(',',':'))))
+
+
+def cached(ledger, ident, context):
+    try:
+        with closing(sqlite3.connect(ledger.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='successful'").fetchone():
+                return None
+            value=db.execute('SELECT review_json FROM successful WHERE request_hash=?',(ident,)).fetchone()
+        if value:
+            saved=json.loads(value[0])
+            if verify_provider_receipt(saved,context,ledger):
+                return saved
+    except (ValueError,TypeError,KeyError,OSError,sqlite3.Error):
+        pass
+    return None
+
+
+def verify_provider_receipt(review, context, ledger=LEDGER):
+    try:
+        record=review['provider_receipt']
+        bare={k:review[k] for k in ('status','reason','suggested_stage','citations')}
+        if not context or any(record[k]!=v for k,v in context.items()) or record['analysis_sha256']!=canonical(bare):
+            return False
+        if (not re.fullmatch(r'resp_[A-Za-z0-9_-]+',record['response_id'])
+                or not re.fullmatch(r'req[_-][A-Za-z0-9_-]+',record['http_request_id'])
+                or not all(re.fullmatch('[0-9a-f]{64}',record[k]) for k in
+                           ('request_sha256','scope_sha256','response_sha256','analysis_sha256'))):
+            return False
+        if ledger.is_symlink() or not ledger.is_file() or ledger.stat().st_mode & 0o077:
+            return False
+        with closing(sqlite3.connect(ledger.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+            hit=db.execute('SELECT 1 FROM successful JOIN sends USING(request_hash) JOIN enrollment ON id=? '
+                           'WHERE request_hash=? AND receipt_sha256=?',
+                           (context['ledger_id'],record['scope_sha256'],canonical(record))).fetchone()
+            return hit is not None
+    except (KeyError,TypeError,ValueError,sqlite3.Error,OSError,AttributeError):
+        return False
 
 
 def send(body, key, project):
@@ -132,7 +207,13 @@ def send(body, key, project):
         data=reply.read(MAX_REPLY+1)
         if len(data)>MAX_REPLY:
             raise ValueError('model_response_too_large')
-        return json.loads(data)
+        request_id=reply.getheader('x-request-id','')
+        if not re.fullmatch(r'req[_-][A-Za-z0-9_-]+',request_id):
+            raise ValueError('invalid_provider_response')
+        obj=json.loads(data)
+        if not isinstance(obj,dict) or not re.fullmatch(r'resp_[A-Za-z0-9_-]+',obj.get('id','')):
+            raise ValueError('invalid_provider_response')
+        return TransportResponse(obj,request_id,hashlib.sha256(data).hexdigest(),datetime.now(timezone.utc).isoformat())
     finally:
         conn.close()
 
@@ -167,26 +248,53 @@ class OpenAISemanticReviewer:
     def from_enrollment(cls):
         return cls()
 
+    def release_context(self):
+        try:
+            policy=checked_policy(json.loads(private_bytes(self.policy_path,4096)))
+            project_key(self.key_path)
+            if self.ledger.is_symlink() or not self.ledger.is_file() or self.ledger.stat().st_mode & 0o077:
+                return None
+            with closing(sqlite3.connect(self.ledger.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+                if db.execute('SELECT id FROM enrollment').fetchall()!=[(policy['ledger_id'],)]:
+                    return None
+            return context_for(policy)
+        except (OSError,KeyError,TypeError,ValueError,AttributeError,sqlite3.Error):
+            return None
+
     def review(self,lead_id,streams,since,*,verified_refs=None):
         try:
             try:
                 policy = checked_policy(json.loads(private_bytes(self.policy_path,4096)))
             except FileNotFoundError:
                 return result('coverage_gap','not_enrolled')
-            turns,originals,times=prepare(lead_id,streams,since,verified_refs)
+            turns,originals,times=prepare(lead_id,streams,since,verified_refs,max_bytes=MAX_REQUEST)
             body,lookup=request_body(turns)
             key=project_key(self.key_path)
             # Bind retries to the native sources as well as the approved project and request.
             ident=hashlib.sha256(body+json.dumps([policy['project'],lead_id,sorted(originals.items())],
                                                  separators=(',',':')).encode()).hexdigest()
+            previous=cached(self.ledger,ident,context_for(policy))
+            if previous is not None:
+                return previous
             reserve(self.ledger,policy,ident,len(body))
         except sqlite3.Error:
             return result('coverage_gap','budget_ledger_unavailable')
         except (ValueError,OSError,TypeError,KeyError,AttributeError) as exc:
             return result('coverage_gap',safe_reason(exc,'invalid_enrollment_or_source'))
         try:
-            answer=provider_answer(send(body,key,policy['project']),lookup)
-            return evaluate(answer,turns,originals,times)
+            wire=send(body,key,policy['project'])
+            live=isinstance(wire,TransportResponse)
+            answer=provider_answer(wire.payload if live else wire,lookup)
+            review=evaluate(answer,turns,originals,times)
+            if live:
+                receipt={**context_for(policy),'response_id':wire.payload['id'],'http_request_id':wire.request_id,
+                         'request_sha256':hashlib.sha256(body).hexdigest(),'scope_sha256':ident,
+                         'response_sha256':wire.response_hash,'analysis_sha256':canonical(review),'observed_at':wire.received_at}
+                persist_success(self.ledger,receipt,review)
+                review['provider_receipt']=receipt
+            return review
+        except sqlite3.Error:
+            return result('coverage_gap','budget_ledger_unavailable')
         except (OSError,http.client.HTTPException):
             return result('coverage_gap','provider_unavailable')
         except (ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
@@ -195,7 +303,7 @@ class OpenAISemanticReviewer:
 
 def safe_reason(error, fallback):
     external = {'invalid_enrollment','expired_enrollment','project_key_missing','project_key_invalid',
-                'budget_ledger_unavailable','already_reserved','daily_budget_exhausted','provider_request_failed',
+                'budget_ledger_unavailable','already_reserved','daily_budget_exhausted','monthly_budget_exhausted','provider_request_failed',
                 'invalid_provider_response'}
     reason=str(error)
     return reason if reason in external else known_reason(error, fallback)
