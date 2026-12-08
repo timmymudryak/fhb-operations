@@ -73,16 +73,21 @@ def events(read,lid):
     return stream
 
 
-def match_seller(read,person,profile,binding,inquiry,unique,source):
+def match_seller(read,person,profile,binding,inquiry,unique,source,opportunity_created=None):
     gap=identity_gap(person,profile,binding,inquiry,unique)
     if gap!="historical identity known but original inquiry minute is uncorroborated" or norm(source)!="ppc call":
         return gap,None
     lid=profile["lead_id"];when=time_at(inquiry).replace(second=0,microsecond=0)
     matches=[]
+    origin=(binding or {}).get("original_inbound_call") or {}
+    pinned=(origin.get("opportunity_created") and opportunity_created and
+            time_at(origin["opportunity_created"])==time_at(opportunity_created)==time_at(inquiry) and
+            origin.get("native_created")==profile["lead"].get("created_at"))
     for call in rows(read,"calls",{"lead_id":lid}):
         if (call.get("direction")=="inbound" and phone(call.get("fromE164"))==phone(person.get("phone"))
                 and attributed(profile,lid,call,call.get("fromE164")) and call.get("startedAt")
-                and time_at(call["startedAt"]).replace(second=0,microsecond=0)==when):
+                and (time_at(call["startedAt"]).replace(second=0,microsecond=0)==when or
+                     (pinned and call["id"]==origin.get("id") and call["startedAt"]==origin.get("at")))):
             matches.append(call["id"])
     return (None,matches[0]) if len(matches)==1 else (gap,None)
 
@@ -138,7 +143,7 @@ def check_write(api,read,ctx,folder,intents,workflow_review):
     contact=api.contact(cid)
     current_sellers={r["id"] for r in rows(read,"leads",{"phone":contact["phone"],"archived":"any"})} if phone(contact.get("phone")) else set()
     current_unique=current_sellers=={lid}
-    gap,inquiry_ref=match_seller(read,contact,live,ctx.get("binding"),ctx.get("inquiry"),current_unique,ctx.get("source"))
+    gap,inquiry_ref=match_seller(read,contact,live,ctx.get("binding"),ctx.get("inquiry"),current_unique,ctx.get("source"),existing.get("createdAt"))
     if lid not in current_sellers or current_unique!=ctx.get("unique",False) or protected(live) or gap or inquiry_ref!=ctx.get("inquiry_ref"):
         return "protected or changed identity on fresh read"
     fresh=events(read,lid)
@@ -296,7 +301,7 @@ def run(api,read,folder,now,reviewers=None):
             binding=prior_index.get("identities",{}).get(oid)
             inquiry=baseline.get("inquiry")
             unique=(len(phone_index.get(phone(person.get("phone")),set()))==1)
-            checks={p["lead_id"]:match_seller(read,person,p,binding,inquiry,unique,opp.get("source")) for p in profiles}
+            checks={p["lead_id"]:match_seller(read,person,p,binding,inquiry,phone_index.get(primary_phone,set())=={p["lead_id"]},opp.get("source"),opp.get("createdAt")) for p in profiles}
             matches=[p for p in profiles if checks[p["lead_id"]][0] is None]
             if len(matches)!=1 or (baseline.get("lead") and matches[0]["lead_id"]!=baseline["lead"]):
                 preferred=next((p for p in profiles if p["lead_id"]==baseline.get("lead")),None)

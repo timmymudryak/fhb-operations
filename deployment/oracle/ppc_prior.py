@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 import tarfile
 from daily_evidence import atomic
-from ppc_decisions import classify,norm,street
+from ppc_decisions import classify,norm,street,time_at
+from field_evidence import attributed
 from ppc_outcomes import dialogue,turns
 
 FOLDER=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
@@ -39,6 +40,21 @@ def derive():
             if not (lid and seller.get("id") and profile.get("lead",{}).get("id")==lid and phone_ok):
                 continue
             result[oid]={"ghl_contact":c0["Contact ID"],"leo_lead":lid,"leo_contact":seller["id"],"source_phone_sha":digest(phone.encode())}
+            # The native call must have created the original lead, with that seller's
+            # phone and native IDs, before its original PPC opportunity was recorded.
+            if norm(c0.get("source"))=="ppc call" and row.get("inquiry")==c0.get("Created on") and profile["lead"].get("created_at"):
+                archive_calls={c["id"]:c for block in (info.get("deepCalls",{}).get(lid,{}),exception["source"].get(lid,{}).get("calls",{}))
+                               for c in block.get("calls",[])}
+                matching=[]
+                for c in archive_calls.values():
+                    if c.get("direction")!="inbound" or not c.get("startedAt") or not attributed(profile,lid,c,c.get("fromE164")):
+                        continue
+                    if str(c.get("fromE164",""))[-10:]!=phone:continue
+                    started=time_at(c["startedAt"])
+                    if (abs((started-time_at(profile["lead"]["created_at"])).total_seconds())<=1 and
+                            0<=(time_at(row["inquiry"])-started).total_seconds()<=90):
+                        matching.append({"id":c["id"],"at":c["startedAt"],"native_created":profile["lead"]["created_at"],"opportunity_created":c0["Created on"]})
+                if len(matching)==1:result[oid]["original_inbound_call"]=matching[0]
         for item in decisions:
             # A documented historic email disagreement may carry forward only for the
             # exact same IDs, phone, property and unchanged pair of original emails.

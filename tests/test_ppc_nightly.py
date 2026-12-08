@@ -270,6 +270,23 @@ class PPC(unittest.TestCase):
         call["fromE164"]="+15554445555"
         self.assertIsNotNone(match_seller(read,c,p,b,DATE,True,"PPC Call")[0])
 
+    def test_original_native_call_crossing_minute_requires_all_pinned_ids_and_dates(self):
+        from ppc_nightly import match_seller
+        import hashlib
+        p=sample_profile();p["lead"]["created_at"]="2026-12-07T20:59:11.250Z"
+        c={**customer(),"email":"","address1":""}
+        original="2026-12-07T21:00:25Z"
+        call={"id":"archived-call","leadId":LID,"contactId":CID,"direction":"inbound","fromE164":PHONE,
+              "startedAt":"2026-12-07T20:59:11.140Z"}
+        binding={"ghl_contact":c["id"],"leo_lead":LID,"leo_contact":CID,"source_phone_sha":hashlib.sha256(b"5552223333").hexdigest(),
+                 "original_inbound_call":{"id":call["id"],"at":call["startedAt"],"native_created":p["lead"]["created_at"],"opportunity_created":original}}
+        def read(kind,args):return {"calls":[call],"next_cursor":None}
+        self.assertEqual(match_seller(read,c,p,binding,original,True,"PPC Call",original),(None,call["id"]))
+        for edited in ({"id":"replacement"},{"at":"2026-12-07T20:59:20Z"},{"native_created":None},{"opportunity_created":None}):
+            changed={**binding,"original_inbound_call":{**binding["original_inbound_call"],**edited}}
+            self.assertIsNotNone(match_seller(read,c,p,changed,original,True,"PPC Call",original)[0])
+        self.assertIsNotNone(match_seller(read,c,p,binding,original,False,"PPC Call",original)[0])
+
     def test_semantic_proposal_cannot_release_a_stage_or_owner_alert(self):
         with tempfile.TemporaryDirectory() as td:
             folder=Path(td);api=Vendor();base=reader();now=datetime(2026,12,8,tzinfo=timezone.utc)
