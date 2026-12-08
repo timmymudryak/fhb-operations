@@ -34,6 +34,11 @@ def check(folder,age,key):
                 raise ValueError("Recovered PPC member differs")
     if sum(r["bytes"] for r in entries)!=receipt["source_bytes"]:
         raise ValueError("Recovered PPC source size differs")
+    prior=folder/"ppc-prior.json"
+    if prior.is_file():
+        reviewed=json.loads(prior.read_bytes())
+        if reviewed.get("archive")!=receipt["archive_sha256"] or len(reviewed["prior_unresolved"])!=23:
+            raise ValueError("Historical decision index differs from the verified archive")
     return len(index)
 
 if __name__=="__main__":
@@ -45,3 +50,10 @@ if __name__=="__main__":
         n=check(args.folder,args.age,args.identity)
         with args.summary.open("a") as out:
             print(f"Restored the encrypted PPC handoff and verified the individual checksums of all {n} source files.",file=out)
+            h=args.folder/"health.json"
+            if h.is_file():
+                health=json.loads(h.read_bytes())
+                if health.get("state") in {"access_blocked","failed"}:
+                    print("PPC grading needs administrator attention. Open the authenticated Oracle owner view for details.",file=out)
+                elif isinstance(health.get("new_or_changed"),int) and health["new_or_changed"]>0:
+                    print(f"PPC grading has {health['new_or_changed']} new or changed unresolved cases. Open the authenticated Oracle owner view for details.",file=out)

@@ -72,7 +72,7 @@ PORTFOLIO_JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?
                                r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition|reason_for_selling))"
                                r"\.json|review-required\.json")
 NIGHTLY = re.compile(r"(?:last-complete|health)\.json|\d{4}-\d{2}-\d{2}\.[1-9]\d*\.(?:json\.gz|error\.json)")
-PPC = re.compile(r"initial-checkpoint\.tar\.age|initial-receipt\.json|baseline\.json|state\.json|unresolved\.json|intent\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age")
+PPC = re.compile(r"opportunity-20261201\.json\.cloud\.age|openai-budget\.verified\.sqlite|initial-checkpoint\.tar\.age|initial-receipt\.json|baseline\.json|ppc-prior\.json|slack-alerts\.json|identity-(?:initial|coverage)\.json|state\.json|health\.json|unresolved\.json|intent\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age")
 PREFIX = "oracle-state/cloud-jobs/"
 
 def is_age_file(path):
@@ -127,6 +127,20 @@ def evidence_manifest(cloud):
             manifest["ppc-grading/baseline.json"]!=ppc_receipt["baseline_sha256"] or
             not is_age_file(ppc/"initial-checkpoint.tar.age")):
             raise ValueError("PPC source handoff differs from the verified import")
+    ppc_state=ppc/"state.json"
+    if ppc_state in paths:
+        summary=json.loads(ppc_state.read_text())
+        run_name=summary["receipt"]
+        if (not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age",run_name)
+                or "ppc-grading/"+run_name not in manifest or not is_age_file(ppc/run_name)):
+            raise ValueError("PPC grading is missing its sealed run receipt")
+        gates=[summary,*summary.get("semantic_gates",{}).values()]
+        for proof in (gate.get(name) for gate in gates for name in ("dry_run","pilot")):
+            if proof and (not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age",proof["receipt"])
+                          or not re.fullmatch(r"[0-9a-f]{64}",proof["sha256"])
+                          or manifest.get("ppc-grading/"+proof["receipt"])!=proof["sha256"]
+                          or not is_age_file(ppc/proof["receipt"])):
+                raise ValueError("PPC release evidence is unavailable or changed")
     nightly=cloud/"nightly-portfolio/last-complete.json"
     if nightly in paths:
         receipt=json.loads(nightly.read_text())

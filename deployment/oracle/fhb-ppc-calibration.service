@@ -1,0 +1,28 @@
+[Unit]
+Description=Verify approved PPC model grades against the sealed historical examples
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/fhb-ppc-calibration/approval.json
+ConditionPathExists=/etc/credstore/ppc-openai-enrollment
+ConditionPathExists=/etc/credstore/ppc-openai-project
+ConditionPathExists=/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading/openai-budget.sqlite
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+WorkingDirectory=/opt/fhb/ppc-calibration
+ExecStart=/usr/bin/python3 -I -B /opt/fhb/ppc-calibration/ppc_calibration.py run-enrolled
+TimeoutStartSec=12min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/fhb-ppc-calibration /srv/fhb/system/runtime-state/cloud-jobs/ppc-grading
+InaccessiblePaths=-/srv/fhb/scheduler -/etc/fhb -/srv/fhb/keys/ghl-ppc -/srv/fhb/keys/leo-read -/srv/fhb/keys/leo-write -/srv/fhb/keys/leo-showings -/srv/fhb/keys/leo-tc-identity.json -/srv/fhb/keys/leo-tc-password -/srv/fhb/keys/slack-underwriting-read -/srv/fhb/keys/slack-operations-user.disabled

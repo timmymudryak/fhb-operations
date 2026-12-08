@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry material PPC owner alerts in Tim's private Slack conversation
+
+[Timer]
+OnCalendar=*-*-* *:0/2:15
+Persistent=true
+AccuracySec=10
+Unit=fhb-ppc-alert.service
+
+[Install]
+WantedBy=timers.target
