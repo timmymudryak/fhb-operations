@@ -174,9 +174,9 @@ class PPC(unittest.TestCase):
     def test_spoken_roles_and_third_party_sale(self):
         from ppc_outcomes import turns,outside_sale
         words="Speaker 2: This is Ben with Fast Home Buyer.\nSpeaker 1: Hello.\nSpeaker 2: You were under contract with another company.\nSpeaker 1: Yes, we already sold the house and we already moved out."
-        self.assertTrue(outside_sale(turns(words)))
-        self.assertFalse(outside_sale(turns(words.replace("This is Ben with Fast Home Buyer.","Hello."))))
-        self.assertFalse(outside_sale(turns(words+"\nSpeaker 1: Actually that contract fell through.")))
+        self.assertTrue(outside_sale(turns(words),allow_implicit_subject=True))
+        self.assertFalse(outside_sale(turns(words.replace("This is Ben with Fast Home Buyer.","Hello.")),allow_implicit_subject=True))
+        self.assertFalse(outside_sale(turns(words+"\nSpeaker 1: Actually that contract fell through."),allow_implicit_subject=True))
     def test_human_offer_receipt_must_match_qualified_original(self):
         from ppc_outcomes import documented_rejection
         p=sample_profile();p["lead"].update(temperature="cold",offer_amount_at=DATE,offer_type="novation",offer_amount="120000.00")
@@ -212,8 +212,16 @@ class PPC(unittest.TestCase):
                 "I did not sell it. I already sold my mother's property to another company.",
                 "I already sold my house to another company. We met at 902 Another Road."):
             with self.subTest(words=words):
-                self.assertFalse(outside_sale([prompt,("seller",words)],"123 Example Rd"))
+                self.assertFalse(outside_sale([prompt,("seller",words)],"123 Example Rd",True))
         self.assertFalse(outside_sale([("seller","I already sold my house to another company.")],"123 Example Rd"))
+
+    def test_disambiguate_same_number_or_rep_personal_sale(self):
+        from ppc_outcomes import outside_sale
+        sold=("seller","We already sold our house to another company.")
+        self.assertFalse(outside_sale([("rep","I own 123 Redwood Road."),sold],"123 Birch Rd",True))
+        self.assertFalse(outside_sale([("rep","I was under contract with another company."),sold],"123 Birch Rd",True))
+        self.assertFalse(outside_sale([("rep","You were under contract with another company."),sold],"123 Birch Rd",False))
+        self.assertTrue(outside_sale([("rep","I am following up on 123 Birch Road."),sold],"123 Birch Rd"))
 
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")

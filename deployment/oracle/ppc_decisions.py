@@ -163,7 +163,7 @@ def attorney_listing_plans(messages,profile,lid):
     return targets
 
 
-def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
+def classify(profile,streams,since,stage,known_unresolved=False,revised=(),implicit_subject=False):
     """Only an exact dated disposition or unqualified first-person outcome qualifies."""
     lid=profile["lead_id"]; facts=[]; unanswered=[]; had_contact=False
     future_listing=attorney_listing_plans(streams["messages"],profile,lid)
@@ -216,7 +216,11 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
             target=seller_target(seller[-1]) if seller else None
             if any(seller_target(line)!=target and not re.fullmatch(r"(?:hello|hi|yes|no|okay|ok|thank you)[.! ]*",line,re.I) for line in seller[:-1]):
                 target=None
-            if outside_sale(spoken,profile.get("property_street") or profile["lead"].get("property_line1")):
+            subject=profile.get("property_street") or profile["lead"].get("property_line1") or ""
+            unit=profile["lead"].get("property_unit")
+            if unit and str(unit).lower() not in subject.lower().split():
+                subject+=" unit "+str(unit)
+            if outside_sale(spoken,subject,implicit_subject):
                 target="Bust"
             facts.append((at,target,"call",call["id"]))
     recent=sorted([f for f in facts if since is None or f[0]>since or f[3] in revised],

@@ -273,7 +273,7 @@ def run(api,read,folder,now):
                 original_unclear=True
                 if opp.get("lastStageChangeAt"):
                     bound=max(bound,time_at(opp["lastStageChangeAt"])) if bound else time_at(opp["lastStageChangeAt"])
-            dest,reason,refs=classify(profile,stream,bound,stage,original_unclear,revised)
+            dest,reason,refs=classify(profile,stream,bound,stage,original_unclear,revised,implicit_subject=unique)
             row.update(leo_id=lid,proposed=dest,reason=reason,refs=[list(ref) for ref in refs])
             if not dest:
                 why=reason

@@ -75,16 +75,20 @@ def turns(transcript):
     if len(introducers)!=1:return []
     return [("rep" if role in introducers else "seller",txt) for role,txt in rows]
 
-def outside_sale(rows,property_street=None):
-    # A pinned CRM contact can discuss more than one property, or relay someone else's sale.
+def outside_sale(rows,property_street=None,allow_implicit_subject=False):
+    """Bind external sale testimony to the current property and a confirmed speaker."""
     all_words=" ".join(t for _,t in rows).lower().replace("’","'")
-    exclusions=r"\b(?:another|other|different|second|previous|former|first|rental|next) (?:property|properties|house|home|address)|\b(?:my|our|the) (?:friend|relative|mother|father|son|daughter|neighbor|client|brother|sister|cousin|parents?)['’]s? (?:property|house|home)|\b(?:referral|hypothetically|hypothetical|suppos(?:e|ing)|for example|last year|years? ago|used to (?:own|live))\b"
+    exclusions=r"\b(?:another|other|different|second|previous|former|first|rental|next) (?:one|place|property|properties|house|home|address)|\b(?:calling|asking) about (?:the one|the place)|\b(?:my|our|the) (?:friend|relative|mother|father|son|daughter|neighbor|client|brother|sister|cousin|parents?)['’]s? (?:property|house|home)|\b(?:referral|hypothetically|hypothetical|suppos(?:e|ing)|for example|last year|years? ago|used to (?:own|live))\b"
     if re.search(exclusions,all_words) or re.search(r"\b(?:if|might|would|could|didn't|did not|haven't|have not|never|not yet)\b.{0,28}\b(?:sold|sell|moved out)\b",all_words):
         return False
-    # Specific street numbers in the call must not contradict the matched subject.
-    numbers=re.findall(r"\b(\d{1,6}) (?:[a-z]+ ){1,4}(?:street|st|road|rd|drive|dr|lane|ln|avenue|ave|court|ct|way)\b",all_words)
-    number=re.match(r"^\s*(\d+)\b",property_street or "")
-    if numbers and (not number or any(n!=number[1] for n in numbers)):
+    aliases={"street":"st","road":"rd","drive":"dr","lane":"ln","avenue":"ave","court":"ct","boulevard":"blvd","circle":"cir","place":"pl","terrace":"ter","apartment":"unit","apt":"unit","north":"n","south":"s","east":"e","west":"w"}
+    def canonical(text):
+        return " ".join(aliases.get(token,token) for token in re.findall(r"[a-z0-9]+",text.lower().replace("#"," unit ")))
+    ending=r"(?:street|st|road|rd|drive|dr|lane|ln|avenue|ave|court|ct|boulevard|blvd|circle|cir|place|pl|terrace|ter|way)"
+    address_pattern=r"\b\d{1,6} (?:[a-z0-9]+ ){1,5}?"+ending+r"\b(?:\.? (?:north|south|east|west|n|s|e|w)\b)?(?:[ ,]+(?:unit|apt|apartment|#)\s*[a-z0-9-]+)?"
+    mentioned=re.findall(address_pattern,all_words)
+    subject=canonical(property_street or "")
+    if mentioned and (not subject or any(canonical(addr)!=subject for addr in mentioned)):
         return False
     for i,(role,direct) in enumerate(rows):
         if role!="seller":continue
@@ -92,12 +96,12 @@ def outside_sale(rows,property_street=None):
         if not re.search(r"\b(?:we|i) (?:already |just |have already )?sold (?:the |my |our )?(?:house|home|property|it)\b",text):
             continue
         previous=" ".join(t.lower() for r,t in rows[max(0,i-3):i] if r=="rep")
-        followup=re.search(r"\b(?:under contract|signed) with (?:an? )?(?:another|different|other) (?:company|buyer|investor)\b",previous)
-        if not (followup or (number and number[1] in numbers)):
+        followup=re.search(r"\b(?:you(?: guys)? (?:were|are|had been)|(?:were|are) you(?: guys)?) (?:already )?under contract with (?:an? )?(?:another|different|other) (?:company|buyer|investor)\b",previous)
+        explicit=any(canonical(addr)==subject for addr in mentioned)
+        if not explicit and not (allow_implicit_subject and followup):
             continue
         if not (re.search(r"\b(?:to|with) (?:an? )?(?:other|different|another) (?:company|buyer|investor)\b",text)
-                or (re.search(r"\b(?:under contract|signed) with (?:an? )?(?:another|different|other) (?:company|buyer|investor)\b",previous)
-                    and re.search(r"\b(?:already )?moved out\b",text))):
+                or (followup and re.search(r"\b(?:already )?moved out\b",text))):
             continue
         rest=" ".join(t for _,t in rows[i:])
         if not re.search(r"\b(?:fell through|back on (?:the )?market|cancelled|canceled|did not sell|didn't sell|hasn't sold|not sure|maybe|might sell)\b",rest,re.I):

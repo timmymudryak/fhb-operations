@@ -44,7 +44,7 @@ def derive():
             if item["result"]!="moved_verified":continue
             raw=exception["source"][item["leoId"]]
             stream={k:raw[k][k] for k in ("messages","calls","notes")}
-            proposed,reason,refs=classify(raw["detail"],stream,None,item["from"])
+            proposed,reason,refs=classify(raw["detail"],stream,None,item["from"],implicit_subject=True)
             if proposed and proposed!=item["to"]:
                 raise ValueError("Parser contradicts a verified original primary-evidence decision")
             acceptance[item["ghlId"]]={"leo_id":item["leoId"],"verified_stage":item["to"],"rule_reproduced":proposed==item["to"],
