@@ -196,6 +196,9 @@ def run_live():
     context=reviewer.release_context()
     a=checked_approval(context)
     case_list=cases.historical_cases()+cases.synthetic_cases()
+    # Prove connectivity with the small real carrier/diarization control first.
+    # Every required case still must pass independently before any grade can release.
+    case_list.sort(key=lambda c:c["name"]!="carrier-and-mislabeled-rep")
     source_digests={c['name']:evidence_digest(c) for c in case_list}
     header={'schema':1,'approval_sha256':api.canonical(a),'archive_sha256':cases.ARCHIVE_SHA,'rubric_sha256':cases.sha(api.grading_rubric()),'code':code_hashes(),
             'source_digests':source_digests}

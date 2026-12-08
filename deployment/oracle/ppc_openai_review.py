@@ -163,21 +163,54 @@ class DefiniteRejection(ValueError):
     """The official endpoint rejected the request before creating a response."""
 
 
-def reject(ledger, ledger_id, ident, reason):
+def rejected_response(reply):
+    reason=REJECTED[reply.status]
+    details={"status":reply.status}
+    try:
+        error=(json.loads(reply.read(16384)).get("error") or {})
+    except (TypeError,AttributeError,ValueError):
+        error={}
+    message=str(error.get("message",""))[:3000].lower() if isinstance(error,dict) else ""
+    code=str(error.get("code") or error.get("type") or "") if isinstance(error,dict) else ""
+    if code in {"insufficient_quota","billing_not_active","billing_hard_limit_reached","rate_limit_exceeded",
+                "model_not_found","invalid_api_key","invalid_request_error","permission_denied"}:
+        details["error_category"]=code
+    if reply.status==429 and (code in {"insufficient_quota","billing_not_active","billing_hard_limit_reached"}
+                              or re.search(r"exceeded your current quota|check your plan and billing|insufficient credits",message)):
+        reason="provider_quota_unavailable"
+    for name in ("retry-after","x-ratelimit-limit-tokens","x-ratelimit-remaining-tokens","x-ratelimit-limit-requests","x-ratelimit-remaining-requests"):
+        value=str(reply.getheader(name) or "")
+        if re.fullmatch(r"[0-9]{1,9}(?:[.][0-9]{1,3})?",value):
+            details[name]=float(value)
+    for key in ("requested","limit"):
+        m=re.search(r"\b"+key+r"[: ]+([0-9,]{1,10})\b",message)
+        if m:
+            value=m[1].replace(",","")
+            if value.isdigit():details[key]=int(value)
+    err=DefiniteRejection(reason)
+    err.details=details
+    return err
+
+
+def reject(ledger, ledger_id, ident, reason, details=None):
     if reason not in REJECTION_HOLDS:
         raise ValueError("unknown_rejection")
     if delegate_ledger(ledger):
-        return service_ledger("reject",ledger_id,ident,reason)
+        return service_ledger("reject",ledger_id,ident,reason,details)
     if not bound_ledger(ledger,ledger_id):
         raise ValueError("budget_ledger_unavailable")
     now=int(datetime.now(timezone.utc).timestamp())
-    duration=3600 if reason in {"provider_rate_limited","provider_quota_unavailable"} else 1800
+    details=details or {}
+    fallback=60 if reason=="provider_rate_limited" else 3600 if reason=="provider_quota_unavailable" else 1800
+    duration=max(15,min(86400,int(details.get("retry-after",fallback))+1))
     with closing(sqlite3.connect(ledger.resolve().as_uri()+"?mode=rw",uri=True,timeout=5)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("DELETE FROM sends WHERE request_hash=?",(ident,)).rowcount!=1:
             raise ValueError("budget_ledger_unavailable")
         db.execute("CREATE TABLE IF NOT EXISTS rejections(proof TEXT, reason TEXT, at INTEGER, retry_after INTEGER)")
         db.execute("INSERT INTO rejections VALUES(?,?,?,?)",(ident,reason,now,now+duration))
+        db.execute("CREATE TABLE IF NOT EXISTS rejection_details(proof TEXT, at INTEGER, diagnostics TEXT)")
+        db.execute("INSERT INTO rejection_details VALUES(?,?,?)",(ident,now,json.dumps(details,sort_keys=True)))
 
 
 def reserve(ledger, policy, ident, request_bytes):
@@ -197,6 +230,12 @@ def reserve(ledger, policy, ident, request_bytes):
             if binding != [(policy['ledger_id'],)]:
                 raise ValueError('budget_ledger_unavailable')
             if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='rejections'").fetchone():
+                # Prior builds used a fixed one-hour wait for 429 without observing
+                # the retry header. Retest those original unbilled attempts after a minute.
+                db.execute("CREATE TABLE IF NOT EXISTS rejection_details(proof TEXT, at INTEGER, diagnostics TEXT)")
+                db.execute("UPDATE rejections SET retry_after=at+61 WHERE reason='provider_rate_limited' "
+                           "AND retry_after>at+61 AND NOT EXISTS(SELECT 1 FROM rejection_details AS d "
+                           "WHERE d.proof=rejections.proof AND d.at=rejections.at)")
                 limit=db.execute("SELECT reason FROM rejections WHERE retry_after>? ORDER BY at DESC LIMIT 1",
                                  (int(datetime.now(timezone.utc).timestamp()),)).fetchone()
                 if limit:raise ValueError(limit[0])
@@ -290,12 +329,7 @@ def send(body, key, project):
                      'Authorization':'Bearer '+key,'OpenAI-Project':project})
         reply=conn.getresponse()
         if reply.status in REJECTED:
-            reason=REJECTED[reply.status]
-            if reply.status==429:
-                try:code=(json.loads(reply.read(8192)).get("error") or {}).get("code")
-                except (AttributeError,TypeError,ValueError):code=None
-                if code in {"insufficient_quota","billing_not_active","billing_hard_limit_reached"}:reason="provider_quota_unavailable"
-            raise DefiniteRejection(reason)
+            raise rejected_response(reply)
         if reply.status!=200:
             raise ValueError('provider_request_failed')
         data=reply.read(MAX_REPLY+1)
@@ -394,7 +428,7 @@ class OpenAISemanticReviewer:
         except sqlite3.Error:
             return result('coverage_gap','budget_ledger_unavailable')
         except DefiniteRejection as exc:
-            try:reject(self.ledger,policy["ledger_id"],ident,str(exc))
+            try:reject(self.ledger,policy["ledger_id"],ident,str(exc),getattr(exc,"details",None))
             except (sqlite3.Error,OSError,ValueError):return result('coverage_gap','budget_ledger_unavailable')
             return result('coverage_gap',str(exc))
         except (OSError,http.client.HTTPException):
