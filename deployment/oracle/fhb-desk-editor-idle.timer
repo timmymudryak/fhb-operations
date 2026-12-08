@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch editing-session activity while the Oracle n8n editor is in use
+PartOf=fhb-desk-editor.service
+After=fhb-desk-editor.service
+[Timer]
+OnActiveSec=30s
+OnUnitActiveSec=30s
+AccuracySec=1s

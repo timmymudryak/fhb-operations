@@ -1,0 +1,17 @@
+[Unit]
+Description=Release Oracle editor memory after ten minutes without browser activity
+[Service]
+Type=oneshot
+User=fhb-editor
+Group=fhb-editor
+WorkingDirectory=/
+ExecCondition=/usr/bin/python3 -I /usr/local/libexec/fhb-desk-editor-verify.py idle
+ExecStart=+/usr/bin/systemctl --no-block stop fhb-desk-editor.service
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+InaccessiblePaths=/srv/fhb /etc/fhb
+ReadWritePaths=/run/fhb-desk-editor-use
+LimitCORE=0
