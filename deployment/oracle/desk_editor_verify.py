@@ -6,10 +6,10 @@ from pathlib import Path
 import pwd
 import select
 import sqlite3
-import socket
 import subprocess
 import sys
 import tempfile
+import time
 from urllib.request import urlopen
 
 HOST = Path("/srv/fhb")
@@ -63,8 +63,54 @@ def health():
     settings=json.loads(api("/rest/settings"))["data"]
     if readiness.get("status")!="ok" or b"<html" not in api("/").lower():
         raise ValueError("Editing desk not ready")
-    return {"ready":True,"editor_html":True,"n8n_version":settings.get("versionCli"),
+    package = HOST / "repo/runtime/node_modules/n8n/package.json"
+    version = settings.get("versionCli") or json.loads(package.read_text())["version"]
+    return {"ready":True,"editor_html":True,"n8n_version":version,
             "native_owner_signup":settings.get("userManagement",{}).get("showSetupOnFirstLoad")}
+
+
+USE_MARK = Path("/run/fhb-desk-editor-use/last-use")
+IDLE_SECONDS = 10 * 60
+
+
+def record_use():
+    USE_MARK.write_text(str(time.monotonic()))
+
+
+def editor_is_idle():
+    # Count the loopback client side as well, so short requests remain visible
+    # through normal TCP connection teardown after a browser closes its connection.
+    port = f"{5783:04X}"
+    for source in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
+        if not source.exists():
+            continue
+        for row in source.read_text().splitlines()[1:]:
+            _, local, remote, state, *_ = row.split()
+            if state not in {"0A", "07"} and port in (local.rsplit(":", 1)[1], remote.rsplit(":", 1)[1]):
+                record_use()
+                return False
+    try:
+        previous = float(USE_MARK.read_text())
+    except (FileNotFoundError, ValueError):
+        record_use()
+        return False
+    return time.monotonic() - previous >= IDLE_SECONDS
+
+
+def wait_native():
+    # Let systemd finish starting only when the native UI and database are ready.
+    until = time.monotonic() + 15 * 60
+    url = "http://127.0.0.1:5783/healthz/readiness"
+    while time.monotonic() < until:
+        try:
+            with urlopen(url, timeout=4) as response:
+                if response.status == 200 and json.load(response).get("status") == "ok":
+                    record_use()
+                    return {"private_backend_ready":True}
+        except (OSError, ValueError):
+            pass
+        time.sleep(3)
+    raise TimeoutError("The Oracle editor did not become ready during its cold-start window")
 
 
 def native_roundtrip():
@@ -121,28 +167,32 @@ def cli_render():
     if not any(row.split()[4] == str(output) for row in info):
         raise ValueError("The real report output must be shadowed")
     batch = json.loads((exchange / "input/health.json").read_bytes())["batch"]
+    machine = HOST / "system"
+    cfg = {key: Path(value) for key, value in json.loads((machine / "machine.json").read_bytes()).items()}
+    sys.path.insert(0, str(HOST / "repo/scripts"))
+    from restore import installation_variables
+
     with tempfile.TemporaryDirectory(dir=shadow) as temporary:
-        home = Path(temporary) / ".n8n"
-        home.mkdir(mode=0o700)
+        home = Path(temporary) / "n8n-data/.n8n"
+        home.mkdir(mode=0o700, parents=True)
         capture(DATA / "database.sqlite", home / "database.sqlite")
         with (DATA / "config").open() as original:
             if not json.load(original).get("encryptionKey"):
                 raise ValueError("The existing CLI could not load its native settings")
-        with socket.socket() as broker:
-            broker.bind(("127.0.0.1", 0))
-            port = broker.getsockname()[1]
-        env = {"PATH":"/usr/local/bin:/usr/bin:/bin", "HOME":temporary, "N8N_USER_FOLDER":temporary,
-               "N8N_DIAGNOSTICS_ENABLED":"false", "GENERIC_TIMEZONE":"America/Los_Angeles",
-               "N8N_RUNNERS_BROKER_PORT":str(port), "N8N_LISTEN_ADDRESS":"127.0.0.1",
-               "N8N_RESTRICT_FILE_ACCESS_TO":str(exchange)}
-        result = subprocess.run([NODE, CLI, "execute", "--id=FHBHealth0000001"], env=env, cwd=temporary,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=210)
-        if result.returncode:
-            raise RuntimeError("Isolated native CLI render failed with exit "+str(result.returncode))
+        # Use the installed production renderer, including its Oracle timeout and
+        # ephemeral broker. The cloned runtime and the mounted output are private.
+        os.environ.update(installation_variables(cfg), FHB_CLOUD_SYSTEM=str(machine),
+                          FHB_RUNTIME=temporary, PATH="/usr/local/bin:/usr/bin:/bin")
+        sys.path.insert(0, str(Path(cfg["studio"]) / "engine"))
+        from run import n8n
+        started = time.monotonic()
+        n8n("execute", "--id=FHBHealth0000001")
+        seconds = round(time.monotonic() - started, 1)
         report = (output / "health.md").read_text()
         if not report.startswith("<!-- fhb-generated "+batch+" -->\n") or "# Source coverage and freshness\n" not in report:
             raise ValueError("The report failed its native batch or title check")
-    return {"native_cli_render":True,"batch_verified":True,"business_records_written":0}
+    return {"native_cli_render":True,"batch_verified":True,"business_records_written":0,
+            "elapsed_seconds":seconds}
 
 
 def wal_rollover():
@@ -202,6 +252,8 @@ def verify_backup_read():
 
 if __name__=="__main__":
     os.umask(0o077)
+    if sys.argv[1] == "idle":
+        sys.exit(0 if editor_is_idle() else 1)
     if sys.argv[1]=="snapshot":
         with connect(DATA/"database.sqlite") as db:result={"editor":view(db),"scheduler":active_scheduler()}
     elif sys.argv[1]=="backup-read":result=verify_backup_read()
@@ -209,5 +261,6 @@ if __name__=="__main__":
     elif sys.argv[1]=="cli-render":result=cli_render()
     elif sys.argv[1]=="wal-rollover":result=wal_rollover()
     elif sys.argv[1]=="health":result=health()
+    elif sys.argv[1]=="wait-native":result=wait_native()
     else:raise ValueError("Unexpected editor verification mode")
     print(json.dumps(result))

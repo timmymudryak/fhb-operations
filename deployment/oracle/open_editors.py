@@ -35,7 +35,10 @@ def open_editor(app):
                              "-L",f"127.0.0.1:{local}:127.0.0.1:{remote}",host],check=True)
     origin = "http://127.0.0.1:"+str(local)
     if app == "n8n":
-        with urlopen(origin+"/healthz/readiness",timeout=10) as f:
+        print("Opening the private Oracle editor. A cold start can take several minutes.", flush=True)
+        subprocess.run(args+[host, "sudo -n /usr/bin/systemctl start fhb-desk-editor.service"],
+                       check=True, timeout=17*60)
+        with urlopen(origin+"/healthz/readiness",timeout=30) as f:
             if json.load(f).get("status") != "ok":
                 raise RuntimeError("The cloud n8n editor is starting")
         webbrowser.open(origin+"/home/workflows")

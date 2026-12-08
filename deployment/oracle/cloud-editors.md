@@ -2,7 +2,8 @@
 
 Open the [private playbooks](https://github.com/timmymudryak/fhb-operations/tree/main/vault/FHB%20Operations) to edit the Markdown files used by the Obsidian desk. Save on the main branch or merge a reviewed change. Oracle applies incoming playbook edits at its next capture. Competing edits are held with both versions intact. The former desktop vault is a dated copy after cutover.
 
-Use **Open FHB Nucleus** for SOPs, the training library, call recordings and the private report desk. Use **Open n8n** for the native workflow editor. These launchers open a private connection from an enrolled computer to the server. Closing the window or the computer does not affect the jobs. The native editor's first owner chooses their own login once. The editing database and the production scheduler have separate service identities and workflow registers.
+Use **Open FHB Nucleus** for SOPs, the training library, call recordings and the private report desk. Use **Open n8n** for the native workflow editor. These launchers open a private SSH connection from an enrolled computer. The launcher starts n8n over the enrolled SSH connection and waits for its native readiness check. A cold start on the free server can take several minutes. Oracle checks for editor connections every 30 seconds. After ten minutes without an active or recently closed connection, it releases the editor's memory. The five production workflows use their own always-running scheduler, including while the editor sleeps or every computer is closed. The editing database stays on Oracle. Its first owner chooses their login once.
+
 
 ## What an hourly checkpoint contains
 
