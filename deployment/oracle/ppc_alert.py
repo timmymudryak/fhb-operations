@@ -131,7 +131,9 @@ def verify_permalink(slack,ts):
 def deliver(folder,slack,now,preview=False,sources=None):
     file=folder/"slack-alerts.json";ledger=load(file)
     current=signals(folder); confirmed=ledger.get("confirmed",{}); pending=ledger.get("pending")
-    fresh={k:v for k,v in current.items() if k not in confirmed}
+    uncertain=ledger.get("unconfirmed",{})
+    held={case for record in uncertain.values() for case in record.get("cases",[])}
+    fresh={k:v for k,v in current.items() if k not in confirmed and k not in held}
     if preview:return {"new_conditions":len(fresh),"pending":bool(pending),"confirmed_conditions":len(confirmed)}
     if not fresh and not pending:return {"status":"quiet"}
     slack.call("auth.test",{})
@@ -148,7 +150,7 @@ def deliver(folder,slack,now,preview=False,sources=None):
         if not set(pending["cases"]).issubset(current):
             ledger["pending"]=None;atomic(file,ledger)
             return {"status":"stale unposted condition removed"}
-        pending["status"]="awaiting acknowledgement";atomic(file,ledger)
+        pending.update(status="awaiting acknowledgement",attempt_at=now);atomic(file,ledger)
         try:
             result=slack.call("chat.postMessage",{"channel":SELF,"text":pending["body"],"client_msg_id":pending["client_msg_id"],
                                 "unfurl_links":False,"unfurl_media":False,"parse":"none"})
@@ -166,6 +168,9 @@ def deliver(folder,slack,now,preview=False,sources=None):
     if pending["status"]!="posted":
         # The endpoint does not promise exactly-once delivery for replayed writes.
         # Keep an ambiguous intent for authenticated history reconciliation; do not duplicate it.
+        if now-pending.get("attempt_at",now)>=120:
+            uncertain[pending["client_msg_id"]]={"cases":pending["cases"],"attempt_at":pending.get("attempt_at"),"ts":pending.get("ts"),"body_sha256":hash_value(pending["body"])}
+            ledger.update(unconfirmed=uncertain,pending=None);atomic(file,ledger)
         return {"status":"delivery unconfirmed"}
     ts=pending["ts"];permalink=verify_permalink(slack,ts)
     for key in pending["cases"]:

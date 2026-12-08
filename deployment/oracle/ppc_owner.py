@@ -71,6 +71,8 @@ def render(folder):
                      f"{int(coverage['rep_seller_labels'])} identify rep and seller, {int(coverage['numbered_roles_corroborated'])} had corroborated numbered roles, "
                      f"and {int(coverage['rep_only'])} only contain rep lines. A speaker label alone cannot establish a decision or a delivered offer.</p>")
     delivery=read(folder/"slack-alerts.json",{})
+    if delivery.get("unconfirmed"):
+        lines.append(f"<p>Slack returned an indeterminate acknowledgement for {len(delivery['unconfirmed'])} previous alert(s). Their cases are held against duplicate delivery.</p>")
     if delivery.get("pending"):
         lines.append(f"<p>Private Slack delivery: {esc(delivery['pending'].get('status','pending'))}.</p>")
     lines.append("<p><a href='https://app.reidealsystems.com/v2/location/FXZL8dRea1kxuSiBF7L3/opportunities/list'>Open the GHL pipeline</a></p></html>")
