@@ -1,0 +1,148 @@
+"""Offline acceptance for the explicitly authorized, bounded API path. No real keys or API calls."""
+import concurrent.futures
+import copy
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'deployment/oracle'))
+import ppc_openai_enroll as enrollment
+import ppc_openai_review as api
+from test_ppc_semantic_review import AT, CALL, LEAD, SINCE, STREAMS, REFS, SELLER
+
+
+class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root=Path(temp.name)
+        self.key=self.root/'credential'
+        self.policy=self.root/'enrollment.json'
+        self.ledger=self.root/'budget.sqlite'
+        self.reviewer=api.OpenAISemanticReviewer(self.policy,self.key,self.ledger)
+
+    def enable(self,daily_calls=2,cents=50):
+        self.key.write_text('sk-proj-' + 'synthetic_fixture_value_only')
+        self.key.chmod(0o600)
+        ident=enrollment.initialize_ledger(self.ledger)
+        end=(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat()
+        enrollment.enroll('proj_synthetic_only',daily_calls,cents,end,ident,policy_path=self.policy,key_path=self.key)
+        return json.loads(self.policy.read_bytes())
+
+    def run_review(self,streams=STREAMS):
+        return self.reviewer.review(LEAD,streams,SINCE,verified_refs=REFS)
+
+    def answer(self,quote=SELLER):
+        obj={'status':'proposal','reason':'supported','suggested_stage':'Opportunity','citations':[
+             {'ref':'E1','at':AT,'turn':1,'speaker':'seller','quote':quote}]}
+        return {'model':api.MODEL,'status':'completed','output':[{'type':'message','status':'completed','role':'assistant',
+                'content':[{'type':'output_text','text':json.dumps(obj)}]}]}
+
+    def test_unenrolled_expired_missing_key_and_unsafe_files_make_no_call(self):
+        with patch.object(api,'send') as send:
+            self.assertEqual(self.run_review()['reason'],'not_enrolled')
+            conf=self.enable()
+            self.key.chmod(0o644)
+            self.assertEqual(self.run_review()['status'],'coverage_gap')
+            self.key.unlink()
+            self.assertEqual(self.run_review()['reason'],'project_key_missing')
+            conf['expires_utc']='2020-01-01T00:00:00Z'
+            self.policy.write_text(json.dumps(conf))
+            self.assertEqual(self.run_review()['reason'],'expired_enrollment')
+            send.assert_not_called()
+
+    def test_stateless_tool_free_request_and_local_evidence_rehydration(self):
+        self.enable()
+        streams=copy.deepcopy(STREAMS)
+        streams['calls'][0]['transcript']=streams['calls'][0]['transcript'].replace('timeline','timeline, test@example.invalid, (202) 555-0141')
+        with patch.object(api,'send',return_value=self.answer()) as send:
+            outcome=self.run_review(streams)
+        self.assertEqual(outcome['status'],'proposal')
+        self.assertEqual(outcome['citations'][0]['id'],CALL)
+        self.assertNotIn(SELLER,json.dumps(outcome))
+        raw,k,pr=send.call_args.args
+        for private in (CALL,LEAD,'test@example.invalid','555-0141','sk-proj-'):
+            self.assertNotIn(private.encode(),raw)
+        payload=json.loads(raw)
+        self.assertEqual((payload['tools'],payload['tool_choice'],payload['store'],payload['background']),([],'none',False,False))
+        self.assertEqual(payload['text']['format']['type'],'json_schema')
+        self.assertIs(payload['text']['format']['strict'],True)
+        self.assertEqual(payload['text']['format']['schema']['additionalProperties'],False)
+        self.assertEqual(payload['model'],api.MODEL)
+        self.assertLessEqual(len(raw),api.MAX_REQUEST)
+
+    def test_reused_evidence_not_billed_on_timeout_or_later_process(self):
+        self.enable()
+        with patch.object(api,'send',side_effect=TimeoutError('private-example')) as send:
+            self.assertEqual(self.run_review()['reason'],'provider_unavailable')
+            fresh=api.OpenAISemanticReviewer(self.policy,self.key,self.ledger)
+            self.assertEqual(fresh.review(LEAD,STREAMS,SINCE,verified_refs=REFS)['reason'],'already_reserved')
+            self.assertEqual(send.call_count,1)
+
+    def test_parallel_jobs_cannot_exceed_daily_quota_and_budget_failure_is_closed(self):
+        cfg=self.enable(daily_calls=1,cents=20)
+        def attempt(i):
+            try:
+                api.reserve(self.ledger,cfg,str(i),2000)
+                return 'sent'
+            except ValueError as error:
+                return str(error)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            results=list(pool.map(attempt,range(6)))
+        self.assertEqual(results.count('sent'),1)
+        self.assertEqual(results.count('daily_budget_exhausted'),5)
+        self.ledger.unlink()
+        with patch.object(api,'send') as send:
+            self.assertEqual(self.run_review()['reason'],'budget_ledger_unavailable')
+            send.assert_not_called()
+
+    def test_price_ceiling_protects_before_request_even_with_calls_remaining(self):
+        self.enable(cents=1)
+        with patch.object(api,'send') as send:
+            self.assertEqual(self.run_review()['reason'],'daily_budget_exhausted')
+            self.assertEqual(sqlite3.connect(self.ledger).execute('select count(*) from sends').fetchone()[0],0)
+            send.assert_not_called()
+
+    def test_tool_refusal_forged_quote_and_false_approval_are_rejected(self):
+        self.enable()
+        reply=self.answer()
+        reply['output'].append({'type':'function_call'})
+        with patch.object(api,'send',return_value=reply):
+            self.assertEqual(self.run_review()['reason'],'invalid_provider_response')
+        with self.assertRaises(ValueError):
+            api.provider_answer({'status':'incomplete','output':[]},{})
+        refusal=self.answer()
+        refusal['output'][0]['content']=[{'type':'refusal','refusal':'no'}]
+        with self.assertRaises(ValueError):
+            api.provider_answer(refusal,{'E1':('calls',CALL)})
+        modified=copy.deepcopy(STREAMS)
+        modified['calls'][0]['transcript']+='\nRep: Understood.'
+        with patch.object(api,'send',return_value=self.answer('Entirely invented statement')):
+            self.assertEqual(self.run_review(modified)['reason'],'invalid_model_evidence')
+        conf=json.loads(self.policy.read_bytes())
+        conf['allow_private_transcript_text']=False
+        self.policy.write_text(json.dumps(conf))
+        with patch.object(api,'send') as send:
+            self.assertEqual(self.run_review()['reason'],'invalid_enrollment')
+            send.assert_not_called()
+
+    def test_fixed_tls_endpoint_does_not_follow_redirect_or_echo_provider_body(self):
+        with patch.object(api.http.client,'HTTPSConnection') as https:
+            conn=https.return_value
+            conn.getresponse.return_value.status=307
+            with self.assertRaisesRegex(ValueError,'provider_request_failed'):
+                api.send(b'{}','fixture','proj_synthetic_only')
+            https.assert_called_once_with('api.openai.com',443,timeout=25)
+            self.assertEqual(conn.request.call_args.args[:3],('POST','/v1/responses',b'{}'))
+            conn.getresponse.return_value.read.assert_not_called()
+            conn.close.assert_called_once()
+
+
+if __name__=='__main__':
+    unittest.main()
