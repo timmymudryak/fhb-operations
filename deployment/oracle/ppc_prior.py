@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 from daily_evidence import atomic
-from ppc_decisions import classify
+from ppc_decisions import classify,norm,street
 from ppc_outcomes import dialogue,turns
 
 FOLDER=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
@@ -39,6 +39,16 @@ def derive():
             if not (lid and seller.get("id") and profile.get("lead",{}).get("id")==lid and phone_ok):
                 continue
             result[oid]={"ghl_contact":c0["Contact ID"],"leo_lead":lid,"leo_contact":seller["id"],"source_phone_sha":digest(phone.encode())}
+        for item in decisions:
+            # A documented historic email disagreement may carry forward only for the
+            # exact same IDs, phone, property and unchanged pair of original emails.
+            oid=item["ghlId"];lid=item["leoId"];reason=item["reason"].lower()
+            if oid not in result or item["result"]!="moved_verified" or "match exact phone" not in reason or "despite differing emails" not in reason:continue
+            profile=exception["source"][lid]["detail"]
+            gh_email=norm(old[oid].get("email"));leo_email=norm(profile.get("email") or profile["contact"].get("email"))
+            subject=street(profile.get("property_street") or profile["lead"].get("property_line1"))
+            if gh_email and leo_email and gh_email!=leo_email and subject:
+                result[oid]["reviewed_email_variance"]={"ghl_email":digest(gh_email.encode()),"leo_email":digest(leo_email.encode()),"native_street":digest(subject.encode())}
         cases={x["ghlId"]:{"reason":x["reason"],"leo_id":x["leoId"]} for x in decisions if x["result"]=="reviewed_retained"}
         source_transcripts={}
         def observe(value):

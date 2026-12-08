@@ -20,18 +20,20 @@ def phone(s):
 
 _SUFFIX={"road":"rd","street":"st","avenue":"ave","drive":"dr","lane":"ln","court":"ct","boulevard":"blvd","unit":"#","apartment":"#","apt":"#",
          "north":"n","south":"s","west":"w","east":"e","northwest":"nw","northeast":"ne","southeast":"se","southwest":"sw",
-         "highway":"hwy","terrace":"ter","trail":"trl","parkway":"pkwy","circle":"cir","place":"pl","way":"way","suite":"#"}
+         "highway":"hwy","terrace":"ter","trail":"trl","parkway":"pkwy","circle":"cir","place":"pl","way":"way","suite":"#","square":"sq"}
 _STATES=dict(pair.split("=") for pair in
     "alabama=al;alaska=ak;arizona=az;arkansas=ar;california=ca;colorado=co;connecticut=ct;delaware=de;district of columbia=dc;florida=fl;georgia=ga;hawaii=hi;idaho=id;illinois=il;indiana=in;iowa=ia;kansas=ks;kentucky=ky;louisiana=la;maine=me;maryland=md;massachusetts=ma;michigan=mi;minnesota=mn;mississippi=ms;missouri=mo;montana=mt;nebraska=ne;nevada=nv;new hampshire=nh;new jersey=nj;new mexico=nm;new york=ny;north carolina=nc;north dakota=nd;ohio=oh;oklahoma=ok;oregon=or;pennsylvania=pa;rhode island=ri;south carolina=sc;south dakota=sd;tennessee=tn;texas=tx;utah=ut;vermont=vt;virginia=va;washington=wa;west virginia=wv;wisconsin=wi;wyoming=wy".split(";"))
 
 def street(value):
-    return " ".join(_SUFFIX.get(w,w) for w in re.findall(r"[a-z0-9]+|#",norm(value)))
+    text=re.sub(r"\b([ns])[. ]+([ew])\b",r"\1\2",norm(value))
+    text=re.sub(r"\bco\.? (?:rd|road)\b","county rd",text)
+    return " ".join(_SUFFIX.get(w,w) for w in re.findall(r"[a-z0-9]+|#",text))
 
 def state_code(value):
     return _STATES.get(norm(value),norm(value))
 
 def addresses(profile):
-    lead=profile["lead"]; first=street(profile.get("property_street") or lead.get("property_line1"))
+    lead=profile["lead"]; first=clean_address(profile.get("property_street") or lead.get("property_line1"))
     unit=street(lead.get("property_unit")).removeprefix("# ").strip()
     if unit and not re.search(r"#\s*"+re.escape(unit)+r"$",first):
         first+=" # "+unit
@@ -39,16 +41,24 @@ def addresses(profile):
     city=street(profile.get("property_city") or lead.get("property_city")); state=state_code(profile.get("property_state") or lead.get("property_state"))
     zipcode=str(profile.get("property_postal_code") or lead.get("property_zip") or "")[:5]
     states={state}|{street(k) for k,v in _STATES.items() if v==state}
-    forms={first}
+    bases={first}
+    for st in states:
+        for suffix in ([city,st,zipcode],[city,st],[st,zipcode]):
+            tail=" "+" ".join(suffix)
+            if all(suffix) and first.endswith(tail):
+                stripped=first[:-len(tail)]
+                if re.match(r"^\d+[a-z]? .+ .+",stripped):bases.add(stripped)
+    forms=set(bases)
     for s in states:
         for suffix in ([city,s,zipcode],[city,s],[s,zipcode],[city,zipcode],[city],[zipcode]):
             if all(suffix):
-                forms.add(" ".join([first,*suffix]))
+                forms.update(" ".join([subject,*suffix]) for subject in bases)
     return forms
 
 
 def clean_address(raw):
-    return street(re.sub(r"(?:,?\s+(?:usa|u\.?s\.?a?\.?|united states(?: of america)?))\s*$","",raw or "",flags=re.I))
+    no_country=re.sub(r"(?:,?\s+(?:usa|u\.?s\.?a?\.?|united states(?: of america)?))\s*$","",raw or "",flags=re.I)
+    return street(re.sub(r"\b(\d{5})-\d{4}\s*$",r"\1",no_country))
 
 
 def time_at(value):
@@ -58,32 +68,45 @@ def time_at(value):
     return d.astimezone(timezone.utc)
 
 
-def identity(contact,profile,binding=None,inquiry=None,unique_phone=False):
-    gh_phone=phone(contact.get("phone"))
+def identity_gap(contact,profile,binding=None,inquiry=None,unique_phone=False):
+    gh_phone=phone(contact.get("phone")); lead=profile["lead"]; seller=profile.get("contact") or {}
     phones={phone(p.get("e164")) for p in profile.get("phones",[]) if not p.get("bad_at")}
-    lid=profile.get("lead_id"); lead=profile["lead"]
-    if (not lid or lead["id"]!=lid or not profile["contact"]["id"] or
-        lead["contact_id"]!=profile["contact"]["id"] or not gh_phone or gh_phone not in phones):
-        return False
-    email=(norm(contact.get("email")),norm(profile.get("email")))
+    lid=profile.get("lead_id")
+    if not lid or lead.get("id")!=lid or not seller.get("id") or lead.get("contact_id")!=seller["id"]:
+        return "native seller and property IDs do not agree"
+    if not gh_phone or gh_phone not in phones:return "current GHL phone differs from all verified Leo seller phones"
+    email=(norm(contact.get("email")),norm(profile.get("email") or seller.get("email")))
     submitted=clean_address(contact.get("address1")); native=addresses(profile)
-    if (email[0] and email[1] and email[0]!=email[1]) or (submitted and native and submitted not in native):
-        return False
-    for label,normal in (("city",norm),("state",state_code)):
-        x,y=normal(contact.get(label)),normal(profile.get("property_"+label))
-        if x and y and x!=y:
-            return False
-    zip_a,zip_b=str(contact.get("postalCode") or "")[:5],str(profile.get("property_postal_code") or "")[:5]
-    if zip_a and zip_b and zip_a!=zip_b:
-        return False
-    if (email[0] and email[0]==email[1]) or (submitted and submitted in native):
-        return True
-    if not binding or not inquiry or not unique_phone or not lead.get("created_at"):
-        return False
-    return (binding.get("ghl_contact")==contact.get("id") and binding.get("leo_lead")==lid and
-            binding.get("leo_contact")==profile["contact"]["id"] and
-            binding.get("source_phone_sha")==hashlib.sha256(gh_phone.encode()).hexdigest() and
-            time_at(inquiry).replace(second=0,microsecond=0)==time_at(lead["created_at"]).replace(second=0,microsecond=0))
+    binding=binding or {}
+    def digest(value):return hashlib.sha256(value.encode()).hexdigest()
+    stable=(binding.get("ghl_contact")==contact.get("id") and binding.get("leo_lead")==lid and
+            binding.get("leo_contact")==seller["id"] and binding.get("source_phone_sha")==digest(gh_phone))
+    if email[0] and email[1] and email[0]!=email[1]:
+        verified=binding.get("reviewed_email_variance") or {}
+        if not (unique_phone and stable and submitted and submitted in native and
+                verified.get("ghl_email")==digest(email[0]) and verified.get("leo_email")==digest(email[1]) and
+                verified.get("native_street")==digest(street(profile.get("property_street") or lead.get("property_line1")))):
+            return "populated GHL and Leo email identities disagree"
+    if submitted and native and submitted not in native:
+        return "submitted address differs from the native subject property or unit"
+    conflicts=[]
+    for label,gh_value,leo_value in (
+        ("city",norm(contact.get("city")),norm(profile.get("property_city") or lead.get("property_city"))),
+        ("state",state_code(contact.get("state")),state_code(profile.get("property_state") or lead.get("property_state"))),
+        ("ZIP",str(contact.get("postalCode") or "")[:5],str(profile.get("property_postal_code") or lead.get("property_zip") or "")[:5])):
+        if gh_value and leo_value and gh_value!=leo_value:conflicts.append(label)
+    if conflicts:return "populated location differs in "+", ".join(conflicts)
+    if (email[0] and email[0]==email[1]) or (submitted and submitted in native):return None
+    if not stable:return "no historical cross-system binding or second current source"
+    if not unique_phone:return "seller phone shared across deals or absent from exact search"
+    if not inquiry or not lead.get("created_at"):return "original inquiry timestamp missing"
+    if time_at(inquiry).replace(second=0,microsecond=0)!=time_at(lead["created_at"]).replace(second=0,microsecond=0):
+        return "historical identity known but original inquiry minute is uncorroborated"
+    return None
+
+
+def identity(contact,profile,binding=None,inquiry=None,unique_phone=False):
+    return identity_gap(contact,profile,binding,inquiry,unique_phone) is None
 
 
 def protected(profile):

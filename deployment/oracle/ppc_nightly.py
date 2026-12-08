@@ -17,10 +17,12 @@ from zoneinfo import ZoneInfo
 
 from daily_evidence import atomic, reader_for_host, sha_file, ROOT
 from leo_http import key_from_file
+from field_evidence import attributed
 from portfolio_sources import census
-from ppc_decisions import classify,identity,norm,phone,protected,street,time_at
+from ppc_decisions import classify,identity,identity_gap,norm,phone,protected,street,time_at
 from ppc_highlevel import Closed,HighLevel,PPC_SOURCES,QUALIFIED,hash_value
 from ppc_release import runtime_receipt
+from ppc_seller_reader import ppc_reader_for_host
 
 PACIFIC=ZoneInfo("America/Los_Angeles")
 COHORT=datetime(2026,10,1,tzinfo=PACIFIC)
@@ -65,6 +67,20 @@ def events(read,lid):
         source=rows(read,kind,{"lead_id":lid,**options})
         stream[kind]=sorted(({k:r.get(k) for k in fields[kind]} for r in source),key=lambda r:r["id"])
     return stream
+
+
+def match_seller(read,person,profile,binding,inquiry,unique,source):
+    gap=identity_gap(person,profile,binding,inquiry,unique)
+    if gap!="historical identity known but original inquiry minute is uncorroborated" or norm(source)!="ppc call":
+        return gap,None
+    lid=profile["lead_id"];when=time_at(inquiry).replace(second=0,microsecond=0)
+    matches=[]
+    for call in rows(read,"calls",{"lead_id":lid}):
+        if (call.get("direction")=="inbound" and phone(call.get("fromE164"))==phone(person.get("phone"))
+                and attributed(profile,lid,call,call.get("fromE164")) and call.get("startedAt")
+                and time_at(call["startedAt"]).replace(second=0,microsecond=0)==when):
+            matches.append(call["id"])
+    return (None,matches[0]) if len(matches)==1 else (gap,None)
 
 
 def original_inquiry(opp,contact):
@@ -115,7 +131,11 @@ def check_write(api,read,ctx,folder,intents,workflow_review):
     if scope(existing,existing["pipelineStageId"])!=ctx["scope"] or existing.get("updatedAt")!=ctx["updated"]:
         return "opportunity changed before save"
     live=read("leo_lead_get",{"id":lid})
-    if protected(live) or not identity(api.contact(cid),live,ctx.get("binding"),ctx.get("inquiry"),ctx.get("unique",False)):
+    contact=api.contact(cid)
+    current_sellers={r["id"] for r in rows(read,"leads",{"phone":contact["phone"],"archived":"any"})} if phone(contact.get("phone")) else set()
+    current_unique=current_sellers=={lid}
+    gap,inquiry_ref=match_seller(read,contact,live,ctx.get("binding"),ctx.get("inquiry"),current_unique,ctx.get("source"))
+    if lid not in current_sellers or current_unique!=ctx.get("unique",False) or protected(live) or gap or inquiry_ref!=ctx.get("inquiry_ref"):
         return "protected or changed identity on fresh read"
     fresh=events(read,lid)
     if hash_value(fresh)!=ctx["evidence_hash"] or hash_value(live["lead"])!=ctx["lead_hash"]:
@@ -192,11 +212,9 @@ def run(api,read,folder,now):
     stages=api.stages(); names={v:k for k,v in stages.items()}
     gh=api.inventory(int(COHORT.timestamp()*1000),int(now.timestamp()*1000))
     leads,_=census(read)
-    contacts={x["id"]:x for x in rows(read,"contacts",{})}
-    phone_index=collections.defaultdict(set); email_index=collections.defaultdict(set); street_index=collections.defaultdict(set)
+    phone_index={}; email_index=collections.defaultdict(set); street_index=collections.defaultdict(set)
     for lid,l in leads.items():
-        c=contacts.get(l.get("contactId"),{})
-        for index,value in ((phone_index,phone(c.get("phone"))),(email_index,norm(l.get("contactEmail"))),(street_index,street(l.get("propertyLine1")))):
+        for index,value in ((email_index,norm(l.get("contactEmail"))),(street_index,street(l.get("propertyLine1")))):
             if value:
                 index[value].add(lid)
     counts=collections.Counter(); records={}; open_issues={}; source_holds={}; items=[]
@@ -240,8 +258,13 @@ def run(api,read,folder,now):
                     counts["before_cohort"]+=1
                     continue
         if not why:
-            candidates=set()
-            for idx,value in ((phone_index,phone(person.get("phone"))),(email_index,norm(person.get("email"))),(street_index,street(person.get("address1")))):
+            primary_phone=phone(person.get("phone"))
+            if primary_phone and primary_phone not in phone_index:
+                # Leo's contacts directory contains disposition parties. The native lead
+                # search covers seller phones, including secondary numbers and archived deals.
+                phone_index[primary_phone]={r["id"] for r in rows(read,"leads",{"phone":person["phone"],"archived":"any"})}
+            candidates=set(phone_index.get(primary_phone,set()))
+            for idx,value in ((email_index,norm(person.get("email"))),(street_index,street(person.get("address1")))):
                 if value:
                     candidates.update(idx[value])
             if baseline.get("lead") in leads:
@@ -250,11 +273,18 @@ def run(api,read,folder,now):
             binding=prior_index.get("identities",{}).get(oid)
             inquiry=baseline.get("inquiry")
             unique=(len(phone_index.get(phone(person.get("phone")),set()))==1)
-            matches=[p for p in profiles if identity(person,p,binding,inquiry,unique)]
+            checks={p["lead_id"]:match_seller(read,person,p,binding,inquiry,unique,opp.get("source")) for p in profiles}
+            matches=[p for p in profiles if checks[p["lead_id"]][0] is None]
             if len(matches)!=1 or (baseline.get("lead") and matches[0]["lead_id"]!=baseline["lead"]):
-                why="seller phone and property or email could not confirm one exact Leo file"
+                preferred=next((p for p in profiles if p["lead_id"]==baseline.get("lead")),None)
+                if preferred is None and len(profiles)==1:preferred=profiles[0]
+                gap=checks[preferred["lead_id"]][0] if preferred else None
+                if len(matches)>1:gap="multiple native seller files satisfy the available evidence"
+                why="Identity hold: "+(gap or "no single exact corroborated seller property")
         if not why:
             profile=matches[0]; lid=profile["lead_id"]
+            inquiry_ref=checks[lid][1]
+            if inquiry_ref:row["original_inquiry_call"]=inquiry_ref
             stamp=hash_value([scope(opp,stage),opp.get("updatedAt"),profile["lead"],person.get("phone"),person.get("email"),person.get("address1")])
             if protected(profile):
                 row["result"]="protected";items.append(row);counts["protected"]+=1
@@ -286,7 +316,7 @@ def run(api,read,folder,now):
                 else:
                     ctx={"oid":oid,"cid":cid,"lid":lid,"stage":stage,"target":dest,"stages":stages,"scope":scope(opp,opp["pipelineStageId"]),
                          "updated":opp.get("updatedAt"),"evidence_hash":hash_value(stream),"lead_hash":hash_value(profile["lead"])}
-                    ctx.update(binding=binding,inquiry=inquiry,unique=unique)
+                    ctx.update(binding=binding,inquiry=inquiry,unique=unique,inquiry_ref=inquiry_ref,source=opp.get("source"))
                     candidate=hash_value([oid,cid,lid,stage,dest,ctx["evidence_hash"],ctx["lead_hash"]])
                     try:
                         safe=api.harmless(versions,review,(stage,dest))
@@ -333,7 +363,7 @@ def run(api,read,folder,now):
                 records[oid].update(confirmed_stage=stage,confirmed_at=old["confirmed_at"])
         if why:
             detail={"reason":why,"stage":stage,"leo_id":row.get("leo_id"),"refs":[list(ref) for ref in refs]}
-            if why in SOURCE_HOLDS or why.startswith("Ads conversion hold:"):
+            if why in SOURCE_HOLDS or why.startswith(("Ads conversion hold:","Identity hold:")):
                 if oid in records:records[oid]["source_hold"]=True
                 source_holds[oid]=detail
                 if oid in legacy:
@@ -355,6 +385,14 @@ def run(api,read,folder,now):
     receipt=archive(folder,day,{"observed_at":now.isoformat(),"phase":phase,"code_release":release,"workflow_versions":versions,"counts":counts,"decisions":items,
                                "open":open_issues,"source_holds":source_holds,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys())})
     atomic(folder/"unresolved.json",{"open":open_issues,"source_holds":source_holds,"new_or_changed":delta,"signal_cases":signal,"resolved":sorted(issues.keys()-open_issues.keys()),"receipt":receipt})
+    identity_holds={oid:item["reason"] for oid,item in source_holds.items() if item["reason"].startswith("Identity hold:")}
+    prior_identity=load(folder/"identity-initial.json",{})
+    recovered=sorted(set(prior_identity.get("holds",{}))-set(identity_holds))
+    atomic(folder/"identity-coverage.json",{"as_of":now.isoformat(),"receipt":receipt,"receipt_sha256":sha_file(folder/receipt),
+        "original_reviewed":len(initial),"trusted_original_bindings":len(prior_index.get("identities",{})),
+        "identity_holds":identity_holds,"with_original_review":sum(oid in initial for oid in identity_holds),
+        "with_trusted_binding":sum(oid in prior_index.get("identities",{}) for oid in identity_holds),
+        "categories":dict(collections.Counter(identity_holds.values())),"no_longer_on_previous_identity_hold":recovered})
     verified={"receipt":receipt,"sha256":sha_file(folder/receipt),"environment":version}
     if phase=="dry_run" or (phase=="pilot" and not pilot_verified and ready):
         # A new/changed candidate waits through a fresh, sealed preflight before a pilot.
@@ -389,7 +427,7 @@ def main():
         try:
             token=key_from_file(key)
             api=HighLevel(token)
-            reader=reader_for_host()
+            reader=ppc_reader_for_host()
             report=run(api,reader,HOME,now)
             if report["pilot_ready"]:
                 # The preceding read-only preflight has closed and its receipt is on disk.

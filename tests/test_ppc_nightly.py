@@ -239,6 +239,37 @@ class PPC(unittest.TestCase):
             self.assertFalse(api.single_opportunity("contact00","opportunity00"))
             self.assertNotIn("date",call.call_args.kwargs["params"])
 
+    def test_native_address_country_zip_and_direction_without_ignoring_unit(self):
+        from ppc_decisions import addresses,clean_address
+        p=sample_profile();p.update(property_street="123 Example Road S W, Charlotte, NC 28202, USA",property_city="Charlotte",property_state="NC",property_postal_code="28202")
+        self.assertIn(clean_address("123 Example Rd SW, Charlotte NC 28202-1000"),addresses(p))
+        self.assertIn(clean_address("123 Example Rd SW"),addresses(p))
+        self.assertNotIn(clean_address("124 Example Rd SW"),addresses(p))
+        self.assertNotIn(clean_address("123 Example Rd NE"),addresses(p))
+    def test_only_exact_previously_evidenced_email_disagreement_is_reusable(self):
+        import hashlib
+        p=sample_profile();c={**customer(),"email":"alternate@example.invalid"}
+        def sha(x):return hashlib.sha256(x.encode()).hexdigest()
+        b={"ghl_contact":c["id"],"leo_lead":LID,"leo_contact":CID,"source_phone_sha":sha("5552223333"),
+           "reviewed_email_variance":{"ghl_email":sha(c["email"]),"leo_email":sha(p["email"]),"native_street":sha("123 example rd")}}
+        self.assertTrue(identity(c,p,b,DATE,True))
+        self.assertFalse(identity(c,p,b,DATE,False))
+        self.assertFalse(identity({**c,"email":"changed@example.invalid"},p,b,DATE,True))
+        self.assertFalse(identity({**c,"address1":"125 Example Road"},p,b,DATE,True))
+
+    def test_original_inbound_call_minute_corroborates_only_the_verified_old_phone(self):
+        from ppc_nightly import match_seller
+        import hashlib
+        p=sample_profile();p["lead"]["created_at"]="2026-12-08T12:00:00Z"
+        c={**customer(),"email":"","address1":""}
+        b={"ghl_contact":c["id"],"leo_lead":LID,"leo_contact":CID,"source_phone_sha":hashlib.sha256(b"5552223333").hexdigest()}
+        call={"id":"inbound","leadId":LID,"contactId":CID,"direction":"inbound","fromE164":PHONE,"startedAt":"2026-12-07T21:00:32Z"}
+        def read(kind,args):return {"calls":[call],"next_cursor":None}
+        self.assertEqual(match_seller(read,c,p,b,DATE,True,"PPC Call"),(None,"inbound"))
+        self.assertIsNotNone(match_seller(read,c,p,b,DATE,True,"Home Page Survey")[0])
+        call["fromE164"]="+15554445555"
+        self.assertIsNotNone(match_seller(read,c,p,b,DATE,True,"PPC Call")[0])
+
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):
