@@ -270,6 +270,23 @@ class PPC(unittest.TestCase):
         call["fromE164"]="+15554445555"
         self.assertIsNotNone(match_seller(read,c,p,b,DATE,True,"PPC Call")[0])
 
+    def test_semantic_proposal_cannot_release_a_stage_or_owner_alert(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder=Path(td);api=Vendor();base=reader();now=datetime(2026,12,8,tzinfo=timezone.utc)
+            (folder/"baseline.json").write_text(json.dumps({"opportunity00":{"inquiry":DATE,"stage":"New PPC Leads","lead":LID,"unresolved":True,"through":"2026-12-07T20:00:00Z"}}))
+            def unknown(endpoint,args):
+                if endpoint=="leo_messages_list":return {"messages":[message("Maybe call Friday.")],"next_cursor":None}
+                return base(endpoint,args)
+            def seal(f,day,value):
+                name=day+"."+uuid4().hex+".json.age";(f/name).write_bytes(json.dumps(value).encode());return name
+            advice={"status":"proposal","reason":"supported","suggested_stage":"Not Interested","citations":[]}
+            with patch("ppc_nightly.archive",side_effect=seal),patch("ppc_nightly.read_workflow_review",return_value={}),patch("ppc_nightly.advisory_review",return_value=advice),patch("ppc_nightly.runtime_receipt",return_value={"commit":"a"*40,"files":{}}):
+                for j in range(2):report=run(api,unknown,folder,now)
+            self.assertEqual(api.mutations,0);self.assertEqual(report["new_or_changed"],0)
+            state=json.loads((folder/"state.json").read_bytes())
+            self.assertEqual(state["advisory_proposals"]["opportunity00"],advice)
+            self.assertEqual(state["dry_run"]["eligible"],{})
+
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):

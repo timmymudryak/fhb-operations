@@ -23,6 +23,8 @@ from ppc_decisions import classify,identity,identity_gap,norm,phone,protected,st
 from ppc_highlevel import Closed,HighLevel,PPC_SOURCES,QUALIFIED,hash_value
 from ppc_release import runtime_receipt
 from ppc_seller_reader import ppc_reader_for_host
+from ppc_semantic_review import SemanticReviewer
+from ppc_openai_review import OpenAISemanticReviewer
 
 PACIFIC=ZoneInfo("America/Los_Angeles")
 COHORT=datetime(2026,10,1,tzinfo=PACIFIC)
@@ -185,7 +187,27 @@ def read_workflow_review():
     return load(path,{})
 
 
-def run(api,read,folder,now):
+def advisory_review(reviewers,profile,stream,start):
+    """Only an explicitly enrolled reviewer can see eligible ambiguous original evidence."""
+    lid=profile["lead_id"];verified=set()
+    for kind in ("calls","messages"):
+        for row in stream[kind]:
+            field="fromE164" if row.get("direction")=="inbound" else "toE164"
+            if row.get("direction") in {"inbound","outbound"} and attributed(profile,lid,row,row.get(field)):
+                verified.add((kind,row["id"]))
+    for note in stream["notes"]:
+        if (note.get("leadId")==lid and note.get("kind")=="text" and isinstance(note.get("author"),dict)
+                and note["author"].get("userId") and not re.search(r"^\s*(?:\[Previous CRM fields\]|Acquisition summary|AI summary|Leo \(AI|\* )",note.get("body") or "",re.I)):
+            verified.add(("notes",note["id"]))
+    if not any(("calls",c["id"]) in verified and c.get("transcript") and time_at(c["startedAt"])>=start for c in stream["calls"]):
+        return None
+    local,external=reviewers
+    reviewer=external if local.unavailable=="not_enrolled" else local
+    return reviewer.review(lid,stream,start,verified_refs=verified)
+
+
+def run(api,read,folder,now,reviewers=None):
+    if reviewers is None:reviewers=SemanticReviewer.from_enrollment(),OpenAISemanticReviewer.from_enrollment()
     day=now.astimezone(PACIFIC).date().isoformat()
     initial=load(folder/"baseline.json",{})
     if not initial:
@@ -217,7 +239,7 @@ def run(api,read,folder,now):
         for index,value in ((email_index,norm(l.get("contactEmail"))),(street_index,street(l.get("propertyLine1")))):
             if value:
                 index[value].add(lid)
-    counts=collections.Counter(); records={}; open_issues={}; source_holds={}; items=[]
+    counts=collections.Counter(); advice_counts=collections.Counter(); advice={}; records={}; open_issues={}; source_holds={}; items=[]
     dup_contacts=collections.Counter(o.get("contactId") for o in gh.values())
     protected_stage_names={"Under Contract","Closed","Closed & Funded"}
     protected_stage_ids={stages[n] for n in protected_stage_names if n in stages}
@@ -310,6 +332,14 @@ def run(api,read,folder,now):
             row.update(leo_id=lid,proposed=dest,reason=reason,refs=[list(ref) for ref in refs])
             if not dest:
                 why=reason
+                if reason in {"latest human or seller evidence needs interpretation","insufficient evidence for a grading decision"}:
+                    start=bound or (time_at(inquiry) if inquiry else COHORT)
+                    if original_unclear and inquiry:start=time_at(inquiry)
+                    optional=advisory_review(reviewers,profile,stream,start)
+                    if optional is not None:
+                        row["advisory"]=optional
+                        advice_counts[optional["status"]+"/"+optional["reason"]]+=1
+                        if optional["status"]=="proposal":advice[oid]=optional
             elif dest!=stage:
                 if dest not in stages or (stage!="New PPC Leads" and not refs):
                     why="corroborated stage route unavailable"
@@ -400,7 +430,7 @@ def run(api,read,folder,now):
     if pilot_verified:
         pilot={**verified,"opportunity":pilot_verified}
     atomic(folder/"state.json",{"last_scan":now.isoformat(),"records":records,"counts":counts,"receipt":receipt,
-                               "phase":phase,"code_release":release,"dry_run":dry,"pilot":pilot})
+                               "phase":phase,"code_release":release,"dry_run":dry,"pilot":pilot,"advisory_counts":advice_counts,"advisory_proposals":advice})
     for item in items:
         if item.get("confirmed_intent"):
             intents.pop(item["oid"],None)
@@ -428,11 +458,12 @@ def main():
             token=key_from_file(key)
             api=HighLevel(token)
             reader=ppc_reader_for_host()
-            report=run(api,reader,HOME,now)
+            reviewers=SemanticReviewer.from_enrollment(),OpenAISemanticReviewer.from_enrollment()
+            report=run(api,reader,HOME,now,reviewers)
             if report["pilot_ready"]:
                 # The preceding read-only preflight has closed and its receipt is on disk.
                 # A fresh pass revalidates it and may write exactly one eligible opportunity.
-                report=run(api,reader,HOME,datetime.now(timezone.utc))
+                report=run(api,reader,HOME,datetime.now(timezone.utc),reviewers)
         except Exception as exc:
             reason=str(exc) if isinstance(exc,Closed) else type(exc).__name__
             point=traceback.extract_tb(exc.__traceback__)[-1]

@@ -31,6 +31,15 @@ def render(folder):
         dry,pilot=state.get("dry_run") or {},state.get("pilot") or {}
         lines.append(f"<p>Read-only preflight candidates: {len(dry.get('eligible',{}))}. "
                      + (f"Pilot stage readback verified on GHL opportunity {esc(pilot['opportunity'])}." if pilot else "A live pilot is pending a genuinely eligible correction.")+"</p>")
+        summaries=state.get("advisory_counts",{})
+        if summaries:
+            lines.append("<p>Optional transcript review: "+", ".join(f"{esc(k)} ({int(v)})" for k,v in summaries.items())+".</p>")
+        if state.get("advisory_proposals"):
+            lines.append("<details><summary>Advisory transcript suggestions</summary><ol>")
+            for oid,suggestion in state["advisory_proposals"].items():
+                citations=", ".join(esc(c.get("kind"))+" "+esc(c.get("id")) for c in suggestion.get("citations",[]))
+                lines.append(f"<li>{esc(suggestion.get('suggested_stage'))} &nbsp; {esc(oid)} <small>{citations}</small></li>")
+            lines.append("</ol></details>")
         lines.append("<ol>")
         for oid,issue in sorted(open_items.items()):
             lead=issue.get("leo_id")
