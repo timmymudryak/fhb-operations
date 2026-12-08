@@ -1,0 +1,19 @@
+# Additional PPC historical evidence
+
+The first nine calibration cases retain their own implementation and receipts. This module supplies two additional original positive cases and three independent abstention controls. It performs no inference call or stage change. The runtime owner can run a separate, budgeted stage-specific pilot using these fixtures and the authenticated provider receipt checker.
+
+| Case | Verified native evidence | Expected |
+| --- | --- | --- |
+| Outside sale | Full 94-second historical call. Assigned acquisitions user introduced himself to the named seller. The outbound phone, native contact, lead, assigned user and the property in a prior source agree. The rep identifies the other company. The seller confirms the sale and move, then gives a tentative closing date. | Bust. Both parties' source passages required. |
+| Seller interested despite variable shifts | Full six-minute December 1 call with explicit native roles. The seller answers the property-specific interest question, starts describing the house and explains the work schedule. The original UI transcript equals the fresh Leo transcript. GHL grade readback and the dated export corroborate Opportunity. | Opportunity. Cite the property-specific question, the seller's engagement and the timing/callback evidence. |
+| Other offer unconfirmed | Synthetic seller declines to confirm any agreement. | Unresolved |
+| Outside sale on another property | Synthetic seller distinguishes two properties. | Unresolved |
+| Variable schedule without intent to sell | Synthetic seller states that the schedule says nothing about having decided to sell. | Unresolved |
+
+`frozen()` reopens the same pinned private December 7 release. `historical_bust(source, grades)` attributes native numbered channels only after verifying the speaker introduction, CRM user and seller identity, property and full original transcript. Words are retained exactly. The receipt's source hash refers to the native numbered text. `historical_opportunity(raw)` accepts the separately pinned **decrypted** December 1 envelope originally captured from Leo and the verified GHL export. The dedicated encrypted file is **opportunity-20261201.json.cloud.age**. The company repository contains neither original. `controls()` constructs the three synthetic negative fixtures.
+
+`request(case)` returns the exact provider body, alias lookup, verified source turns, original text hashes and source times. It does not transmit. `citation_check(case, review)` independently reconstructs each model citation and requires all decisive context. Its result alone cannot establish a real provider response or an approved write. The production issuer must also verify its actual transport and budget ledger receipt, form a separate stage-specific bundle and require a no-cost live source reread and pilot. A production writer evaluating a new numbered transcript must corroborate its own native parties and latest source; never reuse the historical role mapping on a different call.
+
+Existing buyer-listing timing and as-is/moving-timing seller texts independently support two historical Opportunity grades. `message_witnesses(source, grades)` checks original dated message IDs and bodies, native seller contact and phone, property and prior verified grade. These two files have zero existing transcripts. One has a completed 688-second call without a transcript. They are not part of transcript-model performance or supplementary call calibration.
+
+Offline on Oracle, both complete historical calls and all three controls could be replayed and rechecked against the original native source. Including the dated human context, the supplement generated two positive packets of 7,055 and 9,952 bytes and control packets of 4,835, 4,570 and 4,866 bytes. No real evaluation outcome follows from this offline verification.
