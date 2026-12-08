@@ -69,6 +69,26 @@ class CalibrationTest(unittest.TestCase):
                               {'status':'coverage_gap','reason':'seller_voice_missing'},None)
         self.assertFalse(outcome['passed'])
 
+    def test_old_root_response_reuse_is_bound_to_original_wire_and_fresh_evidence(self):
+        scene=self.scenes['postponed-sale']
+        ctx={'project':'proj_scope','ledger_id':'ledger-sample','model':'testmodel','provider':'provider','policy_sha256':'a'*64}
+        approval={'valid_from':'2026-01-01T00:00:00Z','valid_until':None}
+        turns,originals,_=gate.prepare(scene['lid'],scene['streams'],scene['since'],scene['refs'])
+        body,_=gate.api.request_body(turns)
+        native=gate.api.wire_scope(body,ctx['project'],scene['lid'],originals)
+        scope='b'*64
+        receipt={**ctx,'request_sha256':gate.api.hashlib.sha256(body).hexdigest(),
+                 'scope_sha256':gate.api.canonical(['calibration',native,scope]),'observed_at':'2026-01-02T00:00:00Z'}
+        record={'review':{'provider_receipt':receipt},'scope':scope}
+        with TemporaryDirectory() as temp:
+            folder=Path(temp);(folder/(scope+'.json')).touch()
+            with patch.object(gate,'trusted_json',return_value=record),patch.object(gate.api,'verify_provider_receipt',return_value=True):
+                self.assertEqual(gate.reusable_root_observation(scene,approval,ctx,folder),(record['review'],scope))
+                with patch.object(gate.api,'grading_rubric',return_value='new policy'):
+                    self.assertEqual(gate.reusable_root_observation(scene,approval,ctx,folder),(None,None))
+                receipt['scope_sha256']='d'*64
+                self.assertEqual(gate.reusable_root_observation(scene,approval,ctx,folder),(None,None))
+
     def test_all_nine_distinct_provider_responses_are_required(self):
         good=successful_assessments()
         self.assertTrue(gate.complete(good))

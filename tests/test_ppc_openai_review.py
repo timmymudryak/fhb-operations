@@ -44,6 +44,25 @@ class ProviderTests(unittest.TestCase):
         return {'model':api.MODEL,'status':'completed','output':[{'type':'message','status':'completed','role':'assistant',
                 'content':[{'type':'output_text','text':json.dumps(obj)}]}]}
 
+    def test_large_reasoning_envelope_is_bounded_separately_from_decision_text(self):
+        from unittest.mock import MagicMock
+        obj=self.answer()
+        obj['id']='resp_offline'
+        obj['output'].insert(0,{'type':'reasoning','encrypted_content':'x'*(api.MAX_REPLY+1200)})
+        with patch.object(api.http.client,'HTTPSConnection') as conn:
+            reply=conn.return_value.getresponse.return_value
+            reply.status=200
+            reply.getheader.return_value='req_offline'
+            reply.read.return_value=json.dumps(obj).encode()
+            self.assertEqual(api.send(b'{}','fake','test').payload['id'],'resp_offline')
+            reply.read.assert_called_with(api.MAX_TRANSPORT_REPLY+1)
+            reply.read.return_value=b'x'*(api.MAX_TRANSPORT_REPLY+1)
+            with self.assertRaisesRegex(ValueError,'model_response_too_large'):
+                api.send(b'{}','fake','test')
+        obj['output'][1]['content'][0]['text']='x'*(api.MAX_REPLY+1)
+        with self.assertRaisesRegex(ValueError,'model_response_too_large'):
+            api.provider_answer(obj,{})
+
     def test_unenrolled_expired_missing_key_and_unsafe_files_make_no_call(self):
         with patch.object(api,'send') as send:
             self.assertEqual(self.run_review()['reason'],'not_enrolled')

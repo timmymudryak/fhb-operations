@@ -199,7 +199,33 @@ def approve_live(batch, until):
     return {'approval':'saved','eligible_to_test':terms['stages']}
 
 
-def run_live():
+def reusable_root_observation(case, approval, context, directory=DIR):
+    """Re-evaluate an immutable, authenticated benchmark response only for identical wire evidence."""
+    turns,originals,_=prepare(case['lid'],case['streams'],case['since'],case['refs'],max_bytes=api.MAX_REQUEST)
+    fields=api.matching_offer_fields(case.get('profile'),case['streams']['notes'],case['refs'],case['since'])
+    body,_=api.request_body(turns,fields)
+    request=api.hashlib.sha256(body).hexdigest()
+    native_id=api.wire_scope(body,context['project'],case['lid'],originals)
+    for file in sorted(directory.glob('*.json')):
+        if not re.fullmatch('[a-f0-9]{64}',file.stem):
+            continue
+        previous=trusted_json(file)
+        review=previous.get('review',{})
+        receipt=review.get('provider_receipt',{})
+        prior=previous.get('observation_scope',file.stem)
+        if (previous.get('scope')!=file.stem or not re.fullmatch('[a-f0-9]{64}',prior)
+                or receipt.get('request_sha256')!=request or any(receipt.get(k)!=v for k,v in context.items())
+                or receipt.get('scope_sha256')!=api.canonical(['calibration',native_id,prior])
+                or not api.verify_provider_receipt(review,context)):
+            continue
+        at=instant(receipt['observed_at'])
+        if at<instant(approval['valid_from']) or (approval['valid_until'] and at>=instant(approval['valid_until'])):
+            continue
+        return review,prior
+    return None,None
+
+
+def run_live(probe=None):
     reviewer=root_reviewer()
     context=reviewer.release_context()
     a=checked_approval(context)
@@ -213,6 +239,7 @@ def run_live():
     attempted=0; records={}; queued=[]; configuration_hold=None
     for case in case_list:
         name=case['name']
+        if probe and name!=probe:continue
         scope=case_scope(context,header,name)
         path=DIR/(scope+'.json')
         if path.exists():
@@ -231,19 +258,22 @@ def run_live():
             raise ValueError('calibration_authorization_changed')
         # Separate, explicitly approved benchmark scope. Only THIS root-run process can
         # create root-owned results; never import a previously cached application suggestion.
-        review=reviewer.review(case['lid'],case['streams'],case['since'],verified_refs=case['refs'],calibration_scope=scope,profile=case.get('profile'))
-        attempted+=1
+        review,origin_scope=reusable_root_observation(case,a,context)
+        if review is None:
+            review=reviewer.review(case['lid'],case['streams'],case['since'],verified_refs=case['refs'],calibration_scope=scope,profile=case.get('profile'))
+            attempted+=1
+            origin_scope=scope
         observed=(review.get('provider_receipt') or {}).get('observed_at')
         if observed and (instant(observed)<instant(a['valid_from']) or
                          (a['valid_until'] and instant(observed)>=instant(a['valid_until']))):
             queued.append(name+':receipt_outside_authorization');continue
         conclusion=assessed(case,review,context)
         if conclusion['verified_by']=='unreviewed':
-            if review.get('reason') in api.REJECTION_HOLDS:configuration_hold=review['reason']
+            if review.get('reason') in api.REJECTION_HOLDS|{'model_response_too_large','invalid_provider_response','provider_unavailable','provider_request_failed'}:configuration_hold=review['reason']
             queued.append(name+':'+str(review.get('reason','unverified')))
             continue
         records[name]=conclusion
-        install_private_json(path,{'scope':scope,'assessment':conclusion,'review':review})
+        install_private_json(path,{'scope':scope,'observation_scope':origin_scope,'assessment':conclusion,'review':review})
     if complete(records):
         install_private_json(DIR/'bundle.json',{**header,'results':records})
     return {'tested':len(records),'passed':sum(r['passed'] for r in records.values()),'pending':queued,
@@ -252,7 +282,7 @@ def run_live():
 
 if __name__=='__main__':
     mode=argparse.ArgumentParser(description=__doc__)
-    mode.add_argument('operation',choices=('inspect','approve','run-enrolled','verify'))
+    mode.add_argument('operation',choices=('inspect','approve','run-enrolled','verify','probe-enrolled'))
     mode.add_argument('--authorize-historical-evidence',action='store_true')
     mode.add_argument('--max-cases-per-invocation',type=int,default=9)
     mode.add_argument('--valid-until')
@@ -267,5 +297,9 @@ if __name__=='__main__':
     elif args.operation=='verify':
         context=root_reviewer().release_context()
         print(json.dumps({stage:authorize_stage(stage,context=context) for stage in sorted(POSITIVE)},sort_keys=True))
+    elif args.operation=='probe-enrolled':
+        proof=run_live(probe='dated-delivered-offer')
+        print(json.dumps(proof,sort_keys=True))
+        sys.exit(0 if proof['tested']==proof['passed']==1 else 2)
     else:
         print(json.dumps(run_live(),sort_keys=True))

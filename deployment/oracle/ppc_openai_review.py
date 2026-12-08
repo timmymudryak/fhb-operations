@@ -21,6 +21,7 @@ LEDGER = Path('/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading/openai-budge
 MODEL = 'gpt-6.1-terra'
 OUTPUT_LIMIT = 3072
 MAX_REQUEST = 96 * 1024
+MAX_TRANSPORT_REPLY = 512 * 1024
 # Conservative planning allowances, in USD per one million tokens. Billing is provider-side.
 INPUT_RATE = 4
 OUTPUT_RATE = 10
@@ -501,8 +502,8 @@ def send(body, key, project):
             raise rejected_response(reply)
         if reply.status!=200:
             raise ValueError('provider_request_failed')
-        data=reply.read(MAX_REPLY+1)
-        if len(data)>MAX_REPLY:
+        data=reply.read(MAX_TRANSPORT_REPLY+1)
+        if len(data)>MAX_TRANSPORT_REPLY:
             raise ValueError('model_response_too_large')
         request_id=reply.getheader('x-request-id','')
         if not re.fullmatch(r'req[_-][A-Za-z0-9_-]+',request_id):
@@ -528,7 +529,10 @@ def provider_answer(reply, lookup):
         messages.append(item)
     if len(messages)!=1 or len(messages[0]['content'])!=1 or messages[0]['content'][0].get('type')!='output_text':
         raise ValueError('invalid_provider_response')
-    answer=json.loads(messages[0]['content'][0]['text'])
+    decision=messages[0]['content'][0]['text']
+    if not isinstance(decision,str) or len(decision.encode('utf-8'))>MAX_REPLY:
+        raise ValueError('model_response_too_large')
+    answer=json.loads(decision)
     selectors=answer.get('citations')
     if (not isinstance(selectors,list) or not 1<=len(selectors)<=5
             or any(not isinstance(ref,str) or ref not in lookup for ref in selectors)
@@ -536,6 +540,11 @@ def provider_answer(reply, lookup):
         raise ValueError('invalid_model_evidence')
     answer['citations']=[lookup[ref].copy() for ref in selectors]
     return answer
+
+
+def wire_scope(body,project,lead_id,originals):
+    return hashlib.sha256(body+json.dumps([project,lead_id,sorted(originals.items())],
+                                          separators=(',',':')).encode()).hexdigest()
 
 
 def matches_current_request(review,profile,streams,since,verified):
@@ -579,8 +588,7 @@ class OpenAISemanticReviewer:
             body,lookup=request_body(turns,fields)
             key=project_key(self.key_path)
             # Bind retries to the native sources as well as the approved project and request.
-            ident=hashlib.sha256(body+json.dumps([policy['project'],lead_id,sorted(originals.items())],
-                                                 separators=(',',':')).encode()).hexdigest()
+            ident=wire_scope(body,policy['project'],lead_id,originals)
             if calibration_scope is not None:
                 if os.geteuid()!=0 or not re.fullmatch(r'[0-9a-f]{64}',calibration_scope):
                     raise ValueError('invalid_enrollment')
