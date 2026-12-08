@@ -3,7 +3,7 @@ import hashlib
 import re
 
 from field_evidence import attributed
-from ppc_decisions import note_target,time_at
+from ppc_decisions import note_target,seller_target,time_at
 from ppc_outcomes import CAVEAT,active_seller,documented_rejection,outside_sale,turns
 from ppc_semantic_review import evaluate,prepare
 
@@ -82,6 +82,13 @@ def independent_outcome(stage,cited,stream,profile,unique_phone):
                 return True
             if re.fullmatch(r"(?:please )?(?:remove|take) (?:me|us) (?:from|off) (?:your|the) (?:call|contact|text|marketing) list(?:[,. ]+(?:i|we)(?: am| are|'m|'re) (?:not selling|keeping (?:the|my|our) (?:home|house|property)))?[.! ]*",text):
                 return True
+    if stage=="Seller Asking Retail":
+        for text in seller:
+            if re.search(CONDITIONAL,text) or CAVEAT.search(text):continue
+            if seller_target(text)==stage:return True
+            if re.fullmatch(r"(?:no[, ]+)?(?:i|we) (?:will only (?:accept|sell for)|(?:am|are) only (?:asking|looking) for) (?:the )?full (?:market|retail) (?:value|price)(?: for (?:my|our|the) (?:home|house|property))?[.! ]*",text):
+                return True
+        return False
     if stage=="Spam":
         return any(re.fullmatch(r"(?:dead\s*[,/-]\s*)?(?:confirmed (?:spam|non[- ]seller)(?: caller)?|non[- ]seller[, ]+wrong business)[.! ]*",x,re.I) for x in human)
     if stage=="Listed":

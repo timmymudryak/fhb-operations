@@ -70,6 +70,17 @@ class ReleaseEvidenceTest(unittest.TestCase):
                       'speaker':'human_note','text':'The owner called again today and is considering the offer.'})
         self.assertFalse(independent_outcome('Not Interested', cited, stream, PROFILE, True))
 
+    def test_retail_requires_explicit_price_basis_on_subject(self):
+        stream, result = example()
+        cited = rehydrate(result, PROFILE, stream, SINCE)
+        for line, expected in [
+                ('We will only accept full market value for our house.', True),
+                ('I would list it at retail if you offered less.', False),
+                ('My neighbor will only accept full market value.', False),
+                ('I do not need full retail value for my house.', False)]:
+            item = {**cited[0], 'text':line}
+            self.assertEqual(independent_outcome('Seller Asking Retail', [item], stream, PROFILE, True), expected)
+
     def test_database_backup_is_consistent_and_keeps_old_good_copy_on_failure(self):
         with tempfile.TemporaryDirectory() as td:
             folder = Path(td)
