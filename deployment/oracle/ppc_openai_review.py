@@ -74,6 +74,24 @@ def object_schema(properties):
     return {'type':'object','properties':properties,'required':list(properties),'additionalProperties':False}
 
 
+def grading_rubric():
+    prompt=SYSTEM.replace('kind, id, at, turn, speaker and quote','ref, at, turn, speaker and quote')
+    return prompt + """
+FHB's PPC grading rules use Opportunity when the seller is open to selling this property,
+including a clear desire to sell later. An affirmative refusal to sell or request to stop
+contact qualifies for Not Interested. Choosing to defer a sale or refusing an example price
+alone does not establish that refusal. Seller Asking Retail requires a seller's actual retail
+price preference, such as choosing a retail listing over an investor price. Listed requires
+evidence of an active listing. Offer Made - Cold requires a real delivered FHB offer with
+evidence it was rejected or is cold. Only a dated, attributable human note may document that
+delivery without a new call. Cite that note where used. Never count discussed illustrations,
+the seller's demand, another buyer's offer or a proposal awaiting delivery. A quoted outside
+sale cannot establish an FHB contract. When labels conflict with the words (carrier audio,
+voicemail or rep introduction attributed to seller), abstain. Do not invent a grade from
+dates or records that were not supplied. Never assume that the buyer, property or purpose
+of an offer stayed the same throughout a call."""
+
+
 def request_body(turns):
     lookup, events = {}, {}
     for turn in turns:
@@ -90,7 +108,7 @@ def request_body(turns):
                             'reason':{'type':'string','enum':['supported',*sorted(UNRESOLVED)]},
                             'suggested_stage':{'type':['string','null'],'enum':[*STAGES,None]},
                             'citations':{'type':'array','items':citation,'minItems':1,'maxItems':5}})
-    prompt = SYSTEM.replace('kind, id, at, turn, speaker and quote','ref, at, turn, speaker and quote')
+    prompt = grading_rubric()
     packet = {'allowed_stages':STAGES, 'unresolved_reasons':sorted(UNRESOLVED),
               'turn_format':['turn','speaker','text'],'events':list(events.values())}
     content = {'model':MODEL,'instructions':prompt,'input':json.dumps(packet,ensure_ascii=False,separators=(',',':')),
@@ -103,9 +121,44 @@ def request_body(turns):
     return body,lookup
 
 
+def delegate_ledger(ledger):
+    return os.geteuid()==0 and ledger==LEDGER
+
+
+def service_ledger(operation,*args):
+    # A calibration root process handles the HTTPS response. Open the service-owned
+    # SQLite database only in a fresh unprivileged process without its parent's key.
+    import subprocess
+    import sys
+    helper=Path(__file__).resolve().with_name('ppc_calibration_budget.py')
+    try:
+        proc=subprocess.run([sys.executable,'-I','-B',str(helper),operation],
+                            input=json.dumps(args),text=True,capture_output=True,timeout=15,
+                            user='fhb',group='fhb',extra_groups=[],cwd='/',env={'PATH':'/usr/bin:/bin'})
+        if proc.returncode!=0:
+            raise ValueError('budget_ledger_unavailable')
+        status,value=json.loads(proc.stdout)
+        if status!='ok':
+            raise ValueError(safe_reason(ValueError(value),'budget_ledger_unavailable'))
+        return value
+    except (subprocess.SubprocessError,OSError,KeyError,json.JSONDecodeError):
+        raise ValueError('budget_ledger_unavailable') from None
+
+
+def bound_ledger(ledger, ledger_id):
+    if delegate_ledger(ledger):
+        return service_ledger('bound',ledger_id)
+    if ledger.is_symlink() or not ledger.is_file() or ledger.stat().st_mode & 0o077 or ledger.stat().st_uid!=os.geteuid():
+        return False
+    with closing(sqlite3.connect(ledger.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+        return db.execute('SELECT id FROM enrollment').fetchall()==[(ledger_id,)]
+
+
 def reserve(ledger, policy, ident, request_bytes):
+    if delegate_ledger(ledger):
+        return service_ledger('reserve',policy,ident,request_bytes)
     if (ledger.is_symlink() or not ledger.is_file() or ledger.stat().st_mode & 0o077
-            or ledger.stat().st_uid != os.geteuid()):
+            or ledger.stat().st_uid!=os.geteuid()):
         raise ValueError('budget_ledger_unavailable')
     # Bill conservatively for up to one token per UTF-8 byte, plus framing and the maximum output.
     estimate = (request_bytes+2048)*INPUT_RATE + OUTPUT_LIMIT*OUTPUT_RATE  # microdollars
@@ -148,6 +201,8 @@ class TransportResponse:
 
 
 def persist_success(ledger, receipt, review):
+    if delegate_ledger(ledger):
+        return service_ledger('persist',receipt,review)
     with closing(sqlite3.connect(ledger.resolve().as_uri()+'?mode=rw',uri=True,timeout=5)) as db:
         db.execute('PRAGMA synchronous=FULL')
         with db:
@@ -176,6 +231,8 @@ def cached(ledger, ident, context):
 
 def verify_provider_receipt(review, context, ledger=LEDGER):
     try:
+        if delegate_ledger(ledger):
+            return service_ledger('verify',review,context)
         record=review['provider_receipt']
         bare={k:review[k] for k in ('status','reason','suggested_stage','citations')}
         if not context or any(record[k]!=v for k,v in context.items()) or record['analysis_sha256']!=canonical(bare):
@@ -252,16 +309,13 @@ class OpenAISemanticReviewer:
         try:
             policy=checked_policy(json.loads(private_bytes(self.policy_path,4096)))
             project_key(self.key_path)
-            if self.ledger.is_symlink() or not self.ledger.is_file() or self.ledger.stat().st_mode & 0o077:
+            if not bound_ledger(self.ledger,policy['ledger_id']):
                 return None
-            with closing(sqlite3.connect(self.ledger.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
-                if db.execute('SELECT id FROM enrollment').fetchall()!=[(policy['ledger_id'],)]:
-                    return None
             return context_for(policy)
         except (OSError,KeyError,TypeError,ValueError,AttributeError,sqlite3.Error):
             return None
 
-    def review(self,lead_id,streams,since,*,verified_refs=None):
+    def review(self,lead_id,streams,since,*,verified_refs=None,calibration_scope=None):
         try:
             try:
                 policy = checked_policy(json.loads(private_bytes(self.policy_path,4096)))
@@ -273,7 +327,11 @@ class OpenAISemanticReviewer:
             # Bind retries to the native sources as well as the approved project and request.
             ident=hashlib.sha256(body+json.dumps([policy['project'],lead_id,sorted(originals.items())],
                                                  separators=(',',':')).encode()).hexdigest()
-            previous=cached(self.ledger,ident,context_for(policy))
+            if calibration_scope is not None:
+                if os.geteuid()!=0 or not re.fullmatch(r'[0-9a-f]{64}',calibration_scope):
+                    raise ValueError('invalid_enrollment')
+                ident=canonical(['calibration',ident,calibration_scope])
+            previous=None if calibration_scope is not None else cached(self.ledger,ident,context_for(policy))
             if previous is not None:
                 return previous
             reserve(self.ledger,policy,ident,len(body))
