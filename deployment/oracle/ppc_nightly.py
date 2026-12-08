@@ -117,7 +117,7 @@ def preserved(opp):
 
 
 def archive(folder,day,report):
-    public=Path("/etc/fhb/ppc-nightly-recovery.pub")
+    public=Path("/opt/fhb/ppc-calibration/ppc-nightly-recovery.pub")
     st=public.lstat()
     recovery=public.read_text().strip()
     if not stat.S_ISREG(st.st_mode) or st.st_uid!=0 or st.st_mode&0o022 or not re.fullmatch("age1[0-9a-z]{58}",recovery):
