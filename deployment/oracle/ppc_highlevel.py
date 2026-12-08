@@ -11,6 +11,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 LOCATION = "FXZL8dRea1kxuSiBF7L3"
 PIPELINE = "OaWzBn5FLVyGJ0GepxOr"
 ORIGIN = "https://services.leadconnectorhq.com"
+QUALIFIED = {"Opportunity","Offer Made - Cold","Offer Made - Warm","Offer Made - Hot"}
 PPC_SOURCES = {"home page survey", "yt survey", "ppc call"}
 TARGETS = {"Not Interested","Owes Too Much","Seller Asking Retail","Listed","Offer Made - Cold","No Contact",
            "Opportunity","Bust","Spam","Wholesaler","Doesn't Own Land","Out Of Area","Offer Made - Warm","Offer Made - Hot"}

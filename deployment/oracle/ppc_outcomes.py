@@ -75,13 +75,26 @@ def turns(transcript):
     if len(introducers)!=1:return []
     return [("rep" if role in introducers else "seller",txt) for role,txt in rows]
 
-def outside_sale(rows):
+def outside_sale(rows,property_street=None):
+    # A pinned CRM contact can discuss more than one property, or relay someone else's sale.
+    all_words=" ".join(t for _,t in rows).lower().replace("’","'")
+    exclusions=r"\b(?:another|other|different|second|previous|former|first|rental|next) (?:property|properties|house|home|address)|\b(?:my|our|the) (?:friend|relative|mother|father|son|daughter|neighbor|client|brother|sister|cousin|parents?)['’]s? (?:property|house|home)|\b(?:referral|hypothetically|hypothetical|suppos(?:e|ing)|for example|last year|years? ago|used to (?:own|live))\b"
+    if re.search(exclusions,all_words) or re.search(r"\b(?:if|might|would|could|didn't|did not|haven't|have not|never|not yet)\b.{0,28}\b(?:sold|sell|moved out)\b",all_words):
+        return False
+    # Specific street numbers in the call must not contradict the matched subject.
+    numbers=re.findall(r"\b(\d{1,6}) (?:[a-z]+ ){1,4}(?:street|st|road|rd|drive|dr|lane|ln|avenue|ave|court|ct|way)\b",all_words)
+    number=re.match(r"^\s*(\d+)\b",property_street or "")
+    if numbers and (not number or any(n!=number[1] for n in numbers)):
+        return False
     for i,(role,direct) in enumerate(rows):
         if role!="seller":continue
         text=direct.replace("’","'").lower()
         if not re.search(r"\b(?:we|i) (?:already |just |have already )?sold (?:the |my |our )?(?:house|home|property|it)\b",text):
             continue
         previous=" ".join(t.lower() for r,t in rows[max(0,i-3):i] if r=="rep")
+        followup=re.search(r"\b(?:under contract|signed) with (?:an? )?(?:another|different|other) (?:company|buyer|investor)\b",previous)
+        if not (followup or (number and number[1] in numbers)):
+            continue
         if not (re.search(r"\b(?:to|with) (?:an? )?(?:other|different|another) (?:company|buyer|investor)\b",text)
                 or (re.search(r"\b(?:under contract|signed) with (?:an? )?(?:another|different|other) (?:company|buyer|investor)\b",previous)
                     and re.search(r"\b(?:already )?moved out\b",text))):

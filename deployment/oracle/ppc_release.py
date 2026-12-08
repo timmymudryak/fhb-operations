@@ -17,3 +17,26 @@ def runtime_receipt():
     if not re.fullmatch(r"[a-f0-9]{40}",recorded.get("commit","")) or recorded.get("files")!=actual:
         raise ValueError("Oracle PPC files differ from the attested Git revision")
     return recorded
+
+
+def manifest_from_checkout():
+    import subprocess
+    source=Path(__file__).resolve().parent
+    root=source.parents[1]
+    commit=subprocess.check_output(["git","-C",root,"rev-parse","HEAD"],text=True).strip()
+    hashes={}
+    for name in PROGRAMS:
+        committed=subprocess.check_output(["git","-C",root,"show",f"{commit}:deployment/oracle/{name}"])
+        if (source/name).read_bytes()!=committed:
+            raise ValueError(f"Uncommitted PPC change in {name}")
+        hashes[name]=hashlib.sha256(committed).hexdigest()
+    return {"commit":commit,"files":hashes}
+
+
+if __name__=="__main__":
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--manifest",type=Path,required=True)
+    out=parser.parse_args().manifest
+    with out.open("x") as dest:
+        json.dump(manifest_from_checkout(),dest,sort_keys=True)

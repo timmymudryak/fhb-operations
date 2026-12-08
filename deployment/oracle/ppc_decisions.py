@@ -104,12 +104,18 @@ def note_target(body,profile):
         return None
     direct={"dead, not selling":"Not Interested","dead, opted out":"Not Interested","dead, spam":"Spam",
             "dead, out of market":"Out Of Area"}
-    if label in direct:
+    affirmations={
+        "dead, not selling":r"(?:(?:seller|owner) (?:is not selling|is keeping (?:the|their) (?:house|property)))[.! ]*",
+        "dead, opted out":r"(?:seller (?:opted out|requested no contact)|do not contact)[.! ]*",
+        "dead, spam":r"(?:spam|(?:verified |confirmed )?(?:spam|non[- ]seller)(?: caller)?)[.! ]*",
+        "dead, out of market":r"(?:outside (?:our|fhb) (?:service area|market)|out of area)[.! ]*",
+    }
+    if label in direct and (not reason or re.fullmatch(affirmations[label],reason)):
         return direct[label]
     if label in {"dead, fhb passed","dead, underwriting"}:
-        if re.search(r"\b(owe[sd]? too much|negative equity|underwater)\b",reason):
+        if re.fullmatch(r"(?:(?:the )?(?:seller|owner) )?(?:owe[sd]? too much|(?:is )?underwater|(?:has )?negative equity)[.! ]*",reason):
             return "Owes Too Much"
-        if re.search(r"\b(mixed use|commercial|poor condition|uninhabitable)\b",reason):
+        if re.fullmatch(r"(?:(?:the |this )?(?:property|house|home) (?:is |has |is in ))?(?:mixed[- ]use|commercial|poor condition|uninhabitable)[.! ]*",reason):
             return "Bust"
     if documented_rejection(body,profile):return "Offer Made - Cold"
     if label=="cold, offer is too low" and amount(profile["lead"].get("offer_amount")) is not None:
@@ -134,9 +140,33 @@ def seller_target(text):
     return None
 
 
+def attorney_listing_plans(messages,profile,lid):
+    """Identify an attributable seller's consecutive messages about attorney control and a future listing."""
+    rows=sorted((m for m in messages if m.get("leadId")==lid),key=lambda m:(m.get("createdAt",""),m.get("id","")))
+    targets=set()
+    for prev,curr in zip(rows,rows[1:]):
+        if any(m.get("direction")!="inbound" or m.get("isReaction") or m.get("logged") or
+               not attributed(profile,lid,m,m.get("fromE164")) for m in (prev,curr)):
+            continue
+        if not 0<=(time_at(curr["createdAt"])-time_at(prev["createdAt"])).total_seconds()<=300:
+            continue
+        a,b=(norm(m.get("body")).replace("’","'") for m in (prev,curr))
+        if re.search(r"\b(?:other|different|another|second|previous) (?:property|house|home)|\b(?:already listed|currently listed|on the mls)\b",a+" "+b):
+            continue
+        control=(re.search(r"\b(?:attorney|lawyer)\b.{0,60}\b(?:taking|in) control\b",a)
+                 and re.search(r"\b(?:zero|no) control over (?:the|my) property\b",a))
+        planned=re.fullmatch(r"(?:he|she|the attorney|my attorney)'?s? (?:is )?going to be listing it soon[.! ]*(?:i (?:would )?think (?:worst|worse)[ -](?:case )?scenario (?:this |next )?(?:spring|summer|fall|winter)[.! ]*)?",b)
+        if control and planned:
+            targets.add(curr["id"])
+        if (prev["id"] in targets and re.fullmatch(r"(?:to make things worse,? )?(?:my |the )?(?:lawyer|attorney) only (?:talks|speaks) to my (?:sister|brother|mother|father)(?: because my family is nothing but drama)?[.! ]*",b)):
+            targets.add(curr["id"])
+    return targets
+
+
 def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
     """Only an exact dated disposition or unqualified first-person outcome qualifies."""
     lid=profile["lead_id"]; facts=[]; unanswered=[]; had_contact=False
+    future_listing=attorney_listing_plans(streams["messages"],profile,lid)
     engaged=[time_at(m["createdAt"]) for m in streams["messages"] if m.get("direction")=="inbound" and not m.get("logged")
              and attributed(profile,lid,m,m.get("fromE164")) and active_seller(m.get("body") or "")]
 
@@ -168,7 +198,7 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
             continue
         body=(msg.get("body") or "").strip()
         had_contact=True
-        dest=seller_target(body) or ("Opportunity" if active_seller(body) else None)
+        dest=seller_target(body) or ("Opportunity" if active_seller(body) or msg["id"] in future_listing else None)
         facts.append((time_at(msg["createdAt"]),dest,"seller_text",msg["id"]))
     for call in streams["calls"]:
         other=call.get("fromE164") if call.get("direction")=="inbound" else call.get("toE164")
@@ -186,7 +216,7 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=()):
             target=seller_target(seller[-1]) if seller else None
             if any(seller_target(line)!=target and not re.fullmatch(r"(?:hello|hi|yes|no|okay|ok|thank you)[.! ]*",line,re.I) for line in seller[:-1]):
                 target=None
-            if outside_sale(spoken):
+            if outside_sale(spoken,profile.get("property_street") or profile["lead"].get("property_line1")):
                 target="Bust"
             facts.append((at,target,"call",call["id"]))
     recent=sorted([f for f in facts if since is None or f[0]>since or f[3] in revised],

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 from daily_evidence import atomic
+from ppc_decisions import classify
 
 FOLDER=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
 ORIGINAL=Path("/srv/fhb/ppc-grading-handoff/ppc-grading-handoff-20261207T231621Z")
@@ -38,9 +39,20 @@ def derive():
                 continue
             result[oid]={"ghl_contact":c0["Contact ID"],"leo_lead":lid,"leo_contact":seller["id"],"source_phone_sha":digest(phone.encode())}
         cases={x["ghlId"]:{"reason":x["reason"],"leo_id":x["leoId"]} for x in decisions if x["result"]=="reviewed_retained"}
-    if len(cases)!=23 or len(baseline)!=284:
+        acceptance={}
+        for item in decisions:
+            if item["result"]!="moved_verified":continue
+            raw=exception["source"][item["leoId"]]
+            stream={k:raw[k][k] for k in ("messages","calls","notes")}
+            proposed,reason,refs=classify(raw["detail"],stream,None,item["from"])
+            if proposed and proposed!=item["to"]:
+                raise ValueError("Parser contradicts a verified original primary-evidence decision")
+            acceptance[item["ghlId"]]={"leo_id":item["leoId"],"verified_stage":item["to"],"rule_reproduced":proposed==item["to"],
+                "basis":reason if proposed else "Preserved original verified decision; independent evidence insufficient for a new correction",
+                "source_refs":refs}
+    if len(cases)!=23 or len(baseline)!=284 or len(acceptance)!=7:
         raise ValueError("Unexpected reviewed source cohort")
-    return {"schema":1,"archive":receipt["archive_sha256"],"identities":result,"prior_unresolved":cases}
+    return {"schema":1,"archive":receipt["archive_sha256"],"identities":result,"prior_unresolved":cases,"archived_acceptance":acceptance}
 
 if __name__=="__main__":
     index=derive()

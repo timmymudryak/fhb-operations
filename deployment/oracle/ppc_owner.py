@@ -49,6 +49,13 @@ def render(folder):
             for oid,item in sorted(holds.items()):
                 lines.append(f"<li>{esc(item['reason'])}<br><small>GHL opportunity {esc(oid)}</small></li>")
             lines.append("</ol></details>")
+    acceptance=read(folder/"ppc-prior.json",{}).get("archived_acceptance",{})
+    if acceptance:
+        total=len(acceptance); reproduced=sum(i["rule_reproduced"] for i in acceptance.values())
+        lines.append(f"<details><summary>Archived grading checks</summary><p>{reproduced} of {total} original changes reproduced from primary evidence. The other {total-reproduced} verified original decisions remain preserved.</p><ol>")
+        for case in acceptance.values():
+            lines.append(f"<li>{esc(case['verified_stage'])} &nbsp; {esc(case['basis'])}<br><small>Leo {esc(case['leo_id'])}</small></li>")
+        lines.append("</ol></details>")
     lines.append("<p><a href='https://app.reidealsystems.com/v2/location/FXZL8dRea1kxuSiBF7L3/opportunities/list'>Open the GHL pipeline</a></p></html>")
     return "".join(lines)
 

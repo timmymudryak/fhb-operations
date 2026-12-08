@@ -19,7 +19,7 @@ from daily_evidence import atomic, reader_for_host, sha_file, ROOT
 from leo_http import key_from_file
 from portfolio_sources import census
 from ppc_decisions import classify,identity,norm,phone,protected,street,time_at
-from ppc_highlevel import Closed,HighLevel,PPC_SOURCES,hash_value
+from ppc_highlevel import Closed,HighLevel,PPC_SOURCES,QUALIFIED,hash_value
 from ppc_release import runtime_receipt
 
 PACIFIC=ZoneInfo("America/Los_Angeles")
@@ -169,14 +169,16 @@ def run(api,read,folder,now):
         raise Closed("verified review baseline missing")
     state=load(folder/"state.json",{})
     previous=state.get("records",{})
-    issues=load(folder/"unresolved.json",{}).get("open",{})
+    prior_issues=load(folder/"unresolved.json",{})
+    issues=prior_issues.get("open",{})
     intents=load(folder/"intent.json",{})
     review=read_workflow_review()
     prior_index=load(folder/"ppc-prior.json",{})
     legacy=prior_index.get("prior_unresolved",{})
     versions=api.workflows()
     release=runtime_receipt()
-    version=hash_value([4,release["files"],prior_index.get("archive"),api.enrollment,versions,review,sha_file(Path(__file__).with_name("ppc_workflow_audit.json"))])
+    gate_files={k:v for k,v in release["files"].items() if k not in {"ppc_owner.py","ppc_prior.py","ppc_release.py"}}
+    version=hash_value([5,gate_files,prior_index.get("archive"),api.enrollment,versions,review,sha_file(Path(__file__).with_name("ppc_workflow_audit.json"))])
     dry=state.get("dry_run"); pilot=state.get("pilot")
     if not proof(folder,dry,version):
         dry=None;pilot=None
@@ -289,6 +291,15 @@ def run(api,read,folder,now):
                         safe=False
                     if not safe:
                         why="published workflow would run or has unverified stage effects"
+                        if dest in QUALIFIED and versions.get("8a0ba82a-d322-4f25-9fb4-ba7d0257a194",[0])[0]==8:
+                            times={r["id"]:time_at(r.get("createdAt") or r["startedAt"]) for group in stream.values() for r in group}
+                            dates=[times.get(rid) for _,rid in refs]
+                            if stage in QUALIFIED or baseline.get("stage") in QUALIFIED or old.get("confirmed_stage") in QUALIFIED:
+                                why="Ads conversion hold: earlier qualification already documented"
+                            elif not dates or any(d is None or d.astimezone(PACIFIC).date()!=now.astimezone(PACIFIC).date() for d in dates):
+                                why="Ads conversion hold: historical or undated qualification; action cannot set original time"
+                            else:
+                                why="Ads conversion hold: current qualification; first enrollment and original conversion time unverified"
                     elif phase=="dry_run":
                         ready[oid]=candidate
                         row["preflight"]="eligible, read only"
@@ -317,7 +328,7 @@ def run(api,read,folder,now):
                 records[oid].update(confirmed_stage=stage,confirmed_at=old["confirmed_at"])
         if why:
             detail={"reason":why,"stage":stage,"leo_id":row.get("leo_id"),"refs":[list(ref) for ref in refs]}
-            if why in SOURCE_HOLDS:
+            if why in SOURCE_HOLDS or why.startswith("Ads conversion hold:"):
                 if oid in records:records[oid]["source_hold"]=True
                 source_holds[oid]=detail
                 if oid in legacy:
@@ -334,9 +345,11 @@ def run(api,read,folder,now):
     for oid in intents.keys()-gh.keys():
         source_holds[oid]={"reason":"prior unverified write absent from live census","refs":[]}
     delta={oid:i for oid,i in open_issues.items() if i!=issues.get(oid) and not i.get("previous_review")}
+    signal={oid:value for oid,value in prior_issues.get("signal_cases",{}).items() if oid in open_issues and not open_issues[oid].get("previous_review")}
+    signal.update({oid:hash_value(value) for oid,value in delta.items()})
     receipt=archive(folder,day,{"observed_at":now.isoformat(),"phase":phase,"code_release":release,"workflow_versions":versions,"counts":counts,"decisions":items,
                                "open":open_issues,"source_holds":source_holds,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys())})
-    atomic(folder/"unresolved.json",{"open":open_issues,"source_holds":source_holds,"new_or_changed":delta,"resolved":sorted(issues.keys()-open_issues.keys()),"receipt":receipt})
+    atomic(folder/"unresolved.json",{"open":open_issues,"source_holds":source_holds,"new_or_changed":delta,"signal_cases":signal,"resolved":sorted(issues.keys()-open_issues.keys()),"receipt":receipt})
     verified={"receipt":receipt,"sha256":sha_file(folder/receipt),"environment":version}
     if phase=="dry_run" or (phase=="pilot" and not pilot_verified and ready):
         # A new/changed candidate waits through a fresh, sealed preflight before a pilot.

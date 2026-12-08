@@ -189,6 +189,32 @@ class PPC(unittest.TestCase):
         s["messages"]=[message('I need to know what "as is" offers would look like and want time to arrange where I am moving.')]
         s["notes"]=[{"id":"note","leadId":LID,"kind":"text","author":{"userId":"real-member"},"body":"Cold, Not ready","createdAt":"2026-12-07T22:00:00Z"}]
         self.assertEqual(classify(p,s,None,"New PPC Leads")[0],"Opportunity")
+    def test_negation_qualification_referral_and_subject_switch_abstain(self):
+        from ppc_outcomes import outside_sale
+        from ppc_decisions import note_target
+        profile=sample_profile()
+        for note in (
+                "Dead, underwriting: Seller does not owe too much. Price is too high.",
+                "Dead, FHB Passed: Not poor condition, needs price review.",
+                "Dead, FHB Passed: Owner might owe too much.",
+                "Dead, underwriting: My other property is underwater.",
+                "Dead, opted out: My mother opted out.",
+                "Dead, spam: not spam.",
+                "Dead, not selling: Actually selling the other house."):
+            with self.subTest(note=note):self.assertIsNone(note_target(note,profile))
+        self.assertEqual(note_target("Dead, underwriting: Seller owes too much.",profile),"Owes Too Much")
+        self.assertEqual(note_target("Dead, FHB Passed: The property is commercial.",profile),"Bust")
+        prompt=("rep","You were under contract with another company.")
+        for words in (
+                "I already sold my house to another company last year. I am calling about my other property that I still want to sell.",
+                "I already sold my house to another company. My other house is for sale.",
+                "Hypothetically, I already sold my house to another company.",
+                "I did not sell it. I already sold my mother's property to another company.",
+                "I already sold my house to another company. We met at 902 Another Road."):
+            with self.subTest(words=words):
+                self.assertFalse(outside_sale([prompt,("seller",words)],"123 Example Rd"))
+        self.assertFalse(outside_sale([("seller","I already sold my house to another company.")],"123 Example Rd"))
+
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):
