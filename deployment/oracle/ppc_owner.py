@@ -31,6 +31,13 @@ def render(folder):
         dry,pilot=state.get("dry_run") or {},state.get("pilot") or {}
         lines.append(f"<p>Read-only preflight candidates: {len(dry.get('eligible',{}))}. "
                      + (f"Pilot stage readback verified on GHL opportunity {esc(pilot['opportunity'])}." if pilot else "A live pilot is pending a genuinely eligible correction.")+"</p>")
+        gates=state.get("semantic_gates",{})
+        if gates:
+            piloted=sum(bool(g.get("pilot")) for g in gates.values())
+            lines.append(f"<p>Calibrated stage groups with a sealed preflight: {len(gates)}. Independent live pilot readbacks: {piloted}.</p>")
+        queue=state.get("advisory_queue",{})
+        if queue:
+            lines.append(f"<p>{len(queue)} private transcript evaluations are queued for the next available budget or provider window.</p>")
         summaries=state.get("advisory_counts",{})
         if summaries:
             lines.append("<p>Optional transcript review: "+", ".join(f"{esc(k)} ({int(v)})" for k,v in summaries.items())+".</p>")

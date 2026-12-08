@@ -287,6 +287,32 @@ class PPC(unittest.TestCase):
             self.assertEqual(state["advisory_proposals"]["opportunity00"],advice)
             self.assertEqual(state["dry_run"]["eligible"],{})
 
+    def test_model_correction_has_its_own_no_write_preflight_and_verified_pilot(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as td:
+            folder=Path(td);api=Vendor();base=reader();now=datetime(2026,12,8,tzinfo=timezone.utc)
+            (folder/"baseline.json").write_text(json.dumps({"opportunity00":{"inquiry":DATE,"stage":"New PPC Leads","lead":LID,"unresolved":True,"through":"2026-12-07T20:00:00Z"}}))
+            def unknown(endpoint,args):
+                return {"messages":[message("Unstructured test input")],"next_cursor":None} if endpoint=="leo_messages_list" else base(endpoint,args)
+            def seal(f,day,value):
+                name=day+"."+uuid4().hex+".json.age";(f/name).write_bytes(json.dumps(value).encode());return name
+            advice={"status":"proposal","reason":"supported","suggested_stage":"Not Interested","citations":[],"provider_receipt":{"fixture":True}}
+            gate={"stage":"Not Interested","model":{"model":"fixture"},"calibration_sha256":"a"*64,"refs":[("seller_text","message1")]}
+            reviewers=(SimpleNamespace(unavailable="not_enrolled"),SimpleNamespace(release_context=lambda:{"fixture":True}))
+            with patch("ppc_nightly.archive",side_effect=seal),patch("ppc_nightly.read_workflow_review",return_value={}),patch("ppc_nightly.advisory_review",return_value=advice),patch("ppc_nightly.approval_for",return_value=gate),patch("ppc_openai_review.verify_provider_receipt",return_value=True,create=True),patch("ppc_nightly.runtime_receipt",return_value={"commit":"a"*40,"files":{}}):
+                run(api,unknown,folder,now,reviewers);self.assertEqual(api.mutations,0)
+                state=json.loads((folder/"state.json").read_bytes());sg=next(iter(state["semantic_gates"].values()))
+                self.assertTrue(sg["dry_run"]["eligible"]);self.assertNotIn("pilot",sg)
+                run(api,unknown,folder,now,reviewers);self.assertEqual(api.mutations,1)
+                state=json.loads((folder/"state.json").read_bytes());sg=next(iter(state["semantic_gates"].values()))
+                self.assertEqual(sg["pilot"]["opportunity"],"opportunity00")
+                run(api,unknown,folder,now,reviewers);self.assertEqual(api.mutations,1)
+
+    def test_mislabeled_rep_or_voicemail_cannot_be_seller_testimony(self):
+        from ppc_outcomes import turns
+        self.assertFalse(turns("Rep: Hi.\nSeller: This is Ben with Fast Home Buyer."))
+        self.assertFalse(turns("Rep: Hello?\nSeller: Please leave a message after the tone."))
+
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):

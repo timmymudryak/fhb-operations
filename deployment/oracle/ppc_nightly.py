@@ -15,21 +15,23 @@ import stat
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from daily_evidence import atomic, reader_for_host, sha_file, ROOT
+from daily_evidence import atomic, sha_file, ROOT
 from leo_http import key_from_file
 from field_evidence import attributed
 from portfolio_sources import census
-from ppc_decisions import classify,identity,identity_gap,norm,phone,protected,street,time_at
+from ppc_decisions import classify,identity_gap,norm,phone,protected,street,time_at
 from ppc_highlevel import Closed,HighLevel,PPC_SOURCES,QUALIFIED,hash_value
 from ppc_release import runtime_receipt
+from ppc_budget_snapshot import snapshot as snapshot_budget
 from ppc_seller_reader import ppc_reader_for_host
+from ppc_release_evidence import approval_for,verified_refs
 from ppc_semantic_review import SemanticReviewer
 from ppc_openai_review import OpenAISemanticReviewer
 
 PACIFIC=ZoneInfo("America/Los_Angeles")
 COHORT=datetime(2026,10,1,tzinfo=PACIFIC)
 HOME=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
-SOURCE_HOLDS={"latest human or seller evidence needs interpretation","insufficient evidence for a grading decision","changed historical evidence precedes a later documented outcome",
+SOURCE_HOLDS={"semantic authorization or primary citations changed before save","semantic pilot fresh citation proof changed","latest human or seller evidence needs interpretation","insufficient evidence for a grading decision","changed historical evidence precedes a later documented outcome",
               "seller phone and property or email could not confirm one exact Leo file",
               "original PPC inquiry date and source lack independent confirmation","unknown pipeline stage or multiple opportunities for this contact",
               "published workflow would run or has unverified stage effects","published workflow stage effects unverified",
@@ -142,6 +144,9 @@ def check_write(api,read,ctx,folder,intents,workflow_review):
     fresh=events(read,lid)
     if hash_value(fresh)!=ctx["evidence_hash"] or hash_value(live["lead"])!=ctx["lead_hash"]:
         return "evidence changed before save"
+    if ctx.get("semantic_approval"):
+        approved=approval_for(ctx["semantic_proposal"],live,fresh,ctx["semantic_start"],current_unique,ctx["semantic_provider"])
+        if approved!=ctx["semantic_approval"]:return "semantic authorization or primary citations changed before save"
     try:
         if not api.harmless(api.workflows(),workflow_review,(stage,target)):
             return "published workflow stage effects unverified"
@@ -189,21 +194,15 @@ def read_workflow_review():
 
 def advisory_review(reviewers,profile,stream,start):
     """Only an explicitly enrolled reviewer can see eligible ambiguous original evidence."""
-    lid=profile["lead_id"];verified=set()
-    for kind in ("calls","messages"):
-        for row in stream[kind]:
-            field="fromE164" if row.get("direction")=="inbound" else "toE164"
-            if row.get("direction") in {"inbound","outbound"} and attributed(profile,lid,row,row.get(field)):
-                verified.add((kind,row["id"]))
-    for note in stream["notes"]:
-        if (note.get("leadId")==lid and note.get("kind")=="text" and isinstance(note.get("author"),dict)
-                and note["author"].get("userId") and not re.search(r"^\s*(?:\[Previous CRM fields\]|Acquisition summary|AI summary|Leo \(AI|\* )",note.get("body") or "",re.I)):
-            verified.add(("notes",note["id"]))
+    lid=profile["lead_id"];verified=verified_refs(profile,stream)
     if not any(("calls",c["id"]) in verified and c.get("transcript") and time_at(c["startedAt"])>=start for c in stream["calls"]):
         return None
     local,external=reviewers
-    reviewer=external if local.unavailable=="not_enrolled" else local
-    return reviewer.review(lid,stream,start,verified_refs=verified)
+    if external.release_context():
+        return external.review(lid,stream,start,verified_refs=verified)
+    if local.unavailable is None:
+        return local.review(lid,stream,start,verified_refs=verified)
+    return {"status":"coverage_gap","reason":"no_verified_enrollment","suggested_stage":None,"citations":[]}
 
 
 def run(api,read,folder,now,reviewers=None):
@@ -231,6 +230,8 @@ def run(api,read,folder,now,reviewers=None):
         pilot=None
     phase="dry_run" if dry is None else "pilot" if pilot is None else "active"
     ready={}; pilot_attempted=False; pilot_verified=None
+    semantic_gates=state.get("semantic_gates",{}); semantic_ready=collections.defaultdict(dict)
+    semantic_attempted=False; semantic_verified={}
     stages=api.stages(); names={v:k for k,v in stages.items()}
     gh=api.inventory(int(COHORT.timestamp()*1000),int(now.timestamp()*1000))
     leads,_=census(read)
@@ -239,7 +240,7 @@ def run(api,read,folder,now,reviewers=None):
         for index,value in ((email_index,norm(l.get("contactEmail"))),(street_index,street(l.get("propertyLine1")))):
             if value:
                 index[value].add(lid)
-    counts=collections.Counter(); advice_counts=collections.Counter(); advice={}; records={}; open_issues={}; source_holds={}; items=[]
+    counts=collections.Counter(); advice_counts=collections.Counter(); advice={}; advisory_queue={}; records={}; open_issues={}; source_holds={}; items=[]
     dup_contacts=collections.Counter(o.get("contactId") for o in gh.values())
     protected_stage_names={"Under Contract","Closed","Closed & Funded"}
     protected_stage_ids={stages[n] for n in protected_stage_names if n in stages}
@@ -314,7 +315,7 @@ def run(api,read,folder,now,reviewers=None):
             stream=events(read,lid)
             event_hash=hash_value(stream)
             if (phase=="active" and old.get("stamp")==stamp and old.get("source_hash")==event_hash
-                    and oid not in issues and old.get("source_hold") is not True and not intents.get(oid)):
+                    and oid not in issues and old.get("source_hold") is not True and not old.get("semantic_proposal") and not intents.get(oid)):
                 records[oid]=old;counts["unchanged_verified_inputs"]+=1
                 continue
             event_hashes={r["id"]:hash_value(r) for group in stream.values() for r in group}
@@ -329,17 +330,30 @@ def run(api,read,folder,now,reviewers=None):
                 if opp.get("lastStageChangeAt"):
                     bound=max(bound,time_at(opp["lastStageChangeAt"])) if bound else time_at(opp["lastStageChangeAt"])
             dest,reason,refs=classify(profile,stream,bound,stage,original_unclear,revised,implicit_subject=unique)
+            semantic=None;cached=None;start=None
+            if not dest and reason in {"latest human or seller evidence needs interpretation","insufficient evidence for a grading decision"}:
+                start=bound or (time_at(inquiry) if inquiry else COHORT)
+                if original_unclear and inquiry:start=time_at(inquiry)
+                previous_proposal=old.get("semantic_proposal") or {}
+                if (previous_proposal.get("source_hash")==event_hash and previous_proposal.get("start")==start.isoformat()
+                        and previous_proposal.get("proposal",{}).get("provider_receipt")):
+                    from ppc_openai_review import verify_provider_receipt
+                    context=reviewers[1].release_context()
+                    if context and verify_provider_receipt(previous_proposal["proposal"],context):cached=previous_proposal["proposal"]
+                optional=cached or advisory_review(reviewers,profile,stream,start)
+                if optional is not None:
+                    row["advisory"]=optional;advice_counts[optional["status"]+"/"+optional["reason"]]+=1
+                    if optional["status"]=="coverage_gap" and optional["reason"] in {"daily_budget_exhausted","monthly_budget_exhausted","run_budget_exhausted","provider_unavailable","provider_request_failed","budget_ledger_unavailable","already_reserved","no_verified_enrollment","project_key_missing"}:
+                        advisory_queue[oid]={"reason":optional["reason"],"leo_id":lid,"source_sha256":event_hash}
+                    if optional["status"]=="proposal":
+                        advice[oid]=optional
+                        if optional.get("provider_receipt"):cached=optional
+                        semantic=approval_for(optional,profile,stream,start,unique,reviewers[1])
+                        if semantic:
+                            dest=semantic["stage"];reason="calibrated proposal independently corroborated by current primary evidence";refs=semantic["refs"]
             row.update(leo_id=lid,proposed=dest,reason=reason,refs=[list(ref) for ref in refs])
             if not dest:
                 why=reason
-                if reason in {"latest human or seller evidence needs interpretation","insufficient evidence for a grading decision"}:
-                    start=bound or (time_at(inquiry) if inquiry else COHORT)
-                    if original_unclear and inquiry:start=time_at(inquiry)
-                    optional=advisory_review(reviewers,profile,stream,start)
-                    if optional is not None:
-                        row["advisory"]=optional
-                        advice_counts[optional["status"]+"/"+optional["reason"]]+=1
-                        if optional["status"]=="proposal":advice[oid]=optional
             elif dest!=stage:
                 if dest not in stages or (stage!="New PPC Leads" and not refs):
                     why="corroborated stage route unavailable"
@@ -347,7 +361,16 @@ def run(api,read,folder,now,reviewers=None):
                     ctx={"oid":oid,"cid":cid,"lid":lid,"stage":stage,"target":dest,"stages":stages,"scope":scope(opp,opp["pipelineStageId"]),
                          "updated":opp.get("updatedAt"),"evidence_hash":hash_value(stream),"lead_hash":hash_value(profile["lead"])}
                     ctx.update(binding=binding,inquiry=inquiry,unique=unique,inquiry_ref=inquiry_ref,source=opp.get("source"))
-                    candidate=hash_value([oid,cid,lid,stage,dest,ctx["evidence_hash"],ctx["lead_hash"]])
+                    candidate=hash_value([oid,cid,lid,stage,dest,ctx["evidence_hash"],ctx["lead_hash"],semantic])
+                    gate_key=None
+                    if semantic:
+                        # The gate is per approved model/stage, not per seller or individual quotes.
+                        gate_key=hash_value([version,semantic["model"],semantic["calibration_sha256"],dest])
+                        sg=semantic_gates.get(gate_key,{})
+                        semantic_active=proof(folder,sg.get("pilot"),gate_key)
+                        semantic_dry=sg.get("dry_run") or {}
+                        semantic_preflight=(proof(folder,semantic_dry,gate_key) and semantic_dry.get("eligible",{}).get(oid)==candidate)
+                        ctx.update(semantic_approval=semantic,semantic_proposal=cached,semantic_start=start,semantic_provider=reviewers[1])
                     try:
                         safe=api.harmless(versions,review,(stage,dest))
                     except Closed:
@@ -365,6 +388,12 @@ def run(api,read,folder,now,reviewers=None):
                                 why="Ads conversion hold: historical or undated qualification; action cannot set original time"
                             else:
                                 why="Ads conversion hold: current qualification; first enrollment and original conversion time unverified"
+                    elif semantic and not semantic_active and not semantic_preflight:
+                        semantic_ready[gate_key][oid]=candidate
+                        if phase!="active":ready[oid]=candidate
+                        row["preflight"]="calibrated proposal, separate sealed model preflight"
+                    elif semantic and not semantic_active and semantic_attempted:
+                        row["preflight"]="another controlled model pilot must finish"
                     elif phase=="dry_run":
                         ready[oid]=candidate
                         row["preflight"]="eligible, read only"
@@ -374,19 +403,28 @@ def run(api,read,folder,now,reviewers=None):
                     else:
                         if phase=="pilot":
                             pilot_attempted=True
+                        if semantic and not semantic_active:semantic_attempted=True
                         row["source_archive"]=archive(folder,day,{"native_before":opp,"leo":profile,"sources":stream,"review":row})
                         result=check_write(api,read,ctx,folder,intents,review)
                         if result=="verified":
                             row["confirmed_intent"]=intents[oid]
-                            if phase=="pilot":
+                            if phase=="pilot" or (semantic and not semantic_active):
                                 check=read("leo_lead_get",{"id":lid})
                                 if reconcile(api,oid,intents[oid])=="verified" and not protected(check) and api.workflows()==versions:
-                                    pilot_verified=oid
+                                    if phase=="pilot":pilot_verified=oid
+                                    if semantic and not semantic_active:
+                                        reread=events(read,lid)
+                                        if (hash_value(reread)==ctx["evidence_hash"] and
+                                            approval_for(cached,check,reread,start,unique,reviewers[1])==semantic):
+                                            semantic_verified[gate_key]=oid
+                                        else:why="semantic pilot fresh citation proof changed"
                                 else:
                                     why="pilot did not pass the independent release check"
                         else:
                             why=result
             records[oid]={"stamp":stamp,"source_hash":event_hash,"event_hashes":event_hashes,"lead":lid}
+            if cached and start:
+                records[oid]["semantic_proposal"]={"source_hash":event_hash,"start":start.isoformat(),"proposal":cached}
             if row.get("confirmed_intent") and not why:
                 records[oid].update(confirmed_stage=row["confirmed_intent"]["to"],confirmed_at=now.isoformat())
             elif old.get("confirmed_stage")==stage and old.get("confirmed_at"):
@@ -429,13 +467,17 @@ def run(api,read,folder,now,reviewers=None):
         dry={**verified,"eligible":ready}
     if pilot_verified:
         pilot={**verified,"opportunity":pilot_verified}
+    for gate_key,pool in semantic_ready.items():
+        semantic_gates.setdefault(gate_key,{})["dry_run"]={**verified,"environment":gate_key,"eligible":pool}
+    for gate_key,oid in semantic_verified.items():
+        semantic_gates.setdefault(gate_key,{})["pilot"]={**verified,"environment":gate_key,"opportunity":oid}
     atomic(folder/"state.json",{"last_scan":now.isoformat(),"records":records,"counts":counts,"receipt":receipt,
-                               "phase":phase,"code_release":release,"dry_run":dry,"pilot":pilot,"advisory_counts":advice_counts,"advisory_proposals":advice})
+                               "phase":phase,"code_release":release,"dry_run":dry,"pilot":pilot,"advisory_counts":advice_counts,"advisory_proposals":advice,"semantic_gates":semantic_gates,"advisory_queue":advisory_queue})
     for item in items:
         if item.get("confirmed_intent"):
             intents.pop(item["oid"],None)
     atomic(folder/"intent.json",intents)
-    return {"status":"completed","phase":phase,"pilot_ready":bool(ready) and not pilot_attempted and phase in {"dry_run","pilot"},"new_or_changed":len(delta),"open":len(open_issues),"source_holds":len(source_holds),"counts":counts,"receipt":receipt}
+    return {"status":"completed","phase":phase,"pilot_ready":(bool(ready) and not pilot_attempted and phase in {"dry_run","pilot"}) or (bool(semantic_ready) and not semantic_attempted),"new_or_changed":len(delta),"open":len(open_issues),"source_holds":len(source_holds),"counts":counts,"receipt":receipt}
 
 
 def main():
@@ -464,6 +506,7 @@ def main():
                 # The preceding read-only preflight has closed and its receipt is on disk.
                 # A fresh pass revalidates it and may write exactly one eligible opportunity.
                 report=run(api,reader,HOME,datetime.now(timezone.utc),reviewers)
+            snapshot_budget(HOME)
         except Exception as exc:
             reason=str(exc) if isinstance(exc,Closed) else type(exc).__name__
             point=traceback.extract_tb(exc.__traceback__)[-1]

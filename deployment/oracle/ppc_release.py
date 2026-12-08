@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import stat
 
-PROGRAMS=("ppc_highlevel.py","ppc_decisions.py","ppc_nightly.py","ppc_outcomes.py","ppc_owner.py","ppc_workflow_audit.json","ppc_prior.py","ppc_release.py","ppc_seller_reader.py","ppc_semantic_review.py","ppc_openai_review.py")
+PROGRAMS=("ppc_highlevel.py","ppc_decisions.py","ppc_nightly.py","ppc_outcomes.py","ppc_owner.py","ppc_workflow_audit.json","ppc_prior.py","ppc_release.py","ppc_seller_reader.py","ppc_semantic_review.py","ppc_openai_review.py","ppc_release_evidence.py","ppc_budget_snapshot.py")
 def runtime_receipt():
     root=Path(__file__).resolve().parent
     release=root/"ppc-release.json"

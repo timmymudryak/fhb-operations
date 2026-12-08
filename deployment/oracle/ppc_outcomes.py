@@ -63,6 +63,11 @@ def turns(transcript):
     rows=dialogue(transcript)
     distinct={role for role,_ in rows}
     if distinct in ({"seller","rep"},{"seller","agent"}):
+        seller=" ".join(txt for role,txt in rows if role=="seller")
+        if re.search(r"\b(?:after (?:the )?(?:tone|beep)|mailbox (?:is |has )?(?:full|not been set up)|leave (?:your |a )?message|automated voice messaging system)\b",seller,re.I):
+            return []
+        if re.search(r"\b(?:this is|i am|i'm|it's) (?:ben(?:jamin)?|roman|maris[as]a?|cris(?:tian)?|tim(?:my|othy)?)\b.{0,55}\b(?:fast home buyer|verified home buyer|best home bar)\b",seller,re.I):
+            return []
         return [("seller" if role=="seller" else "rep",txt) for role,txt in rows]
     if distinct not in ({"speaker 1","speaker 2"},{"speaker a","speaker b"}):
         return []
