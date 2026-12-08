@@ -34,6 +34,11 @@ def check(folder,age,key):
                 raise ValueError("Recovered PPC member differs")
     if sum(r["bytes"] for r in entries)!=receipt["source_bytes"]:
         raise ValueError("Recovered PPC source size differs")
+    prior=folder/"ppc-prior.json"
+    if prior.is_file():
+        reviewed=json.loads(prior.read_bytes())
+        if reviewed.get("archive")!=receipt["archive_sha256"] or len(reviewed["prior_unresolved"])!=23:
+            raise ValueError("Historical decision index differs from the verified archive")
     return len(index)
 
 if __name__=="__main__":
