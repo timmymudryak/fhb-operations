@@ -1,6 +1,7 @@
 """Offline acceptance for the explicitly authorized, bounded API path. No real keys or API calls."""
 import concurrent.futures
 import copy
+import hashlib
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -32,7 +33,7 @@ class ProviderTests(unittest.TestCase):
         self.key.chmod(0o600)
         ident=enrollment.initialize_ledger(self.ledger)
         end=(datetime.now(timezone.utc)+timedelta(hours=12)).isoformat()
-        enrollment.enroll('proj_synthetic_only',daily_calls,cents,end,ident,policy_path=self.policy,key_path=self.key)
+        enrollment.enroll('proj_synthetic_only',daily_calls,cents,end,ident,monthly_limit_cents=5000,policy_path=self.policy,key_path=self.key)
         return json.loads(self.policy.read_bytes())
 
     def run_review(self,streams=STREAMS):
@@ -131,6 +132,36 @@ class ProviderTests(unittest.TestCase):
         with patch.object(api,'send') as send:
             self.assertEqual(self.run_review()['reason'],'invalid_enrollment')
             send.assert_not_called()
+
+    def test_durable_monthly_limit_and_verified_response_receipt_cache(self):
+        cfg=self.enable(daily_calls=500,cents=5000)
+        cfg.update(expires_utc=None,monthly_limit_cents=1000)
+        self.policy.write_text(json.dumps(cfg))
+        ctx=self.reviewer.release_context()
+        self.assertEqual(ctx['project'],cfg['project'])
+        with patch.object(api,'send',return_value=self.answer()):
+            plain=self.run_review()
+        self.assertNotIn('provider_receipt',plain)
+        altered=copy.deepcopy(STREAMS)
+        altered['calls'][0]['transcript']+='\nRep: Understood.'
+        wire=self.answer()
+        wire['id']='resp_offline_fixture'
+        transport=api.TransportResponse(wire,'req_offline_fixture','a'*64,datetime.now(timezone.utc).isoformat())
+        with patch.object(api,'send',return_value=transport) as simulated:
+            first=self.run_review(altered)
+            second=self.run_review(altered)
+            self.assertEqual(first,second)
+            self.assertEqual(simulated.call_count,1)
+        self.assertTrue(api.verify_provider_receipt(first,ctx,self.ledger))
+        tampered=copy.deepcopy(first)
+        tampered['suggested_stage']='Listed'
+        self.assertFalse(api.verify_provider_receipt(tampered,ctx,self.ledger))
+        cfg['monthly_limit_cents']=1
+        self.policy.write_text(json.dumps(cfg))
+        altered['calls'][0]['transcript']+='\nSeller: Correct.'
+        with patch.object(api,'send') as no_call:
+            self.assertEqual(self.run_review(altered)['reason'],'monthly_budget_exhausted')
+            no_call.assert_not_called()
 
     def test_fixed_tls_endpoint_does_not_follow_redirect_or_echo_provider_body(self):
         with patch.object(api.http.client,'HTTPSConnection') as https:
