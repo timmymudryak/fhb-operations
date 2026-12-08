@@ -2,7 +2,7 @@
 from pathlib import Path
 
 
-def backup_mode(environment, path=Path("/etc/fhb/backup-mode")):
+def backup_mode(environment, path=Path("/etc/fhb-backup-mode")):
     try:
         selected = path.read_text().strip()
     except FileNotFoundError:
