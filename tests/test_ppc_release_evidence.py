@@ -70,6 +70,18 @@ class ReleaseEvidenceTest(unittest.TestCase):
                       'speaker':'human_note','text':'The owner called again today and is considering the offer.'})
         self.assertFalse(independent_outcome('Not Interested', cited, stream, PROFILE, True))
 
+    def test_different_named_address_and_unit_do_not_bind_to_subject(self):
+        exact = {**PROFILE, 'lead':{**PROFILE['lead'],'property_line1':'505 Example Rd','property_unit':'A'}}
+        for label, expected in [('505 Example Road unit A',True),('505 Example Road unit B',False),('505 Other Road unit A',False)]:
+            stream, _ = example()
+            call=stream['calls'][0]
+            call['transcript']=call['transcript'].replace('this property',label)
+            args=prepare(LEAD,stream,SINCE,verified_refs(exact,stream))
+            payload={'status':'proposal','reason':'supported','suggested_stage':'Not Interested','citations':[
+                {'kind':'calls','id':CALL,'at':AT,'turn':1,'speaker':'seller','quote':DECISION}]}
+            cited=rehydrate(evaluate(payload,*args),exact,stream,SINCE)
+            self.assertEqual(independent_outcome('Not Interested',cited,stream,exact,True),expected)
+
     def test_retail_requires_explicit_price_basis_on_subject(self):
         stream, result = example()
         cited = rehydrate(result, PROFILE, stream, SINCE)

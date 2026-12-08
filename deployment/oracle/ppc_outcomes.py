@@ -80,12 +80,7 @@ def turns(transcript):
     if len(introducers)!=1:return []
     return [("rep" if role in introducers else "seller",txt) for role,txt in rows]
 
-def outside_sale(rows,property_street=None,allow_implicit_subject=False):
-    """Bind external sale testimony to the current property and a confirmed speaker."""
-    all_words=" ".join(t for _,t in rows).lower().replace("’","'")
-    exclusions=r"\b(?:another|other|different|second|previous|former|first|rental|next) (?:one|place|property|properties|house|home|address)|\b(?:calling|asking) about (?:the one|the place)|\b(?:my|our|the) (?:friend|relative|mother|father|son|daughter|neighbor|client|brother|sister|cousin|parents?)['’]s? (?:property|house|home)|\b(?:referral|hypothetically|hypothetical|suppos(?:e|ing)|for example|last year|years? ago|used to (?:own|live))\b"
-    if re.search(exclusions,all_words) or re.search(r"\b(?:if|might|would|could|didn't|did not|haven't|have not|never|not yet)\b.{0,28}\b(?:sold|sell|moved out)\b",all_words):
-        return False
+def mentioned_subjects(all_words,property_street):
     aliases={"street":"st","road":"rd","drive":"dr","lane":"ln","avenue":"ave","court":"ct","boulevard":"blvd","circle":"cir","place":"pl","terrace":"ter","apartment":"unit","apt":"unit","north":"n","south":"s","east":"e","west":"w"}
     def canonical(text):
         return " ".join(aliases.get(token,token) for token in re.findall(r"[a-z0-9]+",text.lower().replace("#"," unit ")))
@@ -93,8 +88,18 @@ def outside_sale(rows,property_street=None,allow_implicit_subject=False):
     address_pattern=r"\b\d{1,6} (?:[a-z0-9]+ ){1,5}?"+ending+r"\b(?:\.? (?:north|south|east|west|n|s|e|w)\b)?(?:[ ,]+(?:unit|apt|apartment|#)\s*[a-z0-9-]+)?"
     mentioned=re.findall(address_pattern,all_words)
     subject=canonical(property_street or "")
-    if mentioned and (not subject or any(canonical(addr)!=subject for addr in mentioned)):
+    if not mentioned:return None
+    return bool(subject and all(canonical(addr)==subject for addr in mentioned))
+
+
+def outside_sale(rows,property_street=None,allow_implicit_subject=False):
+    """Bind external sale testimony to the current property and a confirmed speaker."""
+    all_words=" ".join(t for _,t in rows).lower().replace("’","'")
+    exclusions=r"\b(?:another|other|different|second|previous|former|first|rental|next) (?:one|place|property|properties|house|home|address)|\b(?:calling|asking) about (?:the one|the place)|\b(?:my|our|the) (?:friend|relative|mother|father|son|daughter|neighbor|client|brother|sister|cousin|parents?)['’]s? (?:property|house|home)|\b(?:referral|hypothetically|hypothetical|suppos(?:e|ing)|for example|last year|years? ago|used to (?:own|live))\b"
+    if re.search(exclusions,all_words) or re.search(r"\b(?:if|might|would|could|didn't|did not|haven't|have not|never|not yet)\b.{0,28}\b(?:sold|sell|moved out)\b",all_words):
         return False
+    explicit=mentioned_subjects(all_words,property_street)
+    if explicit is False:return False
     for i,(role,direct) in enumerate(rows):
         if role!="seller":continue
         text=direct.replace("’","'").lower()
@@ -102,7 +107,6 @@ def outside_sale(rows,property_street=None,allow_implicit_subject=False):
             continue
         previous=" ".join(t.lower() for r,t in rows[max(0,i-3):i] if r=="rep")
         followup=re.search(r"\b(?:you(?: guys)? (?:were|are|had been)|(?:were|are) you(?: guys)?) (?:already )?under contract with (?:an? )?(?:another|different|other) (?:company|buyer|investor)\b",previous)
-        explicit=any(canonical(addr)==subject for addr in mentioned)
         if not explicit and not (allow_implicit_subject and followup):
             continue
         if not (re.search(r"\b(?:to|with) (?:an? )?(?:other|different|another) (?:company|buyer|investor)\b",text)

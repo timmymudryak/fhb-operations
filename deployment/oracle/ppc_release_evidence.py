@@ -4,7 +4,7 @@ import re
 
 from field_evidence import attributed
 from ppc_decisions import note_target,seller_target,time_at
-from ppc_outcomes import CAVEAT,active_seller,documented_rejection,outside_sale,turns
+from ppc_outcomes import CAVEAT,active_seller,documented_rejection,mentioned_subjects,outside_sale,turns
 from ppc_semantic_review import evaluate,prepare
 
 
@@ -61,7 +61,10 @@ def independent_outcome(stage,cited,stream,profile,unique_phone):
     grouped={(t["kind"],t["id"]) for t in current}
     call_rows=[c for c in stream["calls"] if ("calls",c["id"]) in grouped]
     combined=" ".join(t.get("transcript") or "" for t in call_rows if isinstance(t.get("transcript"),str)).lower()
-    if re.search(MULTI,combined+" "+" ".join(seller),re.I):return False
+    subject=profile.get("property_street") or profile["lead"].get("property_line1") or ""
+    if profile["lead"].get("property_unit"):subject+=" unit "+str(profile["lead"]["property_unit"])
+    context=combined+" "+" ".join(t["text"] for t in cited)
+    if re.search(MULTI,context,re.I) or mentioned_subjects(context.lower(),subject) is False:return False
     if any(note_target(text,profile) not in (None,stage) for text in human):
         return False
     if any(note_target(text,profile)==stage for text in human):
@@ -71,8 +74,6 @@ def independent_outcome(stage,cited,stream,profile,unique_phone):
                 and abs((time_at(t["at"])-time_at(offer_at)).total_seconds())<=120 for t in current))
         return True
     if stage=="Bust":
-        subject=profile.get("property_street") or profile["lead"].get("property_line1") or ""
-        if profile["lead"].get("property_unit"):subject+=" unit "+str(profile["lead"]["property_unit"])
         return any(outside_sale(turns(c["transcript"]),subject,unique_phone) for c in call_rows)
     if stage=="Opportunity":return any(active_seller(text) for text in seller)
     if stage=="Not Interested":
