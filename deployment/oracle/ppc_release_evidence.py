@@ -32,7 +32,7 @@ def rehydrate(proposal,profile,stream,start):
     for c in proposal["citations"]:
         row=index[(c["kind"],c["id"],c["turn"])]
         pos,length=c["start"],c["length"]
-        if type(pos)!=int or type(length)!=int or pos<0 or length<6:return []
+        if type(pos)!=int or type(length)!=int or pos<0 or length<1:return []
         quote=row["text"][pos:pos+length]
         if len(quote)!=length or hashlib.sha256(quote.encode()).hexdigest()!=c["quote_sha256"]:return []
         citations.append({k:c[k] for k in ("kind","id","at","turn","speaker")}|{"quote":quote})

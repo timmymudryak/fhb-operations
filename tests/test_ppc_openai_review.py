@@ -39,9 +39,8 @@ class ProviderTests(unittest.TestCase):
     def run_review(self,streams=STREAMS):
         return self.reviewer.review(LEAD,streams,SINCE,verified_refs=REFS)
 
-    def answer(self,quote=SELLER):
-        obj={'status':'proposal','reason':'supported','suggested_stage':'Opportunity','citations':[
-             {'ref':'E1','at':AT,'turn':1,'speaker':'seller','quote':quote}]}
+    def answer(self,selector='E1T1P0'):
+        obj={'status':'proposal','reason':'supported','suggested_stage':'Opportunity','citations':[selector]}
         return {'model':api.MODEL,'status':'completed','output':[{'type':'message','status':'completed','role':'assistant',
                 'content':[{'type':'output_text','text':json.dumps(obj)}]}]}
 
@@ -77,6 +76,52 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(payload['text']['format']['schema']['additionalProperties'],False)
         self.assertEqual(payload['model'],api.MODEL)
         self.assertLessEqual(len(raw),api.MAX_REQUEST)
+
+    def test_segments_preserve_native_words_and_refuse_redacted_or_duplicate_evidence(self):
+        text=('The owner has asked for a later discussion. '*8) + 'Unique decisive statement about the sale.'
+        mixed='A'*309+' '+'testing.long.subject+name@example.invalid'+' '+'B'*280
+        inputs=[{'kind':'calls','id':CALL,'at':AT,'turn':i,'speaker':'seller','text':v} for i,v in
+                enumerate([text,'Noted.',mixed,'Yes.'])]
+        raw, choices=api.request_body(inputs)
+        packet=json.loads(json.loads(raw)['input'])
+        rows=packet['events'][0]['passages']
+        self.assertNotIn('example.invalid',raw.decode())
+        self.assertNotIn('testing.long.subject',raw.decode())
+        self.assertNotIn(None,choices)
+        for selector,source in choices.items():
+            self.assertLessEqual(len(source['quote']),320)
+            self.assertEqual(inputs[source['turn']]['text'].count(source['quote']),1)
+        self.assertEqual(''.join(r[2] for r in rows if r[0] and r[0].startswith('E1T0')),text)
+        self.assertEqual(rows[-1],[None,'seller','Yes.'])
+        forged=self.answer('E1T1P0')
+        payload=forged['output'][0]['content'][0]
+        answer=json.loads(payload['text'])
+        answer['citations']=['E1T1P0','E1T1P0']
+        payload['text']=json.dumps(answer)
+        with self.assertRaisesRegex(ValueError,'invalid_model_evidence'):
+            api.provider_answer(forged,choices)
+
+    def test_short_sale_intent_reply_requires_its_exact_adjacent_question(self):
+        self.enable(daily_calls=6,cents=300)
+        streams=copy.deepcopy(STREAMS)
+        src=streams['calls'][0]
+        src['transcript']='Rep: Are you still interested in selling this property?\nSeller: Yeah.'
+        response=self.answer()
+        content=response['output'][0]['content'][0]
+        answer=json.loads(content['text'])
+        with patch.object(api,'send',return_value=response):
+            self.assertEqual(self.run_review(streams)['reason'],'invalid_model_evidence')
+        src['transcript']+='\nRep: Thanks for explaining.'
+        answer['citations']=['E1T0P0','E1T1P0']
+        content['text']=json.dumps(answer)
+        with patch.object(api,'send',return_value=response):
+            self.assertEqual(self.run_review(streams)['status'],'proposal')
+        src['transcript']='Rep: Did you submit a form?\nSeller: Yeah.'
+        with patch.object(api,'send',return_value=response):
+            self.assertEqual(self.run_review(streams)['reason'],'invalid_model_evidence')
+        src['transcript']='Rep: If it were your property, would you be interested in selling?\nSeller: Yes.'
+        with patch.object(api,'send',return_value=response):
+            self.assertEqual(self.run_review(streams)['reason'],'invalid_model_evidence')
 
     def test_reused_evidence_not_billed_on_timeout_or_later_process(self):
         self.enable()
@@ -132,6 +177,21 @@ class ProviderTests(unittest.TestCase):
         with patch.object(api,'send') as send:
             self.assertEqual(self.run_review()['reason'],'invalid_enrollment')
             send.assert_not_called()
+
+    def test_unusable_funded_response_keeps_audit_and_reservation_but_no_grade(self):
+        self.enable()
+        wire=self.answer('unavailable-source-selector')
+        wire.update(id='resp_invalid_evidence',usage={'input_tokens':321,'output_tokens':23})
+        receipt=api.TransportResponse(wire,'req_invalid_evidence','f'*64,datetime.now(timezone.utc).isoformat())
+        with patch.object(api,'send',return_value=receipt):
+            self.assertEqual(self.run_review()['reason'],'invalid_model_evidence')
+        with sqlite3.connect(self.ledger) as db:
+            self.assertEqual(db.execute('select count(*) from sends').fetchone()[0],1)
+            detail=json.loads(db.execute('select detail_json from unaccepted_responses').fetchone()[0])
+            self.assertEqual(detail['usage'],wire['usage'])
+            self.assertEqual(detail['validation_step'],'response_shape_and_native_selectors')
+            self.assertNotIn('unavailable-source-selector',json.dumps(detail))
+            self.assertFalse(db.execute("select 1 from sqlite_schema where name='successful'").fetchone())
 
     def test_durable_monthly_limit_and_verified_response_receipt_cache(self):
         cfg=self.enable(daily_calls=500,cents=5000)

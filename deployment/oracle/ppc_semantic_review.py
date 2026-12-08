@@ -149,6 +149,19 @@ def prepare(lead_id, streams, since, verified_refs, *, max_bytes=MAX_REQUEST):
     return turns, originals, times
 
 
+def direct_intent_reply(source, preceding):
+    """A short answer supplies evidence only in its verified sale-intent exchange."""
+    if (not preceding or source['kind']!='calls' or source['speaker']!='seller'
+            or preceding['speaker']!='rep' or source['id']!=preceding['id']
+            or source['turn']!=preceding['turn']+1 or source['at']!=preceding['at']
+            or not re.fullmatch(r'(yes|yeah|yep|yup|no)[.!?]?',source['text'].strip(),re.I)):
+        return False
+    question=preceding['text'].casefold()
+    return (bool(re.search(r'\b(?:sell|selling)\b',question)) and
+            bool(re.search(r'\b(?:want|wanting|interested|interest|considering|looking|still|thinking)\b',question))
+            and not re.search(r'\b(?:if|hypothetical(?:ly)?|suppose|example|someone else|other property)\b',question))
+
+
 def evaluate(payload, turns, originals, times):
     if set(payload) != {'status','reason','suggested_stage','citations'}:
         raise ValueError('invalid_model_evidence')
@@ -163,6 +176,7 @@ def evaluate(payload, turns, originals, times):
         raise ValueError('invalid_model_evidence')
     pool = {(t['kind'],t['id'],t['turn']):t for t in turns}
     verified = []
+    selected = {(c.get('kind'),c.get('id'),c.get('turn')):c for c in citations if isinstance(c,dict)}
     seen = set()
     for c in citations:
         if not isinstance(c,dict) or set(c) != {'kind','id','at','turn','speaker','quote'} or type(c['turn']) is not int:
@@ -170,8 +184,12 @@ def evaluate(payload, turns, originals, times):
         key = (c['kind'],c['id'],c['turn'])
         source = pool.get(key)
         quote = c['quote']
+        prior_key=(c['kind'],c['id'],c['turn']-1)
+        prior=pool.get(prior_key)
+        prior_quote=selected.get(prior_key,{}).get('quote')
+        paired=(source and prior and isinstance(prior_quote,str) and direct_intent_reply(source,{**prior,'text':prior_quote}))
         if (key in seen or not source or c['at'] != source['at'] or c['speaker'] != source['speaker']
-                or not isinstance(quote,str) or not 6 <= len(quote.strip()) <= 320 or source['text'].count(quote) != 1
+                or not isinstance(quote,str) or not (1 if paired else 6) <= len(quote.strip()) <= 320 or source['text'].count(quote) != 1
                 or (len(source['text']) <= 320 and quote != source['text'])):
             raise ValueError('invalid_model_evidence')
         seen.add(key)

@@ -14,7 +14,7 @@ if __name__=='__main__' and sys.flags.isolated:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 import ppc_calibration_cases as cases
 import ppc_openai_review as api
-from ppc_semantic_review import instant, prepare
+from ppc_semantic_review import direct_intent_reply, instant, prepare
 
 DIR=Path('/var/lib/fhb-ppc-calibration')
 APPROVAL=DIR/'approval.json'
@@ -59,14 +59,21 @@ def anchored(case, review):
     source={(t['kind'],t['id'],t['turn']):t for t in turns}
     found=set()
     seen=set()
+    selected={(p['kind'],p['id'],p['turn']):p for p in review['citations']}
     if not 1<=len(review['citations'])<=5:
         return False
     for proof in review['citations']:
         key=(proof['kind'],proof['id'],proof['turn'])
         t=source.get(key)
         a,n=proof['start'],proof['length']
+        prior=(key[0],key[1],key[2]-1)
+        prev=source.get(prior); ref=selected.get(prior)
+        paired=False
+        if t and prev and ref and type(ref.get('start')) is int and type(ref.get('length')) is int:
+            quote=prev['text'][ref['start']:ref['start']+ref['length']]
+            paired=direct_intent_reply(t,{**prev,'text':quote})
         if (not t or key in seen or type(proof['turn']) is not int or proof['at']!=t['at'] or proof['speaker']!=t['speaker']
-                or type(a) is not int or type(n) is not int or a<0 or not 6<=n<=320 or a+n>len(t['text'])):
+                or type(a) is not int or type(n) is not int or a<0 or not (1 if paired else 6)<=n<=320 or a+n>len(t['text'])):
             return False
         q=t['text'][a:a+n]
         if (cases.sha(q)!=proof['quote_sha256'] or t['text'].count(q)!=1 or
