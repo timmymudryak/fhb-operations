@@ -11,6 +11,7 @@ import tempfile
 from datetime import datetime,timedelta,timezone
 from zoneinfo import ZoneInfo
 
+from backup_mode import backup_mode
 from cris_handoffs import HOLD, SHOW, STOP, YES, instant, explicit_slot, pages, seller_result, visit_candidates, visit_result
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'outputs/FHB Operations Studio/engine'))
@@ -170,7 +171,8 @@ def maintain_showings(folder,fetch,report,now):
 
 
 def explicit_other_date(body,zone,at):
-    from cris_handoffs import explicit_slot
+    from backup_mode import backup_mode
+from cris_handoffs import explicit_slot
     value=explicit_slot(body,zone)
     return value is not None and value!=at
 
@@ -200,7 +202,7 @@ def daily_health_issue(cloud, now):
 def workflow_state(system,now):
     state=system/'runtime-state'; desk=read(system/'exchange/out/signed-owner-desk.json',{})
     recent=read(state/'operations/signed-desk/schedule-health.json',{})
-    receipt='primary-backup.json' if os.environ.get('FHB_CLOUD_MODE')=='primary' else 'rehearsal.json'
+    receipt='primary-backup.json' if backup_mode(os.environ)=='primary' else 'rehearsal.json'
     backup=read(state/'cloud-jobs'/receipt,{})
     dbpath=system.parent/'scheduler/.n8n/database.sqlite'
     rows={}

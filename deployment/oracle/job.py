@@ -10,6 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from restore import environment
+from backup_mode import backup_mode
 
 
 def run_job(action, force=False):
@@ -26,7 +27,11 @@ def run_job(action, force=False):
         env.pop(name, None)
     # Source-level locks protect native report renders. The primary backup can
     # wait for GitHub without holding up the independent signed-deal schedule.
-    primary = action == "backup" and env.get("FHB_CLOUD_MODE") == "primary"
+    mode = backup_mode(env) if action == "backup" else None
+    primary = mode == "primary"
+    if primary:
+        env["FHB_CLOUD_MODE"] = mode
+        env.setdefault("FHB_NUCLEUS_ORIGIN", "http://127.0.0.1:15797")
     job_lock = "primary-backup.lock" if primary else "execution.lock"
     with (state / job_lock).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -50,7 +55,6 @@ def run_job(action, force=False):
 
             if action != "backup":
                 raise ValueError("Unknown FHB job")
-            mode = env.get("FHB_CLOUD_MODE", "rehearsal")
             if mode == "rehearsal":
                 args = [sys.executable, "-B", str(Path(__file__).with_name("rehearse_backup.py"))]
             elif mode == "primary":
