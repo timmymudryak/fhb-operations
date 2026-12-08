@@ -204,7 +204,7 @@ def advisory_review(reviewers,profile,stream,start):
         return None
     local,external=reviewers
     if external.release_context():
-        return external.review(lid,stream,start,verified_refs=verified)
+        return external.review(lid,stream,start,verified_refs=verified,profile=profile)
     if local.unavailable is None:
         return local.review(lid,stream,start,verified_refs=verified)
     return {"status":"coverage_gap","reason":"no_verified_enrollment","suggested_stage":None,"citations":[]}
@@ -338,13 +338,20 @@ def run(api,read,folder,now,reviewers=None):
             semantic=None;cached=None;start=None
             if not dest and reason in {"latest human or seller evidence needs interpretation","insufficient evidence for a grading decision"}:
                 start=bound or (time_at(inquiry) if inquiry else COHORT)
-                if original_unclear and inquiry:start=time_at(inquiry)
+                if original_unclear and inquiry and stage==baseline.get("stage"):
+                    start=time_at(inquiry)
+                if baseline and stage!=baseline.get("stage") and not opp.get("lastStageChangeAt"):
+                    # A human or unknown actor moved the stage. A missing boundary gives the
+                    # semantic reviewer no proof that contradictory evidence is genuinely newer.
+                    start=now
                 previous_proposal=old.get("semantic_proposal") or {}
                 if (previous_proposal.get("source_hash")==event_hash and previous_proposal.get("start")==start.isoformat()
                         and previous_proposal.get("proposal",{}).get("provider_receipt")):
-                    from ppc_openai_review import verify_provider_receipt
+                    from ppc_openai_review import verify_provider_receipt,matches_current_request
                     context=reviewers[1].release_context()
-                    if context and verify_provider_receipt(previous_proposal["proposal"],context):cached=previous_proposal["proposal"]
+                    prior=previous_proposal["proposal"]
+                    if context and verify_provider_receipt(prior,context) and matches_current_request(prior,profile,stream,start,verified_refs(profile,stream)):
+                        cached=prior
                 optional=cached or advisory_review(reviewers,profile,stream,start)
                 if optional is not None:
                     row["advisory"]=optional;advice_counts[optional["status"]+"/"+optional["reason"]]+=1

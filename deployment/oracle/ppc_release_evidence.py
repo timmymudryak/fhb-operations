@@ -32,7 +32,7 @@ def rehydrate(proposal,profile,stream,start):
     for c in proposal["citations"]:
         row=index[(c["kind"],c["id"],c["turn"])]
         pos,length=c["start"],c["length"]
-        if type(pos)!=int or type(length)!=int or pos<0 or length<6:return []
+        if type(pos)!=int or type(length)!=int or pos<0 or length<1:return []
         quote=row["text"][pos:pos+length]
         if len(quote)!=length or hashlib.sha256(quote.encode()).hexdigest()!=c["quote_sha256"]:return []
         citations.append({k:c[k] for k in ("kind","id","at","turn","speaker")}|{"quote":quote})
@@ -103,9 +103,10 @@ def approval_for(proposal,profile,stream,start,unique,provider):
         return None
     # Each component fails closed independently when enrollment or a successful
     # calibration is absent. No network action is taken during receipt checks.
-    from ppc_openai_review import verify_provider_receipt
+    from ppc_openai_review import verify_provider_receipt,matches_current_request
     context=provider.release_context() if provider else None
     if not context or not verify_provider_receipt(proposal,context):return None
+    if not matches_current_request(proposal,profile,stream,start,verified_refs(profile,stream)):return None
     stage=proposal["suggested_stage"]
     from ppc_calibration import authorize_stage
     valid=authorize_stage(stage,context=context)

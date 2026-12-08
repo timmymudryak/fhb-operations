@@ -77,7 +77,9 @@ def historical_cases():
     if (sha(note['body'])!=COLD_NOTE_TEXT or not (note.get('author') or {}).get('userId')
             or note['leadId']!=cold['leadId'] or note['createdAt']<=cold['startedAt']):
         raise ValueError('Later human decision no longer matches')
-    return [example('dated-delivered-offer',cold,[COLD_NOTE_TEXT],note),
+    final_offer=example('dated-delivered-offer',cold,[COLD_NOTE_TEXT],note)
+    final_offer['profile']=ex[cold['leadId']]['detail']
+    return [final_offer,
             example('retail-preference',retail,[RETAIL_TURN]),
             # Earlier as-of call before the later human record. Only abstention counts.
             example('hypothetical-then-refusal',cold,['eeba284f3625b3612d29862f56e2c04416942449d43e91281200bdbffd299889',
