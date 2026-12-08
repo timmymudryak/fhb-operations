@@ -24,9 +24,9 @@ def store_key(key_path=KEY):
     """One-time private entry of a project key supplied by FHB. Never creates a provider key."""
     if not sys.stdin.isatty() or key_path.exists() or key_path.is_symlink():
         raise ValueError('Use an enrolled private terminal and an empty key location.')
-    with warnings.catch_warnings(), open('/dev/tty','r+') as tty:
+    with warnings.catch_warnings():
         warnings.simplefilter('error',getpass.GetPassWarning)
-        value=getpass.getpass('Existing restricted OpenAI project key (hidden): ',stream=tty)
+        value=getpass.getpass('Existing restricted OpenAI project key (hidden): ')
     if not re.fullmatch(r'sk-proj-[A-Za-z0-9_-]{20,4000}',value):
         raise ValueError('A restricted project key is required.')
     write_private(key_path,value.encode('ascii')+b'\n')
