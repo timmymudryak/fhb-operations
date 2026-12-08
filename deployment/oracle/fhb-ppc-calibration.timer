@@ -2,7 +2,7 @@
 Description=Resume an expressly enrolled PPC calibration before nightly grading
 
 [Timer]
-OnCalendar=*-*-* 20:40:00 America/Los_Angeles
+OnCalendar=*-*-* 02,08,14,20:40:00 America/Los_Angeles
 AccuracySec=1min
 Persistent=true
 Unit=fhb-ppc-calibration.service

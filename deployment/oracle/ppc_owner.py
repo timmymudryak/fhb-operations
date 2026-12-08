@@ -35,6 +35,9 @@ def render(folder):
         if gates:
             piloted=sum(bool(g.get("pilot")) for g in gates.values())
             lines.append(f"<p>Calibrated stage groups with a sealed preflight: {len(gates)}. Independent live pilot readbacks: {piloted}.</p>")
+        from ppc_provider_health import material
+        provider_issue=material(folder)
+        if provider_issue:lines.append(f"<p>{esc(provider_issue['reason'])}.</p>")
         queue=state.get("advisory_queue",{})
         if queue:
             lines.append(f"<p>{len(queue)} private transcript evaluations are queued for the next available budget or provider window.</p>")

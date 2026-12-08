@@ -78,6 +78,8 @@ class PPC(unittest.TestCase):
         rows=[('rep','Are you still interested in selling 123 Example Road?'),
               ('seller',"Yes. I'm swamped today. Can you call me back next week?")]
         self.assertTrue(postponed_intent(rows,subject))
+        self.assertTrue(postponed_intent([('rep', "You're looking to sell a property on 123 Example Road?"),('seller','Yeah.'),
+            ('rep','Maybe we could schedule it when you have time.'),('seller','I can give you a call back when I got, uh, time.')],subject))
         self.assertTrue(postponed_intent([('seller',"I want to sell my house. Please call me next week.")],subject,True))
         for changed in (rows[:1]+[('seller','I am busy today, please call me next week.')],
                         [('rep',"Could you refer a neighbor?"),rows[-1]],

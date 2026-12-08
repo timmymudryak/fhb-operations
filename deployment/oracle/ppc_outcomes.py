@@ -98,19 +98,25 @@ def postponed_intent(rows,subject,allow_implicit=False):
     joined=" ".join(text.lower().replace("’","'") for _,text in rows)
     named=mentioned_subjects(joined,subject)
     if named is False or (named is None and not allow_implicit):return False
-    if re.search(r"\b(?:if|hypothetical(?:ly)?|might|maybe|suppose|already sold|not selling|not interested|(?:don't|do not|never) (?:want to sell|call|contact)|under contract|accepted (?:the|an) offer|no longer selling|changed my mind|for example|another (?:house|property)|(?:other|second|different|neighbor's|friend's) (?:property|house|home))\b",joined):
+    if re.search(r"\b(?:hypothetical(?:ly)?|suppose|already sold|not selling|not interested|(?:don't|do not|never) (?:want to sell|call|contact)|under contract|accepted (?:the|an) offer|no longer selling|changed my mind|for example|another (?:house|property)|(?:other|second|different|neighbor's|friend's) (?:property|house|home))\b",joined):
+        return False
+    if re.search(r"\b(?:if|whether|might|maybe|not sure|unlikely|wasn't|weren't)\b.{0,50}\b(?:sell|selling|interested|wants?|agrees?)\b|\b(?:want to sell|interested in selling)\b.{0,20}\b(?:only if|if|unless|another)\b",joined):
         return False
     present=False
     for i,(role,text) in enumerate(rows):
         if role!="seller":continue
         text=text.lower().replace("’","'")
         direct=re.search(r"\b(?:i|we) (?:(?:do|still|definitely|absolutely|really) )?(?:want|need) to sell (?:this|my|our|the) (?:property|house|home)\b|\b(?:i(?:'m| am)|we(?:'re| are)) (?:still )?interested in selling (?:this|my|our|the) (?:property|house|home)\b",text)
-        reply=(i and rows[i-1][0]=="rep" and re.search(r"\b(?:are you|do you) (?:guys )?(?:still )?(?:interested in selling|want to sell|looking to sell)\b",rows[i-1][1],re.I)
+        question=rows[i-1][1].lower().replace("’","'") if i and rows[i-1][0]=="rep" else ""
+        sale_question=(re.search(r"\b(?:are you|do you) (?:guys )?(?:still )?(?:interested in selling|want to sell|looking to sell)\b",question)
+                       or (named is True and "?" in question and re.search(r"\byou(?:'re| are) (?:still )?looking to sell (?:a|the|this|your) (?:property|house|home)\b",question)))
+        reply=(sale_question
                and re.match(r"^(?:(?:yes|yeah|yep|absolutely)\b|(?:i am|we are|i do|we do)(?:[.!?,]|$))",text))
         present=present or bool(direct or reply)
     seller=" ".join(t.lower().replace("’","'") for role,t in rows if role=="seller")
     later=re.search(r"\b(?:call|talk|speak|reach|follow up|try|contact)(?: [a-z']+){0,9} (?:next (?:week|monday|tuesday|wednesday|thursday|friday)|tomorrow|after (?:my |this )?shift)\b",seller)
-    return bool(present and later)
+    seller_callback=re.search(r"\b(?:i|we) can (?:give you a call|call you|talk to you) back when (?:i|we) (?:got|have)(?:[, ]+(?:uh|um|more|some|a little))*[, ]+time\b",seller)
+    return bool(present and (later or seller_callback))
 
 
 def outside_sale(rows,property_street=None,allow_implicit_subject=False):

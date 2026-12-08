@@ -83,6 +83,10 @@ def signals(folder):
         return {event:{"kind":"health","reason":reason}}
     if health.get("state")!="completed":return {}
     data=load(folder/"unresolved.json");items={}
+    from ppc_provider_health import material
+    provider_issue=material(folder)
+    if provider_issue:
+        items[hash_value(["provider_quota",provider_issue["first_seen"]])]={"kind":"provider_health","reason":provider_issue["reason"]}
     for oid,version in data.get("signal_cases",{}).items():
         item=data.get("open",{}).get(oid)
         if not item or item.get("previous_review") or oid in data.get("source_holds",{}):continue
@@ -103,6 +107,7 @@ def compact(text,limit):
 
 
 def describe(item,sources):
+    if item["kind"]=="provider_health":return compact(item["reason"],220)+"."
     if item["kind"]=="health":
         return "The nightly PPC run needs attention. "+compact(item["reason"],150)+"."
     link="<https://leo.sm3marketing.com/leads/"+item["lead"]+"|Open the Leo file>"

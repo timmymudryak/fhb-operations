@@ -178,6 +178,29 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(self.run_review()["reason"],"already_reserved")
             self.assertEqual(interrupted.call_count,1)
 
+    def test_newly_diagnosed_credit_outage_is_held_and_reported_once(self):
+        from ppc_provider_health import material
+        from unittest.mock import Mock
+        self.ledger=self.root/"openai-budget.sqlite"
+        self.reviewer=api.OpenAISemanticReviewer(self.policy,self.key,self.ledger)
+        self.enable()
+        response=Mock(status=429)
+        response.read.return_value=b'{"error":{"code":"credit_balance_exhausted","message":"not retained"}}'
+        response.getheader.side_effect=lambda name:None
+        error=api.rejected_response(response)
+        self.assertEqual(str(error),"provider_quota_unavailable")
+        with patch.object(api,"send",side_effect=error) as transport:
+            for attempt in range(2):
+                self.assertEqual(self.run_review()["reason"],"provider_quota_unavailable")
+            self.assertEqual(transport.call_count,1)
+        first=material(self.root)
+        self.assertIsNotNone(first)
+        self.assertEqual(first,material(self.root))
+        with sqlite3.connect(self.ledger) as db:
+            seen,again=db.execute("SELECT at,retry_after FROM rejections").fetchone()
+            self.assertGreaterEqual(again-seen,21600)
+        self.assertNotIn("not retained",str(first))
+
     def test_fixed_tls_endpoint_does_not_follow_redirect_or_echo_provider_body(self):
         with patch.object(api.http.client,'HTTPSConnection') as https:
             conn=https.return_value

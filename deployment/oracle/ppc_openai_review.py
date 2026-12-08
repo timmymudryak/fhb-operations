@@ -177,7 +177,7 @@ def rejected_response(reply):
     identifier=str(reply.getheader("x-request-id") or "")
     if re.fullmatch(r"(?:req[_-][A-Za-z0-9_-]{4,100}|[a-f0-9]{32})",identifier):
         details["request_id"]=identifier
-    if reply.status==429 and (code in {"insufficient_quota","billing_not_active","billing_hard_limit_reached"}
+    if reply.status==429 and (code in {"credit_balance_exhausted","insufficient_quota","billing_not_active","billing_hard_limit_reached"}
                               or re.search(r"exceeded your current quota|check your plan and billing|insufficient (?:prepaid )?credits?|no (?:available |active )?(?:prepaid )?(?:credits?|balance)|billing (?:is )?(?:inactive|not active)|credit balance",message)):
         reason="provider_quota_unavailable"
     for name in ("retry-after","x-ratelimit-limit-tokens","x-ratelimit-remaining-tokens","x-ratelimit-limit-requests","x-ratelimit-remaining-requests"):
@@ -210,6 +210,9 @@ def reject(ledger, ledger_id, ident, reason, details=None):
         if db.execute("DELETE FROM sends WHERE request_hash=?",(ident,)).rowcount!=1:
             raise ValueError("budget_ledger_unavailable")
         db.execute("CREATE TABLE IF NOT EXISTS rejections(proof TEXT, reason TEXT, at INTEGER, retry_after INTEGER)")
+        if reason=="provider_quota_unavailable":
+            previous=db.execute("SELECT count(*) FROM rejections WHERE reason=? AND at>?",(reason,now-7*86400)).fetchone()[0]
+            duration=max(duration,(6,12,24)[min(previous,2)]*3600)
         db.execute("INSERT INTO rejections VALUES(?,?,?,?)",(ident,reason,now,now+duration))
         db.execute("CREATE TABLE IF NOT EXISTS rejection_details(proof TEXT, at INTEGER, diagnostics TEXT)")
         db.execute("INSERT INTO rejection_details VALUES(?,?,?)",(ident,now,json.dumps(details,sort_keys=True)))
@@ -235,6 +238,12 @@ def reserve(ledger, policy, ident, request_bytes):
                 # Prior builds used a fixed one-hour wait for 429 without observing
                 # the retry header. Retest those original unbilled attempts after a minute.
                 db.execute("CREATE TABLE IF NOT EXISTS rejection_details(proof TEXT, at INTEGER, diagnostics TEXT)")
+                confirmed=db.execute("SELECT proof,at,diagnostics FROM rejection_details WHERE proof IN "
+                                     "(SELECT proof FROM rejections WHERE reason='provider_rate_limited')").fetchall()
+                for prior_hash,at,detail in confirmed:
+                    if json.loads(detail).get("error_category")=="credit_balance_exhausted":
+                        db.execute("UPDATE rejections SET reason='provider_quota_unavailable',retry_after=max(retry_after,at+21600) "
+                                   "WHERE proof=? AND at=?",(prior_hash,at))
                 db.execute("UPDATE rejections SET retry_after=at+61 WHERE reason='provider_rate_limited' "
                            "AND retry_after>at+61 AND NOT EXISTS(SELECT 1 FROM rejection_details AS d "
                            "WHERE d.proof=rejections.proof AND d.at=rejections.at)")
