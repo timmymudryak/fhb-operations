@@ -18,7 +18,7 @@ KEY = CREDENTIALS / 'ppc-openai-project'
 POLICY = CREDENTIALS / 'ppc-openai-enrollment'
 LEDGER = Path('/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading/openai-budget.sqlite')
 MODEL = 'gpt-6.1-terra'
-OUTPUT_LIMIT = 1024
+OUTPUT_LIMIT = 2048
 MAX_REQUEST = 96 * 1024
 # Conservative planning allowances, in USD per one million tokens. Billing is provider-side.
 INPUT_RATE = 4
@@ -113,7 +113,7 @@ def request_body(turns):
               'turn_format':['turn','speaker','text'],'events':list(events.values())}
     content = {'model':MODEL,'instructions':prompt,'input':json.dumps(packet,ensure_ascii=False,separators=(',',':')),
                'store':False,'background':False,'tools':[],'tool_choice':'none','service_tier':'default',
-               'truncation':'disabled','max_output_tokens':OUTPUT_LIMIT,
+               'truncation':'disabled','reasoning':{'effort':'low'},'max_output_tokens':OUTPUT_LIMIT,
                'text':{'format':{'type':'json_schema','name':'ppc_evidence_review','strict':True,'schema':schema}}}
     body=json.dumps(content,ensure_ascii=False,separators=(',',':')).encode('utf-8')
     if len(body)>MAX_REQUEST:
@@ -154,6 +154,32 @@ def bound_ledger(ledger, ledger_id):
         return db.execute('SELECT id FROM enrollment').fetchall()==[(ledger_id,)]
 
 
+REJECTED = {400:"provider_invalid_request",401:"provider_authentication_rejected",403:"provider_permission_rejected",
+            404:"provider_model_unavailable",422:"provider_invalid_request",429:"provider_rate_limited"}
+REJECTION_HOLDS=set(REJECTED.values())|{"provider_quota_unavailable"}
+
+
+class DefiniteRejection(ValueError):
+    """The official endpoint rejected the request before creating a response."""
+
+
+def reject(ledger, ledger_id, ident, reason):
+    if reason not in REJECTION_HOLDS:
+        raise ValueError("unknown_rejection")
+    if delegate_ledger(ledger):
+        return service_ledger("reject",ledger_id,ident,reason)
+    if not bound_ledger(ledger,ledger_id):
+        raise ValueError("budget_ledger_unavailable")
+    now=int(datetime.now(timezone.utc).timestamp())
+    duration=3600 if reason in {"provider_rate_limited","provider_quota_unavailable"} else 1800
+    with closing(sqlite3.connect(ledger.resolve().as_uri()+"?mode=rw",uri=True,timeout=5)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("DELETE FROM sends WHERE request_hash=?",(ident,)).rowcount!=1:
+            raise ValueError("budget_ledger_unavailable")
+        db.execute("CREATE TABLE IF NOT EXISTS rejections(proof TEXT, reason TEXT, at INTEGER, retry_after INTEGER)")
+        db.execute("INSERT INTO rejections VALUES(?,?,?,?)",(ident,reason,now,now+duration))
+
+
 def reserve(ledger, policy, ident, request_bytes):
     if delegate_ledger(ledger):
         return service_ledger('reserve',policy,ident,request_bytes)
@@ -170,6 +196,10 @@ def reserve(ledger, policy, ident, request_bytes):
             binding = db.execute('SELECT id FROM enrollment').fetchall()
             if binding != [(policy['ledger_id'],)]:
                 raise ValueError('budget_ledger_unavailable')
+            if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='rejections'").fetchone():
+                limit=db.execute("SELECT reason FROM rejections WHERE retry_after>? ORDER BY at DESC LIMIT 1",
+                                 (int(datetime.now(timezone.utc).timestamp()),)).fetchone()
+                if limit:raise ValueError(limit[0])
             if db.execute('SELECT 1 FROM sends WHERE request_hash=?',(ident,)).fetchone():
                 raise ValueError('already_reserved')
             count,spent = db.execute('SELECT count(*),coalesce(sum(micro_usd),0) FROM sends WHERE day=?',(day,)).fetchone()
@@ -259,6 +289,13 @@ def send(body, key, project):
         conn.request('POST','/v1/responses',body,{'Content-Type':'application/json',
                      'Authorization':'Bearer '+key,'OpenAI-Project':project})
         reply=conn.getresponse()
+        if reply.status in REJECTED:
+            reason=REJECTED[reply.status]
+            if reply.status==429:
+                try:code=(json.loads(reply.read(8192)).get("error") or {}).get("code")
+                except (AttributeError,TypeError,ValueError):code=None
+                if code in {"insufficient_quota","billing_not_active","billing_hard_limit_reached"}:reason="provider_quota_unavailable"
+            raise DefiniteRejection(reason)
         if reply.status!=200:
             raise ValueError('provider_request_failed')
         data=reply.read(MAX_REPLY+1)
@@ -348,11 +385,18 @@ class OpenAISemanticReviewer:
                 receipt={**context_for(policy),'response_id':wire.payload['id'],'http_request_id':wire.request_id,
                          'request_sha256':hashlib.sha256(body).hexdigest(),'scope_sha256':ident,
                          'response_sha256':wire.response_hash,'analysis_sha256':canonical(review),'observed_at':wire.received_at}
+                usage=wire.payload.get("usage")
+                if isinstance(usage,dict) and all(type(usage.get(k)) is int and usage[k]>=0 for k in ("input_tokens","output_tokens")):
+                    receipt["usage"]={k:usage[k] for k in ("input_tokens","output_tokens")}
                 persist_success(self.ledger,receipt,review)
                 review['provider_receipt']=receipt
             return review
         except sqlite3.Error:
             return result('coverage_gap','budget_ledger_unavailable')
+        except DefiniteRejection as exc:
+            try:reject(self.ledger,policy["ledger_id"],ident,str(exc))
+            except (sqlite3.Error,OSError,ValueError):return result('coverage_gap','budget_ledger_unavailable')
+            return result('coverage_gap',str(exc))
         except (OSError,http.client.HTTPException):
             return result('coverage_gap','provider_unavailable')
         except (ValueError,TypeError,KeyError,AttributeError,IndexError) as exc:
@@ -364,4 +408,4 @@ def safe_reason(error, fallback):
                 'budget_ledger_unavailable','already_reserved','daily_budget_exhausted','monthly_budget_exhausted','provider_request_failed',
                 'invalid_provider_response'}
     reason=str(error)
-    return reason if reason in external else known_reason(error, fallback)
+    return reason if reason in external or reason in REJECTION_HOLDS else known_reason(error, fallback)

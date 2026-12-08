@@ -199,7 +199,7 @@ def run_live():
     source_digests={c['name']:evidence_digest(c) for c in case_list}
     header={'schema':1,'approval_sha256':api.canonical(a),'archive_sha256':cases.ARCHIVE_SHA,'rubric_sha256':cases.sha(api.grading_rubric()),'code':code_hashes(),
             'source_digests':source_digests}
-    attempted=0; records={}; queued=[]
+    attempted=0; records={}; queued=[]; configuration_hold=None
     for case in case_list:
         name=case['name']
         scope=case_scope(context,header,name)
@@ -212,6 +212,8 @@ def run_live():
                 raise ValueError('invalid_previous_calibration')
             records[name]=previous['assessment']
             continue
+        if configuration_hold:
+            queued.append(name+":"+configuration_hold);continue
         if attempted>=a['max_cases_per_invocation']:
             queued.append(name);continue
         if checked_approval(reviewer.release_context())!=a:
@@ -226,6 +228,7 @@ def run_live():
             queued.append(name+':receipt_outside_authorization');continue
         conclusion=assessed(case,review,context)
         if conclusion['verified_by']=='unreviewed':
+            if review.get('reason') in api.REJECTION_HOLDS:configuration_hold=review['reason']
             queued.append(name+':'+str(review.get('reason','unverified')))
             continue
         records[name]=conclusion

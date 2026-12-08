@@ -11,7 +11,7 @@ if __name__=='__main__':
         sys.exit(2)
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     import ppc_openai_review as api
-    operations={'bound':api.bound_ledger,'reserve':api.reserve,'persist':api.persist_success,
+    operations={'bound':api.bound_ledger,'reserve':api.reserve,'reject':api.reject,'persist':api.persist_success,
                 'verify':lambda ledger,review,context:api.verify_provider_receipt(review,context,ledger)}
     try:
         args=json.loads(sys.stdin.buffer.read(32*1024))

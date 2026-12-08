@@ -26,7 +26,7 @@ from ppc_budget_snapshot import snapshot as snapshot_budget
 from ppc_seller_reader import ppc_reader_for_host
 from ppc_release_evidence import approval_for,verified_refs
 from ppc_semantic_review import SemanticReviewer
-from ppc_openai_review import OpenAISemanticReviewer
+from ppc_openai_review import OpenAISemanticReviewer,REJECTION_HOLDS
 
 PACIFIC=ZoneInfo("America/Los_Angeles")
 COHORT=datetime(2026,10,1,tzinfo=PACIFIC)
@@ -348,7 +348,7 @@ def run(api,read,folder,now,reviewers=None):
                 optional=cached or advisory_review(reviewers,profile,stream,start)
                 if optional is not None:
                     row["advisory"]=optional;advice_counts[optional["status"]+"/"+optional["reason"]]+=1
-                    if optional["status"]=="coverage_gap" and optional["reason"] in {"daily_budget_exhausted","monthly_budget_exhausted","run_budget_exhausted","provider_unavailable","provider_request_failed","budget_ledger_unavailable","already_reserved","no_verified_enrollment","project_key_missing"}:
+                    if optional["status"]=="coverage_gap" and optional["reason"] in REJECTION_HOLDS|{"daily_budget_exhausted","monthly_budget_exhausted","run_budget_exhausted","provider_unavailable","provider_request_failed","budget_ledger_unavailable","already_reserved","no_verified_enrollment","project_key_missing"}:
                         advisory_queue[oid]={"reason":optional["reason"],"leo_id":lid,"source_sha256":event_hash}
                     if optional["status"]=="proposal":
                         advice[oid]=optional

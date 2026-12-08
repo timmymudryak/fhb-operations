@@ -163,6 +163,21 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(self.run_review(altered)['reason'],'monthly_budget_exhausted')
             no_call.assert_not_called()
 
+    def test_explicit_credential_rejection_releases_only_the_proven_unbillable_request(self):
+        self.enable()
+        with patch.object(api,"send",side_effect=api.DefiniteRejection("provider_permission_rejected")) as rejected:
+            self.assertEqual(self.run_review()["reason"],"provider_permission_rejected")
+            self.assertEqual(self.run_review()["reason"],"provider_permission_rejected")
+            self.assertEqual(rejected.call_count,1)
+        with sqlite3.connect(self.ledger) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM sends").fetchone()[0],0)
+            self.assertEqual(db.execute("SELECT count(*) FROM rejections").fetchone()[0],1)
+            db.execute("UPDATE rejections SET retry_after=0")
+        with patch.object(api,"send",side_effect=TimeoutError()) as interrupted:
+            self.assertEqual(self.run_review()["reason"],"provider_unavailable")
+            self.assertEqual(self.run_review()["reason"],"already_reserved")
+            self.assertEqual(interrupted.call_count,1)
+
     def test_fixed_tls_endpoint_does_not_follow_redirect_or_echo_provider_body(self):
         with patch.object(api.http.client,'HTTPSConnection') as https:
             conn=https.return_value
