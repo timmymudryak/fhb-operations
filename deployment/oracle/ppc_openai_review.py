@@ -172,11 +172,13 @@ def rejected_response(reply):
         error={}
     message=str(error.get("message",""))[:3000].lower() if isinstance(error,dict) else ""
     code=str(error.get("code") or error.get("type") or "") if isinstance(error,dict) else ""
-    if code in {"insufficient_quota","billing_not_active","billing_hard_limit_reached","rate_limit_exceeded",
-                "model_not_found","invalid_api_key","invalid_request_error","permission_denied"}:
+    if re.fullmatch(r"[a-z][a-z_]{1,43}",code) and not code.startswith(("sk_","proj_","org_")):
         details["error_category"]=code
+    identifier=str(reply.getheader("x-request-id") or "")
+    if re.fullmatch(r"(?:req[_-][A-Za-z0-9_-]{4,100}|[a-f0-9]{32})",identifier):
+        details["request_id"]=identifier
     if reply.status==429 and (code in {"insufficient_quota","billing_not_active","billing_hard_limit_reached"}
-                              or re.search(r"exceeded your current quota|check your plan and billing|insufficient credits",message)):
+                              or re.search(r"exceeded your current quota|check your plan and billing|insufficient (?:prepaid )?credits?|no (?:available |active )?(?:prepaid )?(?:credits?|balance)|billing (?:is )?(?:inactive|not active)|credit balance",message)):
         reason="provider_quota_unavailable"
     for name in ("retry-after","x-ratelimit-limit-tokens","x-ratelimit-remaining-tokens","x-ratelimit-limit-requests","x-ratelimit-remaining-requests"):
         value=str(reply.getheader(name) or "")
@@ -326,7 +328,7 @@ def send(body, key, project):
     conn = http.client.HTTPSConnection('api.openai.com',443,timeout=25)
     try:
         conn.request('POST','/v1/responses',body,{'Content-Type':'application/json',
-                     'Authorization':'Bearer '+key,'OpenAI-Project':project})
+                     'Authorization':'Bearer '+key,'OpenAI-Project':project,'User-Agent':'FHB-Oracle-PPC/1.0'})
         reply=conn.getresponse()
         if reply.status in REJECTED:
             raise rejected_response(reply)

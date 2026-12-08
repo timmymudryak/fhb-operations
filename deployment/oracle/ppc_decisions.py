@@ -4,7 +4,7 @@ import hashlib
 import re
 from ppc_highlevel import Closed
 from field_evidence import attributed
-from ppc_outcomes import amount,documented_rejection,active_seller,turns,outside_sale
+from ppc_outcomes import amount,documented_rejection,active_seller,turns,outside_sale,postponed_intent
 
 def norm(s):
     return " ".join(str(s or "").lower().split())
@@ -189,6 +189,10 @@ def attorney_listing_plans(messages,profile,lid):
 def classify(profile,streams,since,stage,known_unresolved=False,revised=(),implicit_subject=False):
     """Only an exact dated disposition or unqualified first-person outcome qualifies."""
     lid=profile["lead_id"]; facts=[]; unanswered=[]; had_contact=False; owner_requests=set()
+    subject=profile.get("property_street") or profile["lead"].get("property_line1") or ""
+    unit=profile["lead"].get("property_unit")
+    if unit and str(unit).lower() not in subject.lower().split():subject+=" unit "+str(unit)
+    can_qualify=not stage.startswith("Offer Made") and not (profile["lead"].get("offer_amount_at") and amount(profile["lead"].get("offer_amount")))
     future_listing=attorney_listing_plans(streams["messages"],profile,lid)
     engaged=[time_at(m["createdAt"]) for m in streams["messages"] if m.get("direction")=="inbound" and not m.get("logged")
              and attributed(profile,lid,m,m.get("fromE164")) and active_seller(m.get("body") or "")]
@@ -226,6 +230,8 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=(),impli
         body=(msg.get("body") or "").strip()
         had_contact=True
         dest=seller_target(body) or ("Opportunity" if active_seller(body) or msg["id"] in future_listing else None)
+        if dest is None and can_qualify and postponed_intent([("seller",body)],subject,implicit_subject):
+            dest="Opportunity"
         facts.append((time_at(msg["createdAt"]),dest,"seller_text",msg["id"]))
     for call in streams["calls"]:
         other=call.get("fromE164") if call.get("direction")=="inbound" else call.get("toE164")
@@ -243,10 +249,8 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=(),impli
             target=seller_target(seller[-1]) if seller else None
             if any(seller_target(line)!=target and not re.fullmatch(r"(?:hello|hi|yes|no|okay|ok|thank you)[.! ]*",line,re.I) for line in seller[:-1]):
                 target=None
-            subject=profile.get("property_street") or profile["lead"].get("property_line1") or ""
-            unit=profile["lead"].get("property_unit")
-            if unit and str(unit).lower() not in subject.lower().split():
-                subject+=" unit "+str(unit)
+            if target is None and can_qualify and postponed_intent(spoken,subject,implicit_subject):
+                target="Opportunity"
             if outside_sale(spoken,subject,implicit_subject):
                 target="Bust"
             facts.append((at,target,"call",call["id"]))

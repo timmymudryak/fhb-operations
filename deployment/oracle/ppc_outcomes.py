@@ -92,6 +92,27 @@ def mentioned_subjects(all_words,property_street):
     return bool(subject and all(canonical(addr)==subject for addr in mentioned))
 
 
+def postponed_intent(rows,subject,allow_implicit=False):
+    """An identified seller wants to sell this property and asks to resume the conversation later."""
+    if not rows:return False
+    joined=" ".join(text.lower().replace("’","'") for _,text in rows)
+    named=mentioned_subjects(joined,subject)
+    if named is False or (named is None and not allow_implicit):return False
+    if re.search(r"\b(?:if|hypothetical(?:ly)?|might|maybe|suppose|already sold|not selling|not interested|(?:don't|do not|never) (?:want to sell|call|contact)|under contract|accepted (?:the|an) offer|no longer selling|changed my mind|for example|another (?:house|property)|(?:other|second|different|neighbor's|friend's) (?:property|house|home))\b",joined):
+        return False
+    present=False
+    for i,(role,text) in enumerate(rows):
+        if role!="seller":continue
+        text=text.lower().replace("’","'")
+        direct=re.search(r"\b(?:i|we) (?:(?:do|still|definitely|absolutely|really) )?(?:want|need) to sell (?:this|my|our|the) (?:property|house|home)\b|\b(?:i(?:'m| am)|we(?:'re| are)) (?:still )?interested in selling (?:this|my|our|the) (?:property|house|home)\b",text)
+        reply=(i and rows[i-1][0]=="rep" and re.search(r"\b(?:are you|do you) (?:guys )?(?:still )?(?:interested in selling|want to sell|looking to sell)\b",rows[i-1][1],re.I)
+               and re.match(r"^(?:(?:yes|yeah|yep|absolutely)\b|(?:i am|we are|i do|we do)(?:[.!?,]|$))",text))
+        present=present or bool(direct or reply)
+    seller=" ".join(t.lower().replace("’","'") for role,t in rows if role=="seller")
+    later=re.search(r"\b(?:call|talk|speak|reach|follow up|try|contact)(?: [a-z']+){0,9} (?:next (?:week|monday|tuesday|wednesday|thursday|friday)|tomorrow|after (?:my |this )?shift)\b",seller)
+    return bool(present and later)
+
+
 def outside_sale(rows,property_street=None,allow_implicit_subject=False):
     """Bind external sale testimony to the current property and a confirmed speaker."""
     all_words=" ".join(t for _,t in rows).lower().replace("’","'")

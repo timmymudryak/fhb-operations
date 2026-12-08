@@ -72,6 +72,29 @@ class PPC(unittest.TestCase):
     def test_signed_file(self):
         p=sample_profile();p["lead"]["contract_date"]="2026-12-01";self.assertTrue(protected(p))
         p=sample_profile();p["board"]["kind"]="dispositions";self.assertTrue(protected(p))
+    def test_verified_seller_callback_without_offer_is_an_opportunity(self):
+        from ppc_outcomes import postponed_intent
+        subject='123 Example Rd'
+        rows=[('rep','Are you still interested in selling 123 Example Road?'),
+              ('seller',"Yes. I'm swamped today. Can you call me back next week?")]
+        self.assertTrue(postponed_intent(rows,subject))
+        self.assertTrue(postponed_intent([('seller',"I want to sell my house. Please call me next week.")],subject,True))
+        for changed in (rows[:1]+[('seller','I am busy today, please call me next week.')],
+                        [('rep',"Could you refer a neighbor?"),rows[-1]],
+                        rows+[('seller','I already sold it.')],
+                        [('rep','Are you still interested in selling 456 Different Rd?'),rows[-1]],
+                        rows+[('seller','If my sister agrees to sell.')],
+                        [('seller','My neighbor wants to sell next week.')]):
+            self.assertFalse(postponed_intent(changed,subject,True))
+        p=sample_profile();streams=empty();streams["calls"]=[{"id":"original-call","leadId":LID,"contactId":CID,"direction":"inbound","fromE164":PHONE,"startedAt":DATE,
+            "transcript":"Rep: "+rows[0][1]+"\nSeller: "+rows[1][1]}]
+        self.assertEqual(classify(p,streams,None,"New PPC Leads")[0],"Opportunity")
+        p["lead"].update(offer_amount="250000",offer_amount_at=DATE)
+        self.assertIsNone(classify(p,streams,None,"Offer Made - Cold")[0])
+        p["lead"].update(offer_amount=None,offer_amount_at=None)
+        streams["messages"]=[{**message("We changed our minds."),"createdAt":"2026-12-08T00:00:00Z"}]
+        self.assertIsNone(classify(p,streams,None,"New PPC Leads")[0])
+
     def test_outcomes_and_conflicting_later_event(self):
         p=sample_profile();s=empty();s["messages"]=[message()];self.assertEqual(classify(p,s,None,"New PPC Leads")[0],"Not Interested")
         s["messages"].append({**message("I changed my mind"),"createdAt":"2026-12-08T00:00:00Z","id":"later"})
