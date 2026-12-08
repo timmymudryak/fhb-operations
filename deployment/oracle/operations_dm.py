@@ -171,8 +171,7 @@ def maintain_showings(folder,fetch,report,now):
 
 
 def explicit_other_date(body,zone,at):
-    from backup_mode import backup_mode
-from cris_handoffs import explicit_slot
+    from cris_handoffs import explicit_slot
     value=explicit_slot(body,zone)
     return value is not None and value!=at
 
