@@ -86,6 +86,15 @@ class HighLevel:
                 raise Closed("GHL census incomplete or changing during pagination")
             cursors.add(cursor); q.update(startAfter=cursor[0],startAfterId=ident(cursor[1]))
 
+    def single_opportunity(self,cid,oid):
+        # A contract or second property can predate the October grading cohort.
+        data=self._call("/opportunities/search",params={"locationId":LOCATION,"contactId":ident(cid),"limit":2})
+        rows=data.get("opportunities")
+        if not isinstance(rows,list) or data.get("meta",{}).get("total")!=1 or len(rows)!=1:
+            return False
+        row=rows[0]
+        return (row.get("id"),row.get("contactId"),row.get("locationId"),row.get("pipelineId"))==(oid,cid,LOCATION,PIPELINE)
+
     def opportunity(self,oid):
         row=self._call("/opportunities/"+ident(oid))["opportunity"]
         if (row["id"],row["locationId"],row["pipelineId"])!=(oid,LOCATION,PIPELINE):

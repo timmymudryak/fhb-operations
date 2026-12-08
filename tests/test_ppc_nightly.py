@@ -43,6 +43,7 @@ class Vendor:
     def stages(self):
         return {"Under Contract":"stageprotected","New PPC Leads":"stagestart","Not Interested":"stagedest"}
     def inventory(self,*a):return {self.raw["id"]:copy.deepcopy(self.raw)}
+    def single_opportunity(self,cid,oid):return len(self.inventory())==1
     def opportunity(self,oid):return copy.deepcopy(self.raw)
     def contact(self,cid):return customer()
     def workflows(self):return {"reviewed":1}
@@ -231,6 +232,12 @@ class PPC(unittest.TestCase):
         self.assertIn("requested Tim's decision",classify(p,s,None,"New PPC Leads")[1])
         s["notes"][0]["body"]="Dead, spam";s["messages"]=[{**message(),"createdAt":"2026-12-07T22:00:00Z"}]
         self.assertIn("Same-time primary sources disagree",classify(p,s,None,"New PPC Leads")[1])
+
+    def test_second_contact_opportunity_outside_cohort_prevents_edit(self):
+        api=HighLevel("unused")
+        with patch.object(api,"_call",return_value={"opportunities":[opp(),{**opp(),"id":"priorcontract"}],"meta":{"total":2}}) as call:
+            self.assertFalse(api.single_opportunity("contact00","opportunity00"))
+            self.assertNotIn("date",call.call_args.kwargs["params"])
 
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")

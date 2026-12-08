@@ -109,6 +109,8 @@ def archive(folder,day,report):
 
 def check_write(api,read,ctx,folder,intents,workflow_review):
     oid,cid,lid,stage,target,stages= (ctx[k] for k in ("oid","cid","lid","stage","target","stages"))
+    if not api.single_opportunity(cid,oid):
+        return "unknown pipeline stage or multiple opportunities for this contact"
     existing=api.opportunity(oid)
     if scope(existing,existing["pipelineStageId"])!=ctx["scope"] or existing.get("updatedAt")!=ctx["updated"]:
         return "opportunity changed before save"
@@ -290,7 +292,9 @@ def run(api,read,folder,now):
                         safe=api.harmless(versions,review,(stage,dest))
                     except Closed:
                         safe=False
-                    if not safe:
+                    if safe and not api.single_opportunity(cid,oid):
+                        why="unknown pipeline stage or multiple opportunities for this contact"
+                    elif not safe:
                         why="published workflow would run or has unverified stage effects"
                         if dest in QUALIFIED and versions.get("8a0ba82a-d322-4f25-9fb4-ba7d0257a194",[0])[0]==8:
                             times={r["id"]:time_at(r.get("createdAt") or r["startedAt"]) for group in stream.values() for r in group}
