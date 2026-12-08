@@ -9,13 +9,13 @@ User=fhb
 Group=fhb
 UMask=0077
 WorkingDirectory=/srv/fhb/ppc-alert
-LoadCredential=slack-user:/srv/fhb/keys/slack-operations-user.disabled
+Environment=FHB_LEO_READ_KEY_FILE=/srv/fhb/keys/leo-read
 Environment=PYTHONPATH=/srv/fhb/ppc:/srv/fhb/repo/deployment/oracle
 ExecStart=/usr/bin/python3 -B /srv/fhb/ppc-alert/ppc_alert.py
 TimeoutStartSec=90
 NoNewPrivileges=yes
 PrivateTmp=yes
-InaccessiblePaths=/srv/fhb/keys -/srv/fhb/scheduler -/etc/fhb/n8n-host.env
+InaccessiblePaths=-/srv/fhb/scheduler -/etc/fhb/n8n-host.env -/srv/fhb/keys/host-recovery -/srv/fhb/keys/ghl-ppc -/srv/fhb/keys/leo-showings -/srv/fhb/keys/leo-tc-identity.json -/srv/fhb/keys/leo-tc-password -/srv/fhb/keys/leo-tc-profile -/srv/fhb/keys/slack-underwriting-read
 ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading

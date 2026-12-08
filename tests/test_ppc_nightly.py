@@ -223,6 +223,15 @@ class PPC(unittest.TestCase):
         self.assertFalse(outside_sale([("rep","You were under contract with another company."),sold],"123 Birch Rd",False))
         self.assertTrue(outside_sale([("rep","I am following up on 123 Birch Road."),sold],"123 Birch Rd"))
 
+    def test_only_explicit_owner_question_or_conflicting_primary_outcomes_are_owner_decisions(self):
+        p=sample_profile();s=empty()
+        s["messages"]=[message("I might sell later. Call me back in the spring.")]
+        self.assertEqual(classify(p,s,None,"New PPC Leads")[1],"latest human or seller evidence needs interpretation")
+        s["notes"]=[{"id":"n","leadId":LID,"kind":"text","author":{"userId":"rep"},"body":"Tim, can you decide whether to pursue? Seller wants a full retail exit.","createdAt":"2026-12-07T22:00:00Z"}]
+        self.assertIn("requested Tim's decision",classify(p,s,None,"New PPC Leads")[1])
+        s["notes"][0]["body"]="Dead, spam";s["messages"]=[{**message(),"createdAt":"2026-12-07T22:00:00Z"}]
+        self.assertIn("Same-time primary sources disagree",classify(p,s,None,"New PPC Leads")[1])
+
     def test_incomplete_census_rejected(self):
         api=HighLevel("unused")
         with patch.object(api,"_call",return_value={"opportunities":[opp()],"meta":{"total":2}}):

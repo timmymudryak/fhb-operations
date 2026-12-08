@@ -56,6 +56,14 @@ def render(folder):
         for case in acceptance.values():
             lines.append(f"<li>{esc(case['verified_stage'])} &nbsp; {esc(case['basis'])}<br><small>Leo {esc(case['leo_id'])}</small></li>")
         lines.append("</ol></details>")
+    coverage=read(folder/"ppc-prior.json",{}).get("transcript_coverage",{})
+    if coverage:
+        lines.append(f"<p>Original evidence contained {int(coverage['source_calls_with_existing_transcript'])} existing call transcripts. "
+                     f"{int(coverage['rep_seller_labels'])} identify rep and seller, {int(coverage['numbered_roles_corroborated'])} had corroborated numbered roles, "
+                     f"and {int(coverage['rep_only'])} only contain rep lines. A speaker label alone cannot establish a decision or a delivered offer.</p>")
+    delivery=read(folder/"slack-alerts.json",{})
+    if delivery.get("pending"):
+        lines.append(f"<p>Private Slack delivery: {esc(delivery['pending'].get('status','pending'))}.</p>")
     lines.append("<p><a href='https://app.reidealsystems.com/v2/location/FXZL8dRea1kxuSiBF7L3/opportunities/list'>Open the GHL pipeline</a></p></html>")
     return "".join(lines)
 

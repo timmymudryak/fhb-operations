@@ -3,66 +3,70 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"deployment/oracle"))
-from ppc_alert import SELF,deliver,signals,Slack
+from ppc_alert import SELF,TIM,PERMALINK,Rejected,deliver,signals,Slack
 from daily_evidence import atomic
+
+TS="1790000000.123456"
+LEAD="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+REASON="A rep requested Tim's decision on pursuing or grading this lead"
 
 class Sender:
     def __init__(self):
-        self.queue=[];self.calls=[];self.lose=False;self.reject_auth=False
+        self.calls=[];self.fail=None
     def call(self,method,params):
         self.calls.append((method,params))
-        if method=="auth.test":
-            if self.reject_auth:raise ValueError("scope")
-            return {}
-        self.queue.append({"id":"Q123456","channel_id":params["channel"],"text":params["text"],"post_at":params["post_at"]})
-        if self.lose:raise TimeoutError()
-        return {"channel":SELF,"scheduled_message_id":"Q123456"}
-    def scheduled(self):return list(self.queue)
+        if self.fail==method:raise TimeoutError()
+        if self.fail=="reject" and method=="chat.postMessage":raise Rejected("rate_limited")
+        if method=="auth.test":return {}
+        if method=="chat.getPermalink":return {"channel":SELF,"permalink":PERMALINK+TS.replace(".","")}
+        return {"channel":SELF,"ts":TS,"message":{"user":TIM,"ts":TS,"text":params["text"]}}
+    def posts(self):return [p for method,p in self.calls if method=="chat.postMessage"]
 
 class OwnerAlerts(unittest.TestCase):
     def test_only_genuine_conditions_fixed_destination_and_dedupe(self):
         with tempfile.TemporaryDirectory() as td:
-            f=Path(td); slack=Sender()
-            k="example";lead="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+            f=Path(td); slack=Sender();k="example"
             atomic(f/"health.json",{"state":"completed"})
-            rec={"reason":"unresolved","leo_id":lead,"refs":[["seller_text","example"]]}
+            rec={"reason":REASON,"stage":"Opportunity","leo_id":LEAD,"refs":[["note","source"]]}
             def change(values,holds=None):
                 atomic(f/"unresolved.json",{"open":values,"source_holds":holds or {},"signal_cases":{x:"hash" for x in values}})
             change({k:{**rec,"previous_review":True}})
             self.assertEqual(deliver(f,slack,1),{"status":"quiet"})
             change({k:rec},{k:{"technical":"ambiguous identity"}})
             self.assertEqual(signals(f),{})
-            change({k:{**rec,"refs":[]}})
+            change({k:{**rec,"reason":"latest human or seller evidence needs interpretation"}})
             self.assertEqual(signals(f),{})
             change({k:rec})
-            self.assertEqual(deliver(f,slack,1,True)["new_conditions"],1)
-            self.assertEqual(slack.calls,[])
-            self.assertEqual(deliver(f,slack,1)["status"],"private Slack schedule verified")
-            self.assertEqual(slack.queue[0]["channel_id"],SELF)
-            self.assertIn(lead,slack.queue[0]["text"])
-            self.assertEqual(deliver(f,slack,5),{"status":"quiet"})
-            self.assertEqual(len(slack.queue),1)
-    def test_unknown_ack_reconciles_from_slack_without_second_post(self):
+            self.assertEqual(deliver(f,slack,1,True)["new_conditions"],1);self.assertEqual(slack.calls,[])
+            source=lambda lid:{"notes":[{"id":"source","createdAt":"2026-12-07T21:00:00Z","body":"Tim, can you decide whether to pursue?"}]}
+            self.assertEqual(deliver(f,slack,1,sources=source)["status"],"private Slack message verified")
+            post=slack.posts()[0];self.assertEqual(post["channel"],SELF)
+            self.assertIn(LEAD,post["text"]);self.assertIn("whether to pursue?",post["text"])
+            self.assertEqual(deliver(f,slack,5),{"status":"quiet"});self.assertEqual(len(slack.posts()),1)
+            ledger=json.loads((f/"slack-alerts.json").read_text())
+            self.assertEqual(next(iter(ledger["confirmed"].values()))["slack_ts"],TS)
+    def test_failed_readback_retries_without_second_post(self):
         with tempfile.TemporaryDirectory() as td:
-            f=Path(td); slack=Sender();slack.lose=True
+            f=Path(td); slack=Sender();slack.fail="chat.getPermalink"
             atomic(f/"health.json",{"state":"failed","reason":"read unavailable","first_seen":"event1"})
-            with self.assertRaises(TimeoutError):deliver(f,slack,100)
-            self.assertEqual(deliver(f,slack,110)["status"],"private Slack schedule verified")
-            self.assertEqual(len(slack.queue),1)
-            self.assertEqual(deliver(f,slack,200),{"status":"quiet"})
-    def test_missing_enrollment_and_wrong_destination_fail_closed(self):
+            with self.assertRaises(TimeoutError):deliver(f,slack,100,sources=lambda lid:{})
+            slack.fail=None
+            self.assertEqual(deliver(f,slack,110)["status"],"private Slack message verified");self.assertEqual(len(slack.posts()),1)
+    def test_lost_post_ack_does_not_duplicate_and_explicit_rejection_can_retry(self):
+        for failure in ("chat.postMessage","reject"):
+            with tempfile.TemporaryDirectory() as td:
+                f=Path(td);slack=Sender();slack.fail=failure
+                atomic(f/"health.json",{"state":"failed"})
+                with self.assertRaises((TimeoutError,Rejected)):deliver(f,slack,100,sources=lambda lid:{})
+                slack.fail=None;next_pass=deliver(f,slack,110)
+                self.assertEqual(next_pass["status"],"private Slack message verified" if failure=="reject" else "delivery unconfirmed")
+                self.assertEqual(len(slack.posts()),2 if failure=="reject" else 1)
+    def test_wrong_destination_is_always_rejected(self):
         with tempfile.TemporaryDirectory() as td:
-            f=Path(td);slack=Sender();slack.reject_auth=True
-            atomic(f/"health.json",{"state":"failed"})
-            with self.assertRaises(ValueError):deliver(f,slack,100)
-            self.assertEqual(slack.queue,[])
-            key=f/"key";key.write_text("xoxp-test-toy-only")
-            api=Slack(key)
-            with self.assertRaises(ValueError):api.call("chat.scheduleMessage",{"channel":"D-other"})
-            with self.assertRaises(ValueError):api.call("chat.postMessage",{"channel":SELF})
-
+            k=Path(td)/"key";k.write_text("xoxp-test-toy-only");api=Slack(k)
+            with self.assertRaises(ValueError):api.call("chat.postMessage",{"channel":"D-other"})
+            with self.assertRaises(ValueError):api.call("chat.update",{"channel":SELF})
 if __name__=="__main__":unittest.main()

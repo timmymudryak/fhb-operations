@@ -165,7 +165,7 @@ def attorney_listing_plans(messages,profile,lid):
 
 def classify(profile,streams,since,stage,known_unresolved=False,revised=(),implicit_subject=False):
     """Only an exact dated disposition or unqualified first-person outcome qualifies."""
-    lid=profile["lead_id"]; facts=[]; unanswered=[]; had_contact=False
+    lid=profile["lead_id"]; facts=[]; unanswered=[]; had_contact=False; owner_requests=set()
     future_listing=attorney_listing_plans(streams["messages"],profile,lid)
     engaged=[time_at(m["createdAt"]) for m in streams["messages"] if m.get("direction")=="inbound" and not m.get("logged")
              and attributed(profile,lid,m,m.get("fromE164")) and active_seller(m.get("body") or "")]
@@ -184,6 +184,10 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=(),impli
                 offer_at=profile["lead"].get("offer_amount_at")
                 if not offer_at or (time_at(offer_at)-stamp).total_seconds()>120:
                     target=None
+            if (len(body)<=500 and re.search(r"\b(?:tim,? (?:can|could|will) you decide|(?:i|we) need tim to decide|awaiting tim.?s decision)\b",body,re.I)
+                    and re.search(r"\b(?:whether to (?:pursue|pass|qualify|stop pursuing)|which (?:ppc )?grade|grade as|keep (?:this|the lead) as)\b",body,re.I)
+                    and not re.search(r"\b(?:decided|resolved|already handled|no longer|if (?:so|needed))\b",body,re.I)):
+                owner_requests.add(note["id"]);target=None
             facts.append((stamp,target,"note",note["id"]))
     for msg in streams["messages"]:
         if msg.get("isReaction") or msg.get("logged"):
@@ -232,7 +236,12 @@ def classify(profile,streams,since,stage,known_unresolved=False,revised=(),impli
         dests={r[1] for r in last}
         if len(dests)==1 and None not in dests:
             return next(iter(dests)),"dated human or seller disposition",[(r[2],r[3]) for r in last]
-        return None,"latest human or seller evidence needs interpretation",[(r[2],r[3]) for r in last]
+        refs=[(r[2],r[3]) for r in last]
+        if any(r[3] in owner_requests for r in last):
+            return None,"A rep requested Tim's decision on pursuing or grading this lead",refs
+        if len(dests)>1 and None not in dests:
+            return None,"Same-time primary sources disagree on the PPC grade: "+" / ".join(sorted(dests)),refs
+        return None,"latest human or seller evidence needs interpretation",refs
     if since is None and not had_contact and len(set(unanswered))>=2 and stage=="New PPC Leads" and norm(profile["stage"]["name"]) in {"no contact","no contact made","attempted contacted"}:
         return "No Contact","multiple unanswered calls without documented seller contact",[("call",c) for c in sorted(set(unanswered))]
     if not since or known_unresolved:

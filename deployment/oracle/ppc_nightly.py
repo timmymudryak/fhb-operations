@@ -25,7 +25,8 @@ from ppc_release import runtime_receipt
 PACIFIC=ZoneInfo("America/Los_Angeles")
 COHORT=datetime(2026,10,1,tzinfo=PACIFIC)
 HOME=Path("/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading")
-SOURCE_HOLDS={"seller phone and property or email could not confirm one exact Leo file",
+SOURCE_HOLDS={"latest human or seller evidence needs interpretation","insufficient evidence for a grading decision","changed historical evidence precedes a later documented outcome",
+              "seller phone and property or email could not confirm one exact Leo file",
               "original PPC inquiry date and source lack independent confirmation","unknown pipeline stage or multiple opportunities for this contact",
               "published workflow would run or has unverified stage effects","published workflow stage effects unverified",
               "published workflow definitions unavailable","previous write has unverified outcome","protected or changed identity on fresh read",
