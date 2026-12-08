@@ -4,7 +4,7 @@ import re
 
 from field_evidence import attributed
 from ppc_decisions import note_target,seller_target,time_at
-from ppc_outcomes import CAVEAT,active_seller,documented_rejection,mentioned_subjects,outside_sale,turns
+from ppc_outcomes import CAVEAT,active_seller,documented_rejection,mentioned_subjects,outside_sale,postponed_intent,turns
 from ppc_semantic_review import evaluate,prepare
 
 
@@ -75,7 +75,18 @@ def independent_outcome(stage,cited,stream,profile,unique_phone):
         return True
     if stage=="Bust":
         return any(outside_sale(turns(c["transcript"]),subject,unique_phone) for c in call_rows)
-    if stage=="Opportunity":return any(active_seller(text) for text in seller)
+    if stage=="Opportunity":
+        if profile["lead"].get("offer_amount_at") or profile["lead"].get("contract_date"):
+            return False
+        if any(active_seller(text) for text in seller):
+            return True
+        for call in call_rows:
+            dialogue=turns(call.get("transcript"))
+            supporting=[t for t in current if t["kind"]=="calls" and t["id"]==call["id"]]
+            quoted=[(t["speaker"],t["text"]) for t in sorted(supporting,key=lambda t:t["turn"])]
+            if postponed_intent(dialogue,subject,unique_phone) and postponed_intent(quoted,subject,unique_phone):
+                return True
+        return False
     if stage=="Not Interested":
         for text in seller:
             if re.search(CONDITIONAL,text) or CAVEAT.search(text):continue

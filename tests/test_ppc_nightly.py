@@ -109,7 +109,7 @@ class PPC(unittest.TestCase):
         s=empty();s["messages"]=[message()];dt=datetime(2026,12,8,tzinfo=timezone.utc)
         self.assertEqual(classify(sample_profile(),s,dt,"Listed")[0],"Listed")
     def test_official_api_single_mutation(self):
-        api=HighLevel("unused")
+        api=HighLevel("unused",write_origin={"unit":"test-timer"})
         with patch.object(api,"_call") as call:
             api.set_stage("opportunity00","stage0001","Not Interested",{"Not Interested":"deststage","Under Contract":"protect123"})
             call.assert_called_once_with("/opportunities/opportunity00",stage="deststage")

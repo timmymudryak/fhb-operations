@@ -1,9 +1,0 @@
-[Unit]
-Description=Catch up PPC grading when its dedicated HighLevel credential is installed
-
-[Path]
-PathChanged=/srv/fhb/keys/ghl-ppc
-Unit=fhb-ppc-nightly.service
-
-[Install]
-WantedBy=multi-user.target

@@ -72,7 +72,7 @@ PORTFOLIO_JOURNAL = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?
                                r"property_year_built|asking_price|list_price|custom_fields\.(?:mortgage|property_condition|reason_for_selling))"
                                r"\.json|review-required\.json")
 NIGHTLY = re.compile(r"(?:last-complete|health)\.json|\d{4}-\d{2}-\d{2}\.[1-9]\d*\.(?:json\.gz|error\.json)")
-PPC = re.compile(r"opportunity-20261201\.json\.cloud\.age|openai-budget\.verified\.sqlite|initial-checkpoint\.tar\.age|initial-receipt\.json|baseline\.json|ppc-prior\.json|slack-alerts\.json|identity-(?:initial|coverage)\.json|state\.json|health\.json|unresolved\.json|intent\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age")
+PPC = re.compile(r"nightly-timer-receipts\.json|opportunity-20261201\.json\.cloud\.age|openai-budget\.verified\.sqlite|initial-checkpoint\.tar\.age|initial-receipt\.json|baseline\.json|ppc-prior\.json|slack-alerts\.json|identity-(?:initial|coverage)\.json|state\.json|health\.json|unresolved\.json|intent\.json|[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9a-f]{32}\.json\.age")
 PREFIX = "oracle-state/cloud-jobs/"
 
 def is_age_file(path):
