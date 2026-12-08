@@ -26,10 +26,13 @@ def inspect(folder,day,unseal,include_ids=False):
         if (origin['invocation']!=entry['invocation'] or origin['unit']!='fhb-ppc-nightly.timer'
                 or origin['pacific_day']!=day or not re.fullmatch('[a-f0-9]{32}',origin['invocation'])):
             raise ValueError("Nightly timer provenance changed")
-        writes=[]
+        writes=[];failed=[]
         for row in data['decisions']:
             proof=row.get('native_write_readback')
             if row.get('proposed')!='Opportunity' or not proof:continue
+            if row.get("material_write_failure") or not proof.get("verified"):
+                failed.append({"readback_at":proof.get("readback_at"),**({"opportunity":proof.get("opportunity_id")} if include_ids else {})})
+                continue
             before,after=proof['before'],proof['after']
             native=proof['requested_fields']
             if (set(native)!={'pipelineStageId'} or not proof['verified'] or after['pipelineStageId']!=native['pipelineStageId']
@@ -42,7 +45,7 @@ def inspect(folder,day,unseal,include_ids=False):
             writes.append(item)
         holds=sum(1 for row in data['decisions'] if row.get('proposed')=='Opportunity' and not row.get('native_write_readback') and row.get('stage')!='Opportunity')
         result.append({'origin':origin,'receipt':name,'sha256':entry['sha256'],'phase':data['phase'],
-                       'counts':data['counts'],'verified_opportunity_updates':writes,'candidate_rows_without_write':holds})
+                       'counts':data['counts'],'verified_opportunity_updates':writes,'unverified_write_attempts':failed,'candidate_rows_without_write':holds})
     return {'processing_day':day,'status':'verified','passes':result}
 
 

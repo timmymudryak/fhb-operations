@@ -25,11 +25,11 @@ def scheduled_origin(env,now,unit_id):
     return {"unit":TIMER,"service":SERVICE,"invocation":unit_id,"fired_utc":fired.isoformat(),"pacific_day":local.date().isoformat()}
 
 
-def native_origin(env,now):
+def native_identity(env):
     if env.get("TRIGGER_UNIT")!=TIMER:
         return None
     unit_id=subprocess.check_output(["/usr/bin/systemctl","show",SERVICE,"-p","InvocationID","--value"],text=True,timeout=10).strip()
-    return scheduled_origin(env,now,unit_id)
+    return unit_id if re.fullmatch(r"[a-f0-9]{32}",unit_id or "") and unit_id==env.get("INVOCATION_ID") else None
 
 
 def qualification(opp,contact,stream,refs,stage,prior_stages,versions,now,reviewed=None,lead_id=None):
@@ -93,8 +93,10 @@ def qualification(opp,contact,stream,refs,stage,prior_stages,versions,now,review
                 return None
             if any(boundary<clock(t) and clock(t).astimezone(PACIFIC).date()<day for t in older_interactions):
                 return None
-        if last_change and clock(last_change)>max(dates)+timedelta(minutes=5):
-            return None
+        if last_change and clock(last_change)>max(dates):
+            initial_ingestion=(abs(clock(last_change)-created)<=timedelta(seconds=1) and
+                               clock(last_change)-max(dates)<=timedelta(minutes=5))
+            if not initial_ingestion:return None
     except (KeyError,TypeError,ValueError,AttributeError):
         return None
     return {"workflow_id":CONVERSION,"version":8,"audit_sha256":hashlib.sha256(raw).hexdigest(),

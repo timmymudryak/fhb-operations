@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import traceback
 import stat
+import time
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -22,7 +23,7 @@ from portfolio_sources import census
 from ppc_decisions import classify,identity_gap,norm,phone,protected,street,time_at
 from ppc_highlevel import Closed,HighLevel,PPC_SOURCES,QUALIFIED,hash_value
 from ppc_release import runtime_receipt
-from ppc_opportunity import native_origin,qualification
+from ppc_opportunity import native_identity,scheduled_origin,qualification
 from ppc_budget_snapshot import snapshot as snapshot_budget
 from ppc_seller_reader import ppc_reader_for_host
 from ppc_release_evidence import approval_for,verified_refs
@@ -179,8 +180,17 @@ def check_write(api,read,ctx,folder,intents,workflow_review):
         api.set_stage(oid,stages[stage],target,stages)
     except Exception:
         pass  # A lost acknowledgement still needs an independent read.
-    saved=api.opportunity(oid)
-    checked=compare_saved(saved,intents[oid])
+    saved=None
+    try:
+        saved=api.opportunity(oid)
+        checked=compare_saved(saved,intents[oid])
+        if checked!="verified" and saved==final:
+            # Repeat the native GET during brief replica lag, never the PUT.
+            time.sleep(1)
+            saved=api.opportunity(oid)
+            checked=compare_saved(saved,intents[oid])
+    except (Closed,OSError,KeyError,TypeError):
+        checked="previous write has unverified outcome"
     ctx["save_readback"]={"opportunity_id":oid,"contact_id":cid,"leo_id":lid,"requested_fields":{"pipelineStageId":stages[target]},
                           "evidence":ctx.get("refs",[]),"qualification":ctx.get("qualification"),"before":final,"after":saved,
                           "verified":checked=="verified","readback_at":datetime.now(timezone.utc).isoformat()}
@@ -273,6 +283,10 @@ def run(api,read,folder,now,reviewers=None):
     op_pilot=op_state.get("pilot") if proof(folder,op_state.get("pilot"),op_version) else None
     op_pre=op_state.get("dry_run") if proof(folder,op_state.get("dry_run"),op_version) else {}
     op_attempted=False;op_verified=None;op_ready={}
+    pending_candidates=set(op_pre.get("eligible",{})) if not op_pilot else set()
+    for key,group in semantic_gates.items():
+        if not proof(folder,group.get("pilot"),key) and proof(folder,group.get("dry_run"),key):
+            pending_candidates.update(group["dry_run"].get("eligible",{}))
     stages=api.stages(); names={v:k for k,v in stages.items()}
     gh=api.inventory(int(COHORT.timestamp()*1000),int(now.timestamp()*1000))
     leads,_=census(read)
@@ -304,7 +318,7 @@ def run(api,read,folder,now,reviewers=None):
             result=reconcile(api,oid,intents[oid])
             row["prior_write"]=result
             if result!="verified":
-                why=result
+                why=result;row["material_write_failure"]=True
             else:
                 row["confirmed_intent"]=intents[oid]
         if not why and (cid in protected_contacts or baseline.get("stage") in protected_stage_names):
@@ -356,7 +370,7 @@ def run(api,read,folder,now,reviewers=None):
             stream=events(read,lid)
             event_hash=hash_value(stream)
             if (phase=="active" and old.get("stamp")==stamp and old.get("source_hash")==event_hash
-                    and oid not in issues and old.get("source_hold") is not True and not old.get("semantic_proposal") and not intents.get(oid)):
+                    and oid not in pending_candidates and oid not in issues and old.get("source_hold") is not True and not old.get("semantic_proposal") and not intents.get(oid)):
                 records[oid]=old;counts["unchanged_verified_inputs"]+=1
                 continue
             event_hashes={r["id"]:hash_value(r) for group in stream.values() for r in group}
@@ -470,7 +484,9 @@ def run(api,read,folder,now,reviewers=None):
                         if semantic and not semantic_active:semantic_attempted=True
                         row["source_archive"]=archive(folder,day,{"native_before":opp,"leo":profile,"sources":stream,"review":row})
                         result=check_write(api,read,ctx,folder,intents,review)
-                        if ctx.get("save_readback"):row["native_write_readback"]=ctx["save_readback"]
+                        if ctx.get("save_readback"):
+                            row["native_write_readback"]=ctx["save_readback"]
+                            if not ctx["save_readback"]["verified"]:row["material_write_failure"]=True
                         if result=="verified":
                             row["confirmed_intent"]=intents[oid]
                             if global_attempt or first_op or (semantic and not semantic_active):
@@ -482,10 +498,13 @@ def run(api,read,folder,now,reviewers=None):
                                         if (hash_value(reread)==ctx["evidence_hash"] and
                                             approval_for(cached,check,reread,start,unique,reviewers[1])==semantic):
                                             semantic_verified[gate_key]=oid
-                                        else:why="semantic pilot fresh citation proof changed"
+                                        else:
+                                            why="semantic pilot fresh citation proof changed"
+                                            row["material_write_failure"]=True
                                     if first_op and not why:op_verified=oid
                                 else:
                                     why="pilot did not pass the independent release check"
+                                    row["material_write_failure"]=True
                         else:
                             why=result
             records[oid]={"stamp":stamp,"source_hash":event_hash,"event_hashes":event_hashes,"lead":lid}
@@ -553,14 +572,20 @@ def run(api,read,folder,now,reviewers=None):
     atomic(folder/"state.json",{"last_scan":now.isoformat(),"records":records,"counts":counts,"receipt":receipt,
                                "phase":phase,"code_release":release,"dry_run":dry,"pilot":pilot,"advisory_counts":advice_counts,"advisory_proposals":advice,"semantic_gates":semantic_gates,"advisory_queue":advisory_queue,"opportunity_gate":{"dry_run":op_pre,"pilot":op_pilot}})
     for item in items:
-        if item.get("confirmed_intent"):
+        if item.get("confirmed_intent") and not item.get("material_write_failure"):
             intents.pop(item["oid"],None)
     atomic(folder/"intent.json",intents)
+    if any(row.get("material_write_failure") for row in items):
+        raise Closed("Unverified native stage write or independent pilot readback. Inspect the encrypted timer receipt before any further write.")
     return {"status":"completed","phase":phase,"pilot_ready":(bool(op_ready) and not op_attempted) or (bool(ready) and not pilot_attempted and phase in {"dry_run","pilot"}) or (bool(semantic_ready) and not semantic_attempted),"new_or_changed":len(delta),"open":len(open_issues),"source_holds":len(source_holds),"counts":counts,"receipt":receipt}
 
 
 def main():
     os.umask(0o077)
+    unit_id=native_identity(os.environ)
+    if not unit_id:
+        print("No authenticated Oracle timer invocation. No grading or CRM action.")
+        return
     if not HOME.is_dir():
         raise Closed("Oracle grading state is not enrolled")
     with (HOME/"run.lock").open("a") as lock:
@@ -577,10 +602,17 @@ def main():
         atomic(health,{"state":"running","started":now.isoformat(),"last_complete":load(HOME/"state.json",{}).get("last_scan")})
         try:
             token=key_from_file(key)
-            origin=native_origin(os.environ,now)
-            if not origin:raise Closed("native Pacific nightly trigger was not verified")
+            origin=scheduled_origin(os.environ,now,unit_id)
             api=HighLevel(token,write_origin=origin)
             reader=ppc_reader_for_host()
+            if not origin:
+                opportunity_count=len(api.inventory(int(COHORT.timestamp()*1000),int(now.timestamp()*1000)))
+                leads,_=census(reader)
+                saved=archive(HOME,now.astimezone(PACIFIC).date().isoformat(),{"type":"delayed catch-up census",
+                    "invocation":unit_id,"trigger":os.environ.get("TRIGGER_UNIT"),"observed_at":now.isoformat(),
+                    "opportunities":opportunity_count,"native_leads":len(leads),"crm_writes":0})
+                atomic(HOME/"delayed-census.json",{"receipt":saved,"sha256":sha_file(HOME/saved),"at":now.isoformat()})
+                raise Closed("The 9 p.m. PPC run was missed. Oracle completed a read-only catch-up census.")
             reviewers=SemanticReviewer.from_enrollment(),OpenAISemanticReviewer.from_enrollment()
             report=run(api,reader,HOME,now,reviewers)
             if report["pilot_ready"]:
