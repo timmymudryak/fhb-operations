@@ -35,7 +35,8 @@ def hash_value(value):
 
 
 class HighLevel:
-    def __init__(self,token):
+    def __init__(self,token,write_origin=None):
+        self.write_origin=write_origin
         self.token=token
         self.enrollment=hash_value(["private-ppc-token",token])
         self.http=build_opener(NoRedirect())
@@ -154,6 +155,8 @@ class HighLevel:
         return True
 
     def set_stage(self,oid,from_id,target,stages):
-        if target not in TARGETS or target not in stages or from_id==stages["Under Contract"]:
+        if not self.write_origin:
+            raise Closed("native stage changes require the Pacific nightly timer")
+        if from_id in {stages.get(name) for name in ("Under Contract","Closed","Closed & Funded")} or target not in TARGETS or target not in stages:
             raise Closed("stage change outside PPC grading scope")
         self._call("/opportunities/"+ident(oid),stage=stages[target])

@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 from daily_evidence import atomic,reader_for_host
 from ppc_highlevel import hash_value
 from ppc_nightly import events
+from ppc_unit_health import health_stamp,read_units,unit_condition
 
 TEAM="T06GCSTE2UX"
 TIM="U0AEB0ATT89"
@@ -133,9 +134,45 @@ def verify_permalink(slack,ts):
     return expected
 
 
-def deliver(folder,slack,now,preview=False,sources=None):
+def monitored_signals(folder,ledger,units,now):
+    try:
+        health=load(folder/"health.json")
+    except (ValueError,UnicodeDecodeError):
+        health={}
+    observed=unit_condition(units,health,now)
+    state=observed["state"]
+    episode=ledger.get("nightly_outage")
+    if state=="running":
+        return {},episode
+    if state=="completed":
+        return signals(folder),None
+    if state=="application_failure":
+        item={"kind":"health","reason":str(health.get("reason") or "the underlying service is unavailable")}
+        # Retain the deployed application-health identity for already confirmed notifications.
+        event=hash_value([health["state"],health.get("reason"),health.get("first_seen")])
+    else:
+        item={"kind":"health","reason":observed["reason"]}
+        event=hash_value(["nightly unit failure",observed["at"]])
+    if (episode and health.get("state")=="completed" and
+            episode["at"]<health_stamp(health)<observed["at"]):
+        # A fresh application completion between two polls closes the earlier outage.
+        episode=None
+    if not episode:
+        episode={"event":event,"at":observed["at"]}
+    return {episode["event"]:item},episode
+
+
+def deliver(folder,slack,now,preview=False,sources=None,units=None):
     file=folder/"slack-alerts.json";ledger=load(file)
-    current=signals(folder); confirmed=ledger.get("confirmed",{}); pending=ledger.get("pending")
+    if units is None:
+        current=signals(folder)
+    else:
+        current,episode=monitored_signals(folder,ledger,units,now)
+        if episode!=ledger.get("nightly_outage") and not preview:
+            if episode is None:ledger.pop("nightly_outage",None)
+            else:ledger["nightly_outage"]=episode
+            atomic(file,ledger)
+    confirmed=ledger.get("confirmed",{}); pending=ledger.get("pending")
     uncertain=ledger.get("unconfirmed",{})
     held={case for record in uncertain.values() for case in record.get("cases",[])}
     fresh={k:v for k,v in current.items() if k not in confirmed and k not in held}
@@ -144,7 +181,7 @@ def deliver(folder,slack,now,preview=False,sources=None):
     slack.call("auth.test",{})
     if not pending:
         first=dict(list(sorted(fresh.items()))[:4])
-        if sources is None:
+        if sources is None and any(item["kind"]=="review" for item in first.values()):
             read=reader_for_host()
             sources=lambda lid:events(read,lid)
         body="FHB PPC review\n"+"\n\n".join(describe(item,sources) for item in first.values())+f"\n<{DESK}|Private review on an enrolled computer>."
@@ -199,7 +236,7 @@ def main():
         return
     with (FOLDER/"slack.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        print(json.dumps(deliver(FOLDER,slack,int(time.time()),args.preview)))
+        print(json.dumps(deliver(FOLDER,slack,int(time.time()),args.preview,units=read_units())))
 
 
 if __name__=="__main__":main()

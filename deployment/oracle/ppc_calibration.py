@@ -137,6 +137,13 @@ def complete(records):
 def authorize_stage(stage, *, context, receipt_dir=DIR):
     """Read only root-issued evidence. Never call the provider or create an enrollment."""
     denied={'permitted':False,'reason':'verified_calibration_unavailable','receipt_sha256':None}
+    if stage=='Opportunity':
+        from ppc_opportunity_calibration import authorized
+        try:
+            return authorized(context,checked_approval(context),authorize_stage('Offer Made - Cold',context=context,receipt_dir=receipt_dir),
+                              path=receipt_dir/'opportunity-release.json')
+        except (OSError,KeyError,ValueError,TypeError):
+            return denied
     if stage not in POSITIVE:
         return {**denied,'reason':'no_validated_historical_stage_positive'}
     try:
@@ -225,7 +232,7 @@ def reusable_root_observation(case, approval, context, directory=DIR):
     return None,None
 
 
-def run_live(probe=None):
+def run_live(probe=None,cached_only=False):
     reviewer=root_reviewer()
     context=reviewer.release_context()
     a=checked_approval(context)
@@ -260,6 +267,8 @@ def run_live(probe=None):
         # create root-owned results; never import a previously cached application suggestion.
         review,origin_scope=reusable_root_observation(case,a,context)
         if review is None:
+            if cached_only:
+                queued.append(name+":authenticated_saved_result_unavailable");continue
             review=reviewer.review(case['lid'],case['streams'],case['since'],verified_refs=case['refs'],calibration_scope=scope,profile=case.get('profile'))
             attempted+=1
             origin_scope=scope
@@ -282,7 +291,7 @@ def run_live(probe=None):
 
 if __name__=='__main__':
     mode=argparse.ArgumentParser(description=__doc__)
-    mode.add_argument('operation',choices=('inspect','approve','run-enrolled','verify','probe-enrolled'))
+    mode.add_argument('operation',choices=('inspect','approve','run-enrolled','verify','probe-enrolled','reverify-saved'))
     mode.add_argument('--authorize-historical-evidence',action='store_true')
     mode.add_argument('--max-cases-per-invocation',type=int,default=9)
     mode.add_argument('--valid-until')
@@ -296,7 +305,9 @@ if __name__=='__main__':
         print(json.dumps(approve_live(args.max_cases_per_invocation,args.valid_until),sort_keys=True))
     elif args.operation=='verify':
         context=root_reviewer().release_context()
-        print(json.dumps({stage:authorize_stage(stage,context=context) for stage in sorted(POSITIVE)},sort_keys=True))
+        print(json.dumps({stage:authorize_stage(stage,context=context) for stage in sorted(set(POSITIVE)|{'Opportunity'})},sort_keys=True))
+    elif args.operation=='reverify-saved':
+        print(json.dumps(run_live(cached_only=True),sort_keys=True))
     elif args.operation=='probe-enrolled':
         proof=run_live(probe='dated-delivered-offer')
         print(json.dumps(proof,sort_keys=True))
