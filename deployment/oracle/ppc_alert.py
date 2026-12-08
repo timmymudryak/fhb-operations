@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import time
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler,Request,build_opener
 from uuid import UUID,uuid5,NAMESPACE_URL
 from zoneinfo import ZoneInfo
@@ -51,8 +52,12 @@ class Slack:
         permitted={"auth.test","chat.getPermalink","chat.postMessage"}
         if method not in permitted or (method!="auth.test" and params.get("channel")!=SELF):
             raise ValueError("private Slack destination rejected")
-        req=Request("https://slack.com/api/"+method,data=json.dumps(params).encode(),method="POST",
-                    headers={"Authorization":"Bearer "+self.key,"Content-Type":"application/json; charset=utf-8"})
+        url="https://slack.com/api/"+method
+        headers={"Authorization":"Bearer "+self.key,"Content-Type":"application/json; charset=utf-8"}
+        if method=="chat.getPermalink":
+            req=Request(url+"?"+urlencode(params),headers=headers,method="GET")
+        else:
+            req=Request(url,data=json.dumps(params).encode(),method="POST",headers=headers)
         try:
             with self.opener.open(req,timeout=20) as res:
                 scopes=set((res.headers.get("X-OAuth-Scopes") or "").split(","))
