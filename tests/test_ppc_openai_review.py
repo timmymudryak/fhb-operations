@@ -123,6 +123,34 @@ class ProviderTests(unittest.TestCase):
         with patch.object(api,'send',return_value=response):
             self.assertEqual(self.run_review(streams)['reason'],'invalid_model_evidence')
 
+    def test_structured_offer_context_requires_an_exact_contemporaneous_human_record(self):
+        note={'id':'original-note','leadId':LEAD,'createdAt':AT,'author':{'userId':'original-author'},
+              'body':'Cash offer of $142K fell short. Seller requires a higher net price.'}
+        profile={'lead_id':LEAD,'lead':{'id':LEAD,'offer_amount':'142000.00','offer_type':'cash',
+                'offer_amount_at':AT,'temperature':'cold'}}
+        refs={('notes','original-note')}
+        def matches(n, p=profile):
+            return api.matching_offer_fields(p,[n],refs,SINCE)
+        fields=matches(note)
+        self.assertEqual(fields[('notes','original-note')]['offer_amount'],'142000.00')
+        for change in [{'author':{}},{'leadId':'other-id'},{'createdAt':'2026-01-02T12:02:00Z'},
+                       {'body':'A different cash offer of $143K was too low.'},
+                       {'body':'Proposed cash offer of $142K.'},{'body':'Another buyer offered cash of $142K.'}]:
+            self.assertEqual(matches({**note,**change}),{})
+        self.assertEqual(api.matching_offer_fields(profile,[note],set(),SINCE),{})
+        self.assertEqual(api.matching_offer_fields(profile,[note],refs,'2026-02-01T00:00:00Z'),{})
+        self.assertEqual(api.matching_offer_fields({**profile,'lead_id':'other-id'},[note],refs,SINCE),{})
+
+    def test_old_wire_rubric_cannot_back_a_current_native_grade(self):
+        from ppc_semantic_review import prepare
+        turns,_,_=prepare(LEAD,STREAMS,SINCE,REFS)
+        hashed=hashlib.sha256(api.request_body(turns)[0]).hexdigest()
+        proof={'provider_receipt':{'request_sha256':hashed}}
+        profile={'lead_id':LEAD}
+        self.assertTrue(api.matches_current_request(proof,profile,STREAMS,SINCE,REFS))
+        with patch.object(api,'grading_rubric',return_value='replacement rubric'):
+            self.assertFalse(api.matches_current_request(proof,profile,STREAMS,SINCE,REFS))
+
     def test_reused_evidence_not_billed_on_timeout_or_later_process(self):
         self.enable()
         with patch.object(api,'send',side_effect=TimeoutError('private-example')) as send:

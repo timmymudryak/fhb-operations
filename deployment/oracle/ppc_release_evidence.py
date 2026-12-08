@@ -103,9 +103,10 @@ def approval_for(proposal,profile,stream,start,unique,provider):
         return None
     # Each component fails closed independently when enrollment or a successful
     # calibration is absent. No network action is taken during receipt checks.
-    from ppc_openai_review import verify_provider_receipt
+    from ppc_openai_review import verify_provider_receipt,matches_current_request
     context=provider.release_context() if provider else None
     if not context or not verify_provider_receipt(proposal,context):return None
+    if not matches_current_request(proposal,profile,stream,start,verified_refs(profile,stream)):return None
     stage=proposal["suggested_stage"]
     from ppc_calibration import authorize_stage
     valid=authorize_stage(stage,context=context)

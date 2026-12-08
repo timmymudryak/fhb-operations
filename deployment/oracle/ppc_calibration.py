@@ -50,7 +50,8 @@ def evidence_digest(case):
             body=row.get('transcript') if kind=='calls' else row.get('body')
             stamp=row.get('startedAt') if kind=='calls' else (row.get('editedAt') or row.get('createdAt'))
             items.append((kind,row['id'],stamp,cases.sha(body or '')))
-    return api.canonical([case['name'],case['lid'],case['since'],sorted(items),sorted(case['anchors'])])
+    fields=api.matching_offer_fields(case.get('profile'),case['streams']['notes'],case['refs'],case['since'])
+    return api.canonical([case['name'],case['lid'],case['since'],sorted(items),sorted(case['anchors']),sorted(fields.items())])
 
 
 def anchored(case, review):
@@ -230,7 +231,7 @@ def run_live():
             raise ValueError('calibration_authorization_changed')
         # Separate, explicitly approved benchmark scope. Only THIS root-run process can
         # create root-owned results; never import a previously cached application suggestion.
-        review=reviewer.review(case['lid'],case['streams'],case['since'],verified_refs=case['refs'],calibration_scope=scope)
+        review=reviewer.review(case['lid'],case['streams'],case['since'],verified_refs=case['refs'],calibration_scope=scope,profile=case.get('profile'))
         attempted+=1
         observed=(review.get('provider_receipt') or {}).get('observed_at')
         if observed and (instant(observed)<instant(a['valid_from']) or

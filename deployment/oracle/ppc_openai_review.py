@@ -2,6 +2,7 @@
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import http.client
 import json
@@ -11,14 +12,14 @@ import re
 import sqlite3
 import stat
 
-from ppc_semantic_review import MAX_REPLY, STAGES, UNRESOLVED, direct_intent_reply, evaluate, known_reason, prepare, result
+from ppc_semantic_review import MAX_REPLY, STAGES, UNRESOLVED, direct_intent_reply, evaluate, instant, known_reason, prepare, result
 
 CREDENTIALS = Path('/run/credentials/fhb-ppc-nightly.service')
 KEY = CREDENTIALS / 'ppc-openai-project'
 POLICY = CREDENTIALS / 'ppc-openai-enrollment'
 LEDGER = Path('/srv/fhb/system/runtime-state/cloud-jobs/ppc-grading/openai-budget.sqlite')
 MODEL = 'gpt-6.1-terra'
-OUTPUT_LIMIT = 2048
+OUTPUT_LIMIT = 3072
 MAX_REQUEST = 96 * 1024
 # Conservative planning allowances, in USD per one million tokens. Billing is provider-side.
 INPUT_RATE = 4
@@ -118,8 +119,28 @@ together. When a short Yes or No answers a specific sale-intent question, select
 the immediately adjacent rep question and seller reply. A stand-alone Yes or No proves nothing.
 For a later human account of offer delivery and outcome cite that account. For a live
 offer cite both parties. For deferred interest cite the sale-intent exchange, the property-specific
-seller participation and the actual reason or timing for deferral. Never invent selectors or
-replace a missing decision with unrelated quotes. Optional adjacent lines remain context."""
+seller participation and the actual reason or timing for deferral. Never invent selectors or replace a missing decision with unrelated quotes.
+
+Work forward through the final substantive exchange, then use the following evidence hierarchy.
+1. Check the latest human event first. When a dated team note documents that the offered terms
+fell short of what the seller wanted, and the associated original Leo offer entry records the
+same type, amount and time, these corroborate an actual presented offer and the seller's reaction.
+A documented cold outcome is more specific than any earlier interest. The generic offer fields
+or the earlier hypothetical alone cannot establish delivery. If the note describes a proposed
+offer or gives no seller reaction, do not claim one.
+2. A seller currently shopping cash buyers can nevertheless *select retail for the price range
+FHB discussed*. When asked about a concrete indicative investor net, a seller who responds that
+at those proceeds they would prepare the house for market and list it has chosen the retail route
+at those terms. This is Seller Asking Retail. Their willingness to compare other offers, hear
+back or sell for more does not turn this into generic Opportunity. Record whether the seller
+makes the choice, as distinct from the rep merely mentioning a listing.
+3. Distinguish genuine affirmative selling intent from gathering quotes to decide whether to
+sell. If the owners' current position is to get prices and then decide, a discussion of what
+they might take and permission to call back do not establish Opportunity. If underwriting is
+still pending, cite the key price qualification and response, and abstain when no other decision
+is established. A seller explicitly wanting to sell but deferring the conversation for work or
+timing remains Opportunity. Assess whether their uncertainty concerns timing or the decision
+to sell itself. Always distinguish established earlier facts and the final controlling event."""
 
 
 def cited_passages(text):
@@ -140,7 +161,52 @@ def cited_passages(text):
     return passages
 
 
-def request_body(turns):
+def matching_offer_fields(profile, notes, verified, since):
+    """Include source fields only alongside the same lead's temporally matching human note."""
+    if not isinstance(profile,dict):
+        return {}
+    lead=profile.get('lead') or {}
+    subject=profile.get('lead_id') or lead.get('id')
+    kind=str(lead.get('offer_type') or '').casefold()
+    when=lead.get('offer_amount_at')
+    try:
+        value=Decimal(str(lead['offer_amount']))
+        timestamp=instant(when)
+        if (not value.is_finite() or not 0<value<10**10 or not subject or lead.get('id')!=subject
+                or kind not in ('cash','novation') or timestamp<instant(since)
+                or timestamp>datetime.now(timezone.utc)):
+            return {}
+    except (InvalidOperation,ValueError,KeyError,TypeError,AttributeError):
+        return {}
+    matches={}
+    for note in notes:
+        key=('notes',note.get('id'))
+        if key not in verified or note.get('leadId')!=subject or not (note.get('author') or {}).get('userId'):
+            continue
+        stamp=note.get('editedAt') or note.get('createdAt')
+        try:
+            delta=abs((timestamp-instant(stamp)).total_seconds())
+        except (ValueError,TypeError,AttributeError):
+            continue
+        text=note.get('body') or ''
+        if re.search(r"\b(?:hypothetical(?:ly)?|proposed|illustration|waiting for approval|not (?:yet )?(?:delivered|sent|offered)|other buyer|another buyer)\b",text,re.I):
+            continue
+        if delta>120 or not re.search(r'\b(?:offer(?:ed)?|presented|sent)\b',text,re.I) or not re.search(r'\b'+kind+r'\b',text,re.I):
+            continue
+        amounts=[Decimal(m[1].replace(',',''))*(1000 if m[2] else 1)
+            for m in re.finditer(r'\$\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*([kK]?)\b',text)]
+        if value not in amounts:
+            continue
+        fields={'offer_amount':str(value),'offer_type':kind,'offer_amount_at':when}
+        temperature=str(lead.get('temperature') or '').casefold()
+        if temperature in ('cold','warm','hot'):
+            fields['temperature']=temperature
+        matches[key]=fields
+    # Do not choose an author or note if this single event matches multiple native records.
+    return matches if len(matches)==1 else {}
+
+
+def request_body(turns, offer_fields=None):
     # The model selects a position. Only Oracle attaches source IDs, roles, timestamps and
     # original text. Non-unique, short or redacted passages supply context, never proof.
     lookup, events = {}, {}
@@ -150,6 +216,8 @@ def request_body(turns):
         if key not in events:
             events[key] = {'ref':'E'+str(len(events)+1),'kind':turn['kind'],'at':turn['at'],'passages':[]}
         event = events[key]
+        if offer_fields and key in offer_fields:
+            event['corroborating_leo_fields']=offer_fields[key]
         text = turn['text']
         short_reply = direct_intent_reply(turn,previous.get(key))
         previous[key] = turn
@@ -182,7 +250,7 @@ def request_body(turns):
               'passage_format':['selector','speaker','text'],'events':list(events.values())}
     content = {'model':MODEL,'instructions':prompt,'input':json.dumps(packet,ensure_ascii=False,separators=(',',':')),
                'store':False,'background':False,'tools':[],'tool_choice':'none','service_tier':'default',
-               'truncation':'disabled','reasoning':{'effort':'low'},'max_output_tokens':OUTPUT_LIMIT,
+               'truncation':'disabled','reasoning':{'effort':'medium'},'max_output_tokens':OUTPUT_LIMIT,
                'text':{'format':{'type':'json_schema','name':'ppc_evidence_review','strict':True,'schema':schema}}}
     body=json.dumps(content,ensure_ascii=False,separators=(',',':')).encode('utf-8')
     if len(body)>MAX_REQUEST:
@@ -470,6 +538,17 @@ def provider_answer(reply, lookup):
     return answer
 
 
+def matches_current_request(review,profile,streams,since,verified):
+    """Previously authenticated output cannot authorize a changed rubric, event or source profile."""
+    try:
+        turns,_,_=prepare(profile['lead_id'],streams,since,verified,max_bytes=MAX_REQUEST)
+        fields=matching_offer_fields(profile,streams['notes'],verified,since)
+        body,_=request_body(turns,fields)
+        return review['provider_receipt']['request_sha256']==hashlib.sha256(body).hexdigest()
+    except (ValueError,KeyError,TypeError,AttributeError):
+        return False
+
+
 class OpenAISemanticReviewer:
     """No credential access or network work until a fresh, separate enrollment is present."""
     def __init__(self,policy_path=POLICY,key_path=KEY,ledger=LEDGER):
@@ -489,14 +568,15 @@ class OpenAISemanticReviewer:
         except (OSError,KeyError,TypeError,ValueError,AttributeError,sqlite3.Error):
             return None
 
-    def review(self,lead_id,streams,since,*,verified_refs=None,calibration_scope=None):
+    def review(self,lead_id,streams,since,*,verified_refs=None,calibration_scope=None,profile=None):
         try:
             try:
                 policy = checked_policy(json.loads(private_bytes(self.policy_path,4096)))
             except FileNotFoundError:
                 return result('coverage_gap','not_enrolled')
             turns,originals,times=prepare(lead_id,streams,since,verified_refs,max_bytes=MAX_REQUEST)
-            body,lookup=request_body(turns)
+            fields=matching_offer_fields(profile,streams['notes'],verified_refs,since)
+            body,lookup=request_body(turns,fields)
             key=project_key(self.key_path)
             # Bind retries to the native sources as well as the approved project and request.
             ident=hashlib.sha256(body+json.dumps([policy['project'],lead_id,sorted(originals.items())],
