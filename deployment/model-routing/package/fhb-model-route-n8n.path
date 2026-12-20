@@ -1,0 +1,8 @@
+[Unit]
+Description=Observe completed n8n count report for the isolated FHB routing pilot
+ConditionPathExists=!/opt/fhb-model-route/2026.12.20.1/OFF
+[Path]
+PathChanged=/var/lib/fhb-brain/archive/state/refresh-receipt.json
+Unit=fhb-model-route-n8n.service
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+[{"id":"FHBRouteTest001","name":"FHB isolated routing checks","active":false,
+ "nodes":[
+ {"id":"2756a891-3bde-438b-9210-27db3de35755","name":"Start fixture","type":"n8n-nodes-base.manualTrigger","typeVersion":1,"position":[0,0],"parameters":{}},
+ {"id":"18896805-569c-4988-8c61-04c9c03ec653","name":"Evaluate installed routing policy","type":"CUSTOM.fhbReadOnlyRoute","typeVersion":1,"position":[260,0],"parameters":{}}],
+ "connections":{"Start fixture":{"main":[[{"node":"Evaluate installed routing policy","type":"main","index":0}]]}},
+ "settings":{"executionOrder":"v1","saveDataSuccessExecution":"all","saveDataErrorExecution":"all","saveManualExecutions":true,"executionTimeout":45}}]

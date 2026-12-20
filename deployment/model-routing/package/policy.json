@@ -1,0 +1,20 @@
+{
+  "version":"2026.12.20.1",
+  "mode":"observe-only",
+  "maximum_attempts":2,
+  "allow_inference":false,
+  "lanes":{
+    "read":{"model":"gpt-6-luna","input_ceiling":240000,"next":"work","api":[0.1,0.01,0.5],"credits":[2.5,0.25,12.5]},
+    "work":{"model":"gpt-6.2-sol","input_ceiling":460000,"next":"complex","api":[2,0.1,10],"credits":[50,2.5,250]},
+    "complex":{"model":"gpt-6.3-astra","input_ceiling":240000,"next":null,"api":[8,0.4,40],"credits":[200,10,1000]}
+  },
+  "tasks":{
+    "extraction":"read","classification":"read","repetitive_read":"read","draft_field":"read",
+    "code":"work","automation":"work","underwriting":"work","deal_analysis":"work",
+    "complex_title":"complex","architecture":"complex","monitor":"rules"
+  },
+  "receipt_inputs":{
+    "oracle":{"source":"live-evidence.json","note":"Reference/Raw files.md","sha256":"c96770739a7fc434612ddd6d69d0b1324f187daa0a1bfade74de417af7a809cd","anchor":"Call ID, date, speaker, timestamp","ttl":480},
+    "n8n":{"source":"refresh-receipt.json","note":"Playbooks/Data corrections and source changes.md","sha256":"a37ac13b34e69c97ed162e3647b81c7f09864c334938e244ad2ae8504787a3b2","anchor":"Record the system, record ID, field, old value, proposed value and source date.","ttl":1260}
+  }
+}
