@@ -1,0 +1,43 @@
+[Unit]
+Description=FHB knowledge database (local socket only)
+After=local-fs.target
+ConditionPathExists=/var/lib/fhb-brain-db/data/PG_VERSION
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=notify
+User=fhbpg
+Group=fhbbrdb
+UMask=0077
+RuntimeDirectory=fhb-brain-db
+RuntimeDirectoryMode=0750
+WorkingDirectory=/var/lib/fhb-brain-db
+ExecStart=/usr/pgsql-16/bin/postgres -D /var/lib/fhb-brain-db/data
+TimeoutStartSec=120
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=10s
+TasksMax=48
+MemoryHigh=160M
+MemoryMax=224M
+LimitCORE=0
+Nice=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/fhb-brain-db /run/fhb-brain-db
+InaccessiblePaths=-/etc/fhb -/srv/fhb/keys -/etc/credstore
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

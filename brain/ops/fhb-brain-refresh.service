@@ -1,0 +1,70 @@
+[Unit]
+Description=FHB private knowledge refresh on the Oracle scheduler
+After=local-fs.target fhb-brain-db.service
+Requires=fhb-brain-db.service
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=fhbingest
+Group=fhbingest
+SupplementaryGroups=fhbbrdb
+UMask=0077
+WorkingDirectory=/opt/fhb-brain
+EnvironmentFile=/etc/fhb/brain-writer.env
+Environment=BRAIN_COLLECT=0
+ExecStart=/opt/fhb-brain/venv/bin/python -B -s /opt/fhb-brain/refresh.py
+Restart=on-failure
+RestartSec=15s
+TimeoutStopSec=95
+TasksMax=12
+LimitCORE=0
+MemoryHigh=96M
+MemoryMax=160M
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:8796
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadOnlyPaths=/srv/fhb/repo/vault /srv/fhb/repo/sources/nucleus /srv/fhb/brain-inbox /var/lib/fhb-brain/archive/cases
+ReadWritePaths=/var/lib/fhb-brain/archive/state /var/lib/fhb-brain/archive/raw /var/lib/fhb-brain/catalog
+InaccessiblePaths=-/srv/fhb/keys -/srv/fhb/scheduler -/srv/fhb/system -/etc/fhb -/etc/credstore -/var/lib/fhb-brain-db
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
+
+# Setup on Oracle, before enabling this new unit
+# Private root /var/lib/fhb-brain/archive and cases: root:fhbingest 0750.
+# Cases are reviewed <lead_uuid>.json cards, root:fhbingest 0640.
+# Under archive, raw and state: fhbingest:fhbingest 0700.
+# Directory /var/lib/fhb-brain/catalog: fhbingest:fhbread 2750 so the
+# atomically published SQLite projection inherits group fhbread, mode 0640.
+# Allow fhbingest read/traverse on the reviewed vault and SOP source only.
+# Restrict localhost TCP port 8796 to the existing fhb scheduler UID at host
+# level. Never expose this unit through the public MCP endpoint or an editor.
+#
+# Optional administrator drop-in, separate from this unit, only for native Leo
+# read collection. Require origin-restricted egress at the host before lifting
+# this unit's deny-all egress. Do not expose any key to the browser or editor.
+# /etc/systemd/system/fhb-brain-refresh.service.d/leo-read.conf
+# [Service]
+# Environment=BRAIN_COLLECT=1
+# LoadCredential=leo-read:/srv/fhb/keys/leo-read
+# IPAddressDeny=
+# Allow fhbingest read/traverse on the trusted server's leo_http.py adapter.
+# Reload systemd and restart only fhb-brain-refresh.service. Verify collector
+# counts and the private state receipt on the next native n8n clock. Removing
+# this drop-in and restarting returns to offline indexing without a credential.

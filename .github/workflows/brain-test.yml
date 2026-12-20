@@ -1,0 +1,77 @@
+name: Verify private retrieval release
+on:
+  push:
+    branches: [ops/oracle-brain-20261219]
+    paths: ['brain/**', '.github/workflows/brain-test.yml']
+permissions:
+  contents: read
+jobs:
+  application:
+    if: github.event.repository.private && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Isolated role, replay, workflow, evidence and stdio tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -m venv "$RUNNER_TEMP/br"
+          . "$RUNNER_TEMP/br/bin/activate"
+          python -m pip install --disable-pip-version-check --only-binary=:all: 'psycopg[binary]==3.3.10'
+          name="test-${GITHUB_RUN_ID}"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run --name "$name" -e POSTGRES_PASSWORD="$password" -p 127.0.0.1:55426:5432 -d pgvector/pgvector:pg16
+          for i in $(seq 1 50); do docker exec "$name" pg_isready -U postgres && break; sleep 1; done
+          export BRAIN_TEST_DSN="host=127.0.0.1 port=55426 dbname=postgres user=postgres password=$password"
+          for f in brain/ops/*.sh; do bash -n "$f"; done
+          python -B -m unittest discover -s brain
+          python -B brain/check_release.py synthetic
+  restore:
+    if: github.event.repository.private && github.actor == github.repository_owner && contains(github.event.head_commit.message, '[verify encrypted seed]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Download approved private ciphertext
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$(gh repo view --json visibility --jq .visibility)" == PRIVATE ]]
+          python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
+          mkdir "$RUNNER_TEMP/staged"
+          gh release download brain-evidence-20261220-040053 -p originals.tar.gz.age -D "$RUNNER_TEMP/staged"
+          cd "$RUNNER_TEMP/staged"
+          echo 'd32fdb553fac49f24b1b3bd6310432b12edced5ae208ebd06ecb5a5ad5c5883e  originals.tar.gz.age' | sha256sum -c -
+      - name: Check the private archive without exporting any data
+        env:
+          FHB_IDENTITY: ${{ secrets.FHB_RECOVERY_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tempdir="$RUNNER_TEMP/staged"
+          trap 'rm -rf -- "$tempdir"' EXIT
+          printf '%s\n' "$FHB_IDENTITY" > "$tempdir/key"
+          unset FHB_IDENTITY
+          "$RUNNER_TEMP/age-tools/age" -d -i "$tempdir/key" "$tempdir/originals.tar.gz.age" | python3 -B brain/check_release.py extract --root "$tempdir/restored"
+          rm "$tempdir/key"
+          python3 -B - "$tempdir/restored" <<'PY'
+          import pathlib,sys,json,os
+          sys.path.insert(0,'brain')
+          import raw,archive_cli
+          r=pathlib.Path(sys.argv[1])
+          card=json.loads(next((r/'cases').glob('*.json')).read_bytes())
+          os.umask(0o077)
+          review=archive_cli.execute('vault',{'lookup':card['lead_id']},archive=r/'raw'/'evidence.sqlite',out=r.parent/'isolated',include_files=True)
+          if not review.get('files') or review['records']<=0:raise ValueError('incomplete case')
+          print('Private restored case export',review['records'],'rows and',review['files'],'file references.')
+          PY
