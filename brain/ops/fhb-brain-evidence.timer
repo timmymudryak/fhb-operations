@@ -1,0 +1,9 @@
+[Unit]
+Description=FHB private rolling evidence and audio queue
+[Timer]
+OnCalendar=*-*-* *:03/5:00 UTC
+AccuracySec=5s
+Persistent=true
+Unit=fhb-brain-evidence.service
+[Install]
+WantedBy=timers.target

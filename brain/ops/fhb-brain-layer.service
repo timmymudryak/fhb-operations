@@ -1,0 +1,31 @@
+[Unit]
+Description=Seal, retrieve and validate Oracle private evidence increments
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=/opt/fhb-brain
+LoadCredential=github:/etc/fhb/github.env
+LoadCredential=host:/srv/fhb/keys/host-recovery
+ExecStart=/opt/fhb-brain/venv/bin/python -B -s /opt/fhb-brain/checkpoint_ship.py
+TimeoutStartSec=45min
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/fhb-brain/archive /var/backups/fhb-brain/layers
+InaccessiblePaths=-/srv/fhb/keys -/srv/fhb/scheduler -/etc/credstore -/var/lib/fhb-brain-db
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+LimitCORE=0
+TasksMax=36
+MemoryHigh=160M
+MemoryMax=250M
+Nice=16
+IOSchedulingClass=idle

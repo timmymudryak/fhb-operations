@@ -1,0 +1,9 @@
+[Unit]
+Description=FHB standalone private recovery and verification
+[Timer]
+OnCalendar=*-*-* *:26:00 UTC
+AccuracySec=5s
+Persistent=true
+Unit=fhb-brain-layer.service
+[Install]
+WantedBy=timers.target

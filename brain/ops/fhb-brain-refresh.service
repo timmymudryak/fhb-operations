@@ -1,7 +1,7 @@
 [Unit]
 Description=FHB private knowledge refresh on the Oracle scheduler
 After=local-fs.target fhb-brain-db.service
-Requires=fhb-brain-db.service
+Requires=fhb-brain-db.service fhb-brain-local.service
 StartLimitIntervalSec=300
 StartLimitBurst=4
 

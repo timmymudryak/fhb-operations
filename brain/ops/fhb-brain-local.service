@@ -1,0 +1,13 @@
+[Unit]
+Description=Private local access to FHB index refresh and status
+Before=fhb-brain-refresh.service fhb-brain-link.service
+After=firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/fhb-brain/ops/private-listeners.sh
+ExecStop=/usr/sbin/nft delete table inet fhb_brain_only
+
+[Install]
+WantedBy=multi-user.target

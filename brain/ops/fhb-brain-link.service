@@ -2,7 +2,7 @@
 Description=Private FHB playbook and single-deal lookups
 After=network-online.target fhb-brain-db.service
 Wants=network-online.target
-Requires=fhb-brain-db.service
+Requires=fhb-brain-db.service fhb-brain-local.service
 ConditionPathExists=/var/lib/fhb-brain/catalog/index.sqlite
 ConditionPathExists=/etc/credstore/fhb-brain-link
 ConditionPathExists=/etc/fhb/brain-link.env

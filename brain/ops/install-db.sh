@@ -72,25 +72,14 @@ cleanup() {
 trap cleanup EXIT
 curl -fsS --proto '=https' --connect-timeout 10 --max-time 60 "$repo/keys/PGDG-RPM-GPG-KEY-RHEL" -o "$work/pgdg.key"
 printf '%s  %s\n' "$key_sha" "$work/pgdg.key" | sha256sum -c - || fail 'PGDG key mismatch'
-# Temporary repository definition. No module changes, no reset of existing repository settings.
-cat > "$work/fhb-pgdg.repo" <<EOF
-[fhb-pgdg16]
-name=PostgreSQL 16 EL9 x86_64
-baseurl=$repo/16/redhat/rhel-9-x86_64/
-enabled=1
-includepkgs=postgresql16,postgresql16-server,postgresql16-libs,pgvector_16
-module_hotfixes=1
-gpgcheck=1
-repo_gpgcheck=1
-sslverify=1
-gpgkey=file://$work/pgdg.key
-EOF
+# Avoid loading large EL9 dependency metadata on the smallest Oracle instance.
+# Pin signed PGDG builds for OL9.8 and refuse missing dependencies or upgrades.
+[[ $VERSION_ID == 9.8 ]] || fail 'check PGDG OS version before installing'
 rpmkeys --import "$work/pgdg.key"
 mkdir -m 700 "$work/rpm"
-dnf -y --setopt=reposdir=/etc/yum.repos.d,"$work" --setopt=cachedir="$work/cache" \
-    --setopt=max_parallel_downloads=1 --setopt=install_weak_deps=False --setopt=gpgcheck=1 \
-    --disablerepo='*' --enablerepo=ol9_baseos_latest,ol9_appstream,fhb-pgdg16 \
-    install --downloadonly --downloaddir="$work/rpm" postgresql16-server pgvector_16
+for pkg in postgresql16{,-libs,-server}-16.16-1PGDG.rhel9.8.x86_64.rpm pgvector_16-0.8.7-2PGDG.rhel9.8.x86_64.rpm; do
+    curl -fsS --proto '=https' --connect-timeout 12 --max-time 120 --retry 2 "$repo/16/redhat/rhel-9-x86_64/$pkg" -o "$work/rpm/$pkg"
+done
 packages=("$work"/rpm/*.rpm)
 [[ -f ${packages[0]} ]] || fail 'no verified packages downloaded'
 for x in "${packages[@]}"; do
@@ -113,7 +102,7 @@ if (( selinux )); then
     semanage fcontext -a -t postgresql_db_t "$data(/.*)?"
     # EL9 commonly aliases /run to /var/run in SELinux's persistent file map.
     label_path=$socket
-    if semanage fcontext -l | grep -E '^/run[[:space:]]*=[[:space:]]*/var/run$' >/dev/null; then
+    if [[ -L /var/run && $(realpath /var/run) == /run ]]; then
         label_path="/var$socket"
     fi
     semanage fcontext -a -t postgresql_var_run_t "$label_path(/.*)?"

@@ -1,0 +1,29 @@
+[Unit]
+Description=Verify a PostgreSQL receipt backup with a private scratch restore
+After=fhb-brain-layer.service fhb-brain-db.service network-online.target
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=/opt/fhb-brain
+LoadCredential=github:/etc/fhb/github.env
+ExecStart=/opt/fhb-brain/venv/bin/python -B -s /opt/fhb-brain/pgcopy.py
+TimeoutStartSec=25min
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=full
+ProtectHome=true
+ReadOnlyPaths=/srv/fhb/keys/host-recovery
+InaccessiblePaths=-/srv/fhb/scheduler -/etc/credstore -/var/lib/fhb-brain/archive
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+LimitCORE=0
+TasksMax=36
+MemoryHigh=90M
+MemoryMax=160M
+Nice=16
+IOSchedulingClass=idle

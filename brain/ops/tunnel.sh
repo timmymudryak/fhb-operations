@@ -21,7 +21,7 @@ case "$1" in
  init)
     [[ $BRAIN_TUNNEL_ID =~ ^tunnel_[a-zA-Z0-9_-]{10,120}$ ]] || exit 78
     [[ ! -e $HOME/enrolled ]] || exit 73
-    "$client" init --sample sample_mcp_stdio_local --profile fhb-brain \
+    "$client" init --health-listen-addr 127.0.0.1:18796 --sample sample_mcp_stdio_local --profile fhb-brain \
          --tunnel-id "$BRAIN_TUNNEL_ID" --mcp-command "/bin/bash /opt/fhb-brain/ops/tunnel.sh reader"
     printf '%s\n' "$BRAIN_TUNNEL_ID" > "$HOME/enrolled"
     ;;
