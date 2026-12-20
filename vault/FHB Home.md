@@ -1,5 +1,7 @@
 # FHB operations
 
+[Open FHB private knowledge in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b275e7265988191a46f53aef3f1dedc) · Choose the app in a fresh chat. Give the full street, unit, city and state, then the job. Try “Prep my reduction call for [full address].” For a record check, ask “Find the latest recorded calls, texts and signed file references for [full address]. Flag what still needs checking.”
+
 [Raw files](FHB%20Operations/Reference/Raw%20files.md) · [Jobs by role](FHB%20Operations/Reference/Job%20directory.md) · [Original procedures](FHB%20Operations/Reference/Procedure%20library.md) · [Reports](FHB%20Operations/Operations%20desk.md)
 
 | What are you here to do? | Start here |

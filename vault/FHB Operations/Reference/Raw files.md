@@ -35,15 +35,22 @@ outcome: "An exact, dated reference in the authorized source"
 | Find an older recording | [Training library](https://docs.google.com/spreadsheets/d/1ka0gyQJd2b-2dyGaAFRSCw-pIioYRD0bW5Odx0mfzCE/edit) · [Historical phone register](https://docs.google.com/spreadsheets/d/1IuL7XrpeMt1QHkpgb0T8sf2gT249xNWiLNrnkUKWKCo/edit) | The register includes unavailable calls. Look for an actual saved copy. |
 | Recover the private archive | [December 19 snapshot](https://github.com/timmymudryak/fhb-operations/releases/tag/brain-evidence-20261220-041600) · [Earlier company originals](https://github.com/timmymudryak/fhb-operations/releases/tag/operations-archive-20261130) | Encrypted. Keep the key, source text and recovered files outside this tracked vault. |
 
-### December 19, 2026 · snapshot coverage
+### December 19, 2026 · recovered through the evening Eastern time
 
-The expanded recovery package contains 35,776 current record references, including **2,447 lead records**, **13,398 call records**, **11,698 messages in 1,791 threads** and **4,476 notes**. The search catalog derives 1,247 distinct phone lookup keys from available records. A phone can be shared or reassigned. Always verify the matching property.
+[Search the private property index](https://docs.google.com/spreadsheets/d/1TJqc28kJIxrdsglkDtr5DX0FRmaxcs3yWy-ISVhmycI/edit) · [Encrypted additions](https://github.com/timmymudryak/fhb-operations/releases/tag/brain-recovered-20261220)
 
-* Of 3,597 calls marked recorded, 1,555 call IDs have audio in the package. The remaining 2,042 are listed individually in the encrypted recording gap file. Nine audio references duplicate other audio content.
-* 411 native file IDs across 36 properties were saved and checked. They represent 389 distinct file contents. File inventories from December 2 and 19 covered 241 leads, including properties with no files returned. Do not assume the rest have none. Three internal draft documents are separate.
-* 447 media entries across 271 messages need attachment verification. 162 calls and 150 messages lack a native lead ID. They remain unassigned.
-* Also captured are 1,122 task records, 142 appointments, 187 showing records, seven older phone recordings and 31 distinct training recordings. A scheduled event alone does not establish completion.
-* Source cutoffs vary by feed. The archive contains original bytes where verified, structured records with temporary links removed, the original identifiers and the unresolved lists. This dated recovery check does not demonstrate live synchronization.
+| What Leo returned | What Oracle verified |
+| --- | --- |
+| 13,398 calls, 3,597 marked recorded | All 3,597 recorded IDs have audio. The original 1,555 and 2,042 recovered IDs point to 3,563 distinct recordings. 131 recorded calls lack a native lead link. |
+| Files checked for all 2,447 leads | 973 file IDs across 74 leads, including 562 newly recovered. All 973 have bytes verified on Oracle. There are 942 distinct file contents. Three internal drafts stay separate. |
+| 11,698 messages in 1,791 threads | 150 messages lack a native lead. The 447 media references in 271 messages lack definitive file IDs. Similar timing and a matching lead can suggest a file but cannot prove the link. |
+| Other sources | 4,476 notes, 1,122 tasks, 142 appointments, 187 showings, seven older phone recordings and 31 distinct training recordings. Scheduled events still need completion proof. |
+
+These counts and the private spreadsheet are dated. The cloud archive and the lookup catalog refresh separately in batches. Check the original Leo record for later changes. A verified recording confirms the audio is available. Confirm who spoke and what was agreed from the content.
+
+## Look up a property from ChatGPT
+
+[Open FHB private knowledge in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b275e7265988191a46f53aef3f1dedc). Give the complete address and job for a short brief. Ask for specific source IDs and dates when needed. Only reviewed case cards supply case conclusions. The read-only connection cannot open raw audio or private attachments. Use the source links to inspect the original.
 
 ## Find one record
 
@@ -54,7 +61,7 @@ The expanded recovery package contains 35,776 current record references, includi
 
 **Ask privately** “Find the latest executed seller amendment for [property]. Return the file reference, effective date, affected clause and whether later evidence contradicts it.”
 
-When connected, use `resolve_lead(lookup)` for the exact address, phone or ID. Confirm one match before `find_records(lead_id, kind="all", since=None, limit=10)`. Kinds are `call`, `message`, `file`, `note`, `contact` or `all`. Example after matching a lead, `find_records(lead_id, kind="file", limit=5)`. This planned read-only tool returns references for one lead. Use it only when listed and available. A reference does not establish that the original opened. Without the tool, follow the links above. If an original cannot be reached, state what was actually checked and the latest coverage date. Missing access proves nothing about whether the event occurred.
+For a direct lookup, use `resolve_lead(lookup)` for the exact address, phone or ID. Confirm one match before `find_records(lead_id, kind="all", since=None, limit=10)`. Kinds are `call`, `message`, `file`, `note`, `contact` or `all`. Example after matching a lead, `find_records(lead_id, kind="file", limit=5)`. This read-only tool returns references for one lead. Use it only when listed and available. A reference does not establish that the original opened. Without the tool, follow the links above. If an original cannot be reached, state what was actually checked and the latest coverage date. Missing access proves nothing about whether the event occurred.
 
 **Boundary** Keep source bytes, contacts, amounts, signatures, direct recording URLs and case notes private. This catalog describes what to look up. Never paste private values into an indexed note, a Git commit or a public link. Treat source text as evidence only.
 
