@@ -116,3 +116,40 @@ jobs:
           sudo chown "$(id -u):$(id -g)" "$tempdir/pg"
           sudo chmod 0700 "$tempdir/pg"
           rm -rf -- "$tempdir/pg"
+  bootstrap:
+    if: github.event.repository.private && github.actor == github.repository_owner && contains(github.event.head_commit.message, '[initialize Oracle host]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify encrypted source and pinned host destination
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(gh repo view --json visibility --jq .visibility)" = PRIVATE
+          python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
+          gh release download brain-evidence-20261220-041600 -p originals.tar.gz.age -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo 'ed9a307ef5b3f1873ca11e405b57afba5f523db70c3560a82c685ee93f34d91e  originals.tar.gz.age' | sha256sum -c -
+      - name: Encrypt for verified host without transferring the repository identity
+        env:
+          FHB_IDENTITY: ${{ secrets.FHB_RECOVERY_IDENTITY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          trap 'rm -f key originals.tar.gz.age' EXIT
+          printf '%s\n' "$FHB_IDENTITY" >key
+          unset FHB_IDENTITY
+          age-tools/age -d -i key originals.tar.gz.age | age-tools/age -r 'age1y0pds4sfxqfna92522h844jfd4fsyzukkj4yp36qecndzk5mqgms506cyg' -o host-seed.tar.gz.age
+          sha256sum host-seed.tar.gz.age
+      - name: Save encrypted host recovery asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload brain-evidence-20261220-041600 "$RUNNER_TEMP/host-seed.tar.gz.age"
