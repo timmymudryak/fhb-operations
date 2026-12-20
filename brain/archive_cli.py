@@ -216,7 +216,8 @@ def has_transcript(row):
             return any(has_text(value.get(key)) for key in ("text", "transcript", "segments", "utterances"))
         return False
     return any(has_text(row.get(key)) for key in (
-        "transcript", "transcription", "machine_transcript", "machineTranscript", "transcript_text", "transcriptText"
+        "transcript", "transcription", "machine_transcript", "machineTranscript", "transcript_text",
+        "transcriptText", "saved_transcript", "savedTranscript"
     ))
 
 

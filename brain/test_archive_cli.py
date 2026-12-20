@@ -73,7 +73,7 @@ class ArchiveCLI(unittest.TestCase):
 
     def test_links_transcript_and_formats(self):
         self.a.add("call",dict(id="call",hasRecording=True),self.t,lead_id=self.first)
-        self.a.add("recording",dict(id="call",machineTranscript={"segments":[{"text":"Recorded here"}]}),
+        self.a.add("recording",dict(id="call",saved_transcript={"segments":[{"text":"Recorded here"}]}),
                    self.t,lead_id=self.first,blob=b"ID3"+b"x"*530000)
         for name,body in (("pdf",b"%PDF-"),("jpg",b"\xff\xd8\xff"),("png",b"\x89PNG\r\n\x1a\n")):
             self.a.add("file",dict(id=name,filename="Actual "+name,url="omitted"),self.t,lead_id=self.first,blob=body)

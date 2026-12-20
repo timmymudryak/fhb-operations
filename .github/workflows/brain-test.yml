@@ -14,6 +14,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.3'
       - name: Isolated role, replay, workflow, evidence and stdio tests
         shell: bash
         run: |
@@ -32,6 +35,12 @@ jobs:
           for f in brain/ops/*.sh; do bash -n "$f"; done
           python -B -m unittest discover -s brain
           python -B brain/check_release.py synthetic
+          if [[ "$RUN_CLOCK" == true ]]; then
+            npm ci --prefix runtime --no-audit --no-fund --loglevel=error
+            python -B brain/check_clock.py
+          fi
+        env:
+          RUN_CLOCK: ${{ contains(github.event.head_commit.message, '[clock test]') }}
   restore:
     if: github.event.repository.private && github.actor == github.repository_owner && contains(github.event.head_commit.message, '[verify encrypted seed]')
     runs-on: ubuntu-24.04
