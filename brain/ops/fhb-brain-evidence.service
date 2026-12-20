@@ -1,4 +1,6 @@
 [Unit]
+Requires=fhb-brain-credentials.service
+After=fhb-brain-credentials.service
 Description=FHB read only Leo evidence collection
 After=network-online.target
 Wants=network-online.target
@@ -9,7 +11,7 @@ User=fhbingest
 Group=fhbingest
 WorkingDirectory=/opt/fhb-brain
 UMask=0077
-LoadCredential=leo-read:/srv/fhb/keys/leo-read
+LoadCredential=leo-read:/run/fhb-brain-credentials/leo-read
 ExecStart=/opt/fhb-brain/venv/bin/python -s -B /opt/fhb-brain/live_refresh.py
 TimeoutStartSec=172
 TimeoutStopSec=10

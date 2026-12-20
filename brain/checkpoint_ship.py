@@ -89,7 +89,7 @@ def process(parent,work):
         require(path==path.resolve() and path.stat().st_uid==0 and not path.stat().st_mode&0o022)
         require(re.fullmatch('age1[0-9a-z]{58}',path.read_text().strip()))
     require(COMPANY.read_text().strip()!=Path(OWNER).read_text().strip())
-    require(shutil.disk_usage(work).free>=4*GIB)
+    require(shutil.disk_usage(work).free>=3*GIB)
     key=user('fhbingest')
     tag='brain-layer-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+secrets.token_hex(4)
     launcher=[APP/'venv/bin/python','-s','-B',APP/'checkpoint.py']

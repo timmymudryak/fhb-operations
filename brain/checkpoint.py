@@ -81,7 +81,7 @@ def pack(root,inbox,parent,out):
             bytes_due=evidence.execute('SELECT coalesce(sum(length(bytes)),0) FROM objects WHERE rowid>?',(parent['objects'],)).fetchone()[0]
             full=evidence.execute('SELECT coalesce(sum(length(content)),0) FROM seen WHERE rowid>?',(parent['seen'],)).fetchone()[0]
             check(bytes_due<=512*1024**2 and full<=165*1024**2)
-            check(shutil.disk_usage(out.parent).free>=4*1024**3)
+            check(shutil.disk_usage(out.parent).free>=3*1024**3)
         db.execute('PRAGMA trusted_schema=OFF')
         db.execute('ATTACH DATABASE ? AS prior',(source.as_uri()+'?mode=ro',))
         db.executescript('''

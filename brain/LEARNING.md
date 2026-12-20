@@ -1,6 +1,6 @@
 # Automatic refresh and reviewed corrections
 
-After activation, the Oracle n8n scheduler asks the private ingestion service to refresh every 15 minutes. The code here does not subscribe to ChatGPT conversations. A confirmed preference must reach an approved server source before another chat can retrieve it. Editing the reviewed vault or recording a sourced decision once is sufficient. No person needs to repeat that instruction on each deal.
+The Oracle n8n scheduler asks the private ingestion service to refresh every 15 minutes. The code here does not subscribe to ChatGPT conversations. A confirmed preference must reach an approved server source before another chat can retrieve it. Editing the reviewed vault or recording a sourced decision once is sufficient. No person needs to repeat that instruction on each deal.
 
 ## Sources and trust
 

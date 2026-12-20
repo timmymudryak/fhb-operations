@@ -6,8 +6,8 @@
 
 | Need | Entry point |
 | --- | --- |
-| Find the playbook by the job | [FHB home](../vault/FHB%20Home.md) |
-| Confirm the available recordings, files and gaps | [Raw files](../vault/FHB%20Operations/Reference/Raw%20files.md) |
+| Find the playbook by the job | [FHB home](https://github.com/timmymudryak/fhb-operations/blob/main/vault/FHB%20Home.md) |
+| Confirm the available recordings, files and gaps | [Raw files](https://github.com/timmymudryak/fhb-operations/blob/main/vault/FHB%20Operations/Reference/Raw%20files.md) |
 | Recover one property or thread into a separate, access-controlled Obsidian vault | [Private evidence export](ARCHIVE.md) |
 | Get the reviewed rules and one property in a compact response | [Private lookup service](reader.py) |
 | Review what the automatic source reader will and will not collect | [Collection boundaries](COLLECTOR.md) |
@@ -19,8 +19,12 @@
 1. The reviewed vault contains business procedures, dated decisions, source links and examples. The historical Nucleus reference index is for discovery. Look up the current facts separately.
 2. The private archive keeps structured, dated records and exact stored bytes. It groups by native lead, file, conversation and call IDs. One identical binary can support several legitimate source records. A recording flag means the source indicated availability. A verified binary is a separate result. The archive distinguishes earlier machine transcripts from native text, expense assumptions from money received and drafts from signed documents.
 3. PostgreSQL holds reviewed guidance and limited case cards. The reader ranks English full-text matches with deterministic lexical vectors. It does not call an embedding provider. The case itself can enter a response only on an exact deal match. The separate read-only catalog contains pointers, addresses, dates and phone search digests. Treat it as confidential. It cannot open raw files.
-4. The n8n clock submits one bodyless refresh every quarter hour. The service consumes reviewed vault changes, trusted corrections and staged case cards. The optional native collector is off by default. An approved source must change for a new instruction to persist. There is no passive access to conversations.
+4. The n8n clock submits one bodyless refresh every quarter hour. The service consumes reviewed vault changes, trusted corrections and staged case cards. The native Leo collector is separate. Its five-minute system timer runs a rotating queue. Keep inline collection off in n8n. An approved source must change for a new instruction to persist. There is no passive access to conversations.
 5. A private tunnel serves four read-only tools to the authorized workspace. There is no stage, messaging, mutation, unrestricted file, or SQL interface. A workspace association is an access boundary. Never add an organization or workspace unless all authorized app users can see business case summaries. Keep access private to Tim until verified.
+
+## Production layout
+
+The personal read-only connection uses an outbound tunnel. Select FHB private knowledge, then give a full property address and a task. The app can look up property keys, approved guidance, reviewed briefs and evidence IDs. It cannot read the recording bytes, access arbitrary attachments, or assume a briefing exists for each address. See [recovery, schedules and evidence checks](RECOVERY.md). The vault on main is authoritative. This release branch tracks the cloud runtime separately.
 
 ## Restore the seed
 

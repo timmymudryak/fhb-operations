@@ -223,7 +223,19 @@ class Collector:
             lid = binding(row, item if lane=="lead" else None)
             if not lid or not item:
                 self.hold(lane, lid, item, "missing_native_lead_or_item_id")
+                # A native text can exist without a property. Keep only an
+                # explicitly null association in the private archive. Never
+                # infer one from the sender, thread or another message.
+                if lane == "message" and item:
+                    links = [row[k] for k in ("lead_id", "leadId") if k in row]
+                    if links and all(link is None for link in links):
+                        saved = self.archive.add(lane, scrub(row), stamp, lead_id=None)
+                        self.stats["added" if saved else "duplicates"] += 1
                 continue
+            if lane == "message":
+                # Preserve the original unassigned revision even after Leo
+                # supplies a verified binding for this exact message ID.
+                self.resolve(lane, "", item)
             if lane=="lead":
                 # Do not let a summary replace the full profile.
                 if self.changed("discovery:"+lid, scrub(row)):

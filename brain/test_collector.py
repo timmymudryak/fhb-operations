@@ -79,6 +79,37 @@ class TestCollector(unittest.TestCase):
         self.assertFalse({"lead","message","file","showing","contact"} & set(self.archive.verify()))
         self.build_opener.assert_not_called()
 
+    def test_explicitly_unassigned_text_is_private_and_replay_safe(self):
+        rows = self.pages["leo_messages_list"]["messages"]
+        rows.extend([dict(rows[0], id=B, leadId=None),
+                     dict(id=C, lead_id=None, conversationId=F, body="unassigned"),
+                     dict(id=F, lead_id=None, leadId=None, conversationId=F)])
+        self.assertEqual(self.batch()["open_holds"], 3)
+        self.assertEqual(self.batch()["added"], 0)
+        def archived():
+            return self.archive.db.execute(
+                "SELECT rid,lead,content FROM seen WHERE kind='message' AND lead='' ORDER BY rid"
+            ).fetchall()
+        originals = archived()
+        self.assertEqual([r[0] for r in originals], sorted((B,C,F)))
+        self.assertEqual(json.loads(originals[-1][2])["body"], "safe [link omitted]")
+        self.assertNotIn(b"password", originals[-1][2])
+        projection = self.state / "locator.sqlite"
+        self.archive.publish(projection)
+        self.assertEqual([r["rid"] for r in raw.Catalog(projection).records(L, "message")], [T])
+        rows[1]["leadId"] = L
+        self.assertEqual(self.batch()["open_holds"], 2)
+        self.assertEqual(archived(), originals)
+        self.archive.publish(projection)
+        self.assertEqual({r["rid"] for r in raw.Catalog(projection).records(L, "message")}, {T,B})
+
+    def test_bad_message_identity_is_not_an_unassigned_text(self):
+        self.pages["leo_messages_list"]["messages"] = [
+            dict(id=B), dict(id=C, lead_id=""), dict(id=T, leadId=None, lead_id=L),
+            dict(id="invalid", lead_id=None), dict(id=F, leadId="malformed")]
+        self.assertEqual(self.batch()["open_holds"], 5)
+        self.assertNotIn("message", self.archive.verify())
+
     def test_failed_page_replays(self):
         self.batch(1)
         with patch.object(self.archive,"add",side_effect=ValueError("example secret")):

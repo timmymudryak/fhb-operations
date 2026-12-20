@@ -1,4 +1,6 @@
 [Unit]
+Requires=fhb-brain-credentials.service
+After=fhb-brain-credentials.service
 Description=Seal, retrieve and validate Oracle private evidence increments
 Wants=network-online.target
 After=network-online.target
@@ -7,7 +9,7 @@ Type=oneshot
 UMask=0077
 WorkingDirectory=/opt/fhb-brain
 LoadCredential=github:/etc/fhb/github.env
-LoadCredential=host:/srv/fhb/keys/host-recovery
+LoadCredential=host:/run/fhb-brain-credentials/host-recovery
 ExecStart=/opt/fhb-brain/venv/bin/python -B -s /opt/fhb-brain/checkpoint_ship.py
 TimeoutStartSec=45min
 PrivateTmp=true
