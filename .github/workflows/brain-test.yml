@@ -49,6 +49,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Prepare isolated database client for recovery check
+        run: |
+          python3 -m venv "$RUNNER_TEMP/drill"
+          "$RUNNER_TEMP/drill/bin/python" -m pip install --only-binary=:all: 'psycopg[binary]==3.3.10'
+          docker pull pgvector/pgvector:pg16
       - name: Download approved private ciphertext
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,9 +63,9 @@ jobs:
           [[ "$(gh repo view --json visibility --jq .visibility)" == PRIVATE ]]
           python3 scripts/install_age.py "$RUNNER_TEMP/age-tools"
           mkdir "$RUNNER_TEMP/staged"
-          gh release download brain-evidence-20261220-040053 -p originals.tar.gz.age -D "$RUNNER_TEMP/staged"
+          gh release download brain-evidence-20261220-041600 -p originals.tar.gz.age -D "$RUNNER_TEMP/staged"
           cd "$RUNNER_TEMP/staged"
-          echo 'd32fdb553fac49f24b1b3bd6310432b12edced5ae208ebd06ecb5a5ad5c5883e  originals.tar.gz.age' | sha256sum -c -
+          echo 'ed9a307ef5b3f1873ca11e405b57afba5f523db70c3560a82c685ee93f34d91e  originals.tar.gz.age' | sha256sum -c -
       - name: Check the private archive without exporting any data
         env:
           FHB_IDENTITY: ${{ secrets.FHB_RECOVERY_IDENTITY }}
@@ -84,3 +89,28 @@ jobs:
           if not review.get('files') or review['records']<=0:raise ValueError('incomplete case')
           print('Private restored case export',review['records'],'rows and',review['files'],'file references.')
           PY
+          # The recovery identity has been removed. The DB gets no network, keys,
+          # host files, inbound port, or evidence archive, only a Unix socket.
+          name="verify-read-$GITHUB_RUN_ID"
+          mkdir -m 0700 "$tempdir/pg"
+          trap 'docker rm -fv "$name" >/dev/null 2>&1 || true; rm -rf -- "$tempdir"' EXIT
+          sudo chown 999:999 "$tempdir/pg"
+          sudo chmod 0755 "$tempdir/pg"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          docker run -d --name "$name" --network none --mount "type=bind,src=$tempdir/pg,dst=/var/run/postgresql" \
+            -e POSTGRES_PASSWORD="$password" pgvector/pgvector:pg16 postgres -c listen_addresses= -c unix_socket_permissions=0777
+          for i in $(seq 1 60); do
+            docker exec "$name" sh -c 'pg_isready -q -U postgres && test "$(cat /proc/1/comm)" = postgres' && break
+            sleep 1
+          done
+          export BRAIN_TEST_DSN="host=$tempdir/pg dbname=postgres user=postgres password=$password"
+          "$RUNNER_TEMP/drill/bin/python" -B - <<'PY'
+          import os,psycopg
+          from pathlib import Path
+          with psycopg.connect(os.environ["BRAIN_TEST_DSN"],autocommit=True) as c:
+              c.execute(Path("brain/schema.sql").read_text())
+          PY
+          "$RUNNER_TEMP/drill/bin/python" -B brain/check_release.py test-restored-copy --root "$tempdir/restored" 2>"$tempdir/diagnostics" || { echo "Isolated retrieval drill failed"; exit 1; }
+          docker rm -fv "$name"
+          sudo rmdir "$tempdir/pg" || true

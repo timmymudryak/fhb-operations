@@ -1,0 +1,49 @@
+[Unit]
+Description=Private FHB playbook and single-deal lookups
+After=network-online.target fhb-brain-db.service
+Wants=network-online.target
+Requires=fhb-brain-db.service
+ConditionPathExists=/var/lib/fhb-brain/catalog/index.sqlite
+ConditionPathExists=/etc/credstore/fhb-brain-link
+ConditionPathExists=/etc/fhb/brain-link.env
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=fhbread
+Group=fhbread
+SupplementaryGroups=fhbbrdb
+UMask=0077
+WorkingDirectory=/opt/fhb-brain
+StateDirectory=fhb-brain-link
+StateDirectoryMode=0700
+LoadCredential=control-key:/etc/credstore/fhb-brain-link
+EnvironmentFile=/etc/fhb/brain-reader.env
+EnvironmentFile=/etc/fhb/brain-link.env
+ExecStart=/bin/bash /opt/fhb-brain/ops/tunnel.sh run
+Restart=on-failure
+RestartSec=30
+TasksMax=36
+MemoryHigh=112M
+MemoryMax=192M
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadOnlyPaths=/var/lib/fhb-brain/catalog
+InaccessiblePaths=-/var/lib/fhb-brain/archive -/var/lib/fhb-brain-db -/srv/fhb -/etc/fhb -/etc/credstore
+CapabilityBoundingSet=
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target
