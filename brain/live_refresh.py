@@ -37,6 +37,16 @@ def exclusive(state):
         yield
 
 
+@contextmanager
+def index_guard(state):
+    # Never enter a write batch while the catalog holds a long read transaction.
+    # A concurrent manual refresh must leave the last complete catalog in place.
+    # Only the oneshot collector may wait, bounded by its systemd deadline.
+    with os.fdopen(os.open(state/'refresh.lock',os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600),'r+b') as handle:
+        fcntl.flock(handle,fcntl.LOCK_EX)
+        yield
+
+
 def reader():
     # Keep executable inputs in the reviewed, root-owned release.
     import leo_http
@@ -57,7 +67,7 @@ def run(root,read,audio,*,pages=36,calls=2,blobs=6):
     require(evidence.is_file() and not evidence.is_symlink() and evidence.stat().st_uid==os.geteuid())
     require(shutil.disk_usage(root).free>=4*1024**3)
     receipt={'started':raw.iso(),'ok':False}
-    with exclusive(state),closing(raw.Archive(root/'raw')) as a:
+    with index_guard(state),exclusive(state),closing(raw.Archive(root/'raw')) as a:
         require(a.db.execute("SELECT 1 FROM seen WHERE kind='lead' LIMIT 1").fetchone())
         # Stop before an outage can exhaust the free volume or GitHub asset capacity.
         if root==ROOT:

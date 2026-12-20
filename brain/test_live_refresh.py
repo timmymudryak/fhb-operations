@@ -50,6 +50,16 @@ class LiveTest(unittest.TestCase):
             return {'pages':2,'missing_audio':3,'secret':'never print'}
         return live_refresh.run(self.root,lambda key,args:self.pages[key],audio)
 
+    def test_shared_refresh_guard(self):
+        import fcntl
+        state=self.root/'state'
+        with live_refresh.index_guard(state):
+            with (state/'refresh.lock').open('rb') as other:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(other,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        with (state/'refresh.lock').open('rb') as other:
+            fcntl.flock(other,fcntl.LOCK_EX|fcntl.LOCK_NB)
+
     def test_retry_and_redaction(self):
         one=self.invoke(True)
         self.assertFalse(one['ok'])
