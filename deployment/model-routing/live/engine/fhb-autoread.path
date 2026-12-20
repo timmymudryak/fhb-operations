@@ -1,0 +1,8 @@
+[Unit]
+Description=FHB private exception brief after an existing Oracle or n8n observation
+ConditionPathExists=!/opt/fhb-auto-route/OFF
+[Path]
+PathChanged=/var/lib/fhb-model-route/ledger.sqlite
+Unit=fhb-autoread.service
+[Install]
+WantedBy=multi-user.target

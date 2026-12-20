@@ -1,0 +1,8 @@
+{
+ "version":"2026.12.20.2",
+ "mode":"read-only",
+ "policy":"9e6d5707d05899caeae005e8f978d2c6b866233d4da5929afe24cefbe0cc740b",
+ "calibration":"cbde36612c4ad275073637c7a6ed8566926e61e42a7aeed32261a6c9f54e4f4c",
+ "routes":{"extraction":"read","draft_field":"work","classification":"work","code":"work","underwriting":"work","complex_title":"complex","complex_architecture":"complex","monitor":"local","hold":"hold"},
+ "fallback":{"read":"work","work":"complex"},"max_attempts":2,"actions":false
+}

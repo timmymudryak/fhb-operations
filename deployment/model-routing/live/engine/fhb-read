@@ -1,0 +1,6 @@
+#!/bin/bash
+set -euo pipefail
+[[ $# == 0 && "$EUID" == 0 && ! -e /opt/fhb-auto-route/OFF ]]
+cd /opt/fhb-auto-route/r1
+sha256sum -c --status SHA256SUMS
+exec /usr/bin/systemd-run --unit=fhb-draft-$(date +%s)-$$ --quiet --wait --pipe --collect -p DynamicUser=yes -p User=fhbautoread -p StateDirectory=fhb-autoread -p StateDirectoryMode=0700 -p UMask=0077 -p LoadCredential=responses:/etc/credstore/fhb-routing-responses -p NoNewPrivileges=yes -p ProtectSystem=strict -p PrivateTmp=yes -p PrivateDevices=yes -p ProtectHome=yes -p ProtectProc=invisible -p MemoryMax=66M -p RuntimeMaxSec=160 -p LimitCORE=0 -p TasksMax=6 -p InaccessiblePaths=-/srv/fhb -p InaccessiblePaths=-/var/lib/fhb-brain -p InaccessiblePaths=-/etc/credstore -p InaccessiblePaths=-/etc/fhb /usr/bin/python3 -IBu /opt/fhb-auto-route/r1/auto.py draft

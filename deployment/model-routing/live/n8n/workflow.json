@@ -1,0 +1,6 @@
+[{"id":"FHBIsoIntent002","name":"FHB isolated offline intent checks","active":false,
+ "nodes":[
+ {"id":"241893cb-525b-4ea5-b48e-aa4546f90d79","name":"Start isolated test","type":"n8n-nodes-base.manualTrigger","typeVersion":1,"position":[0,0],"parameters":{}},
+ {"id":"71014ea2-c6bc-4dc0-96bc-cabfd966740a","name":"Select seven routes","type":"CUSTOM.fhbIntentRead","typeVersion":1,"position":[260,0],"parameters":{}}],
+ "connections":{"Start isolated test":{"main":[[{"node":"Select seven routes","type":"main","index":0}]]}},
+ "settings":{"executionOrder":"v1","saveDataSuccessExecution":"all","saveDataErrorExecution":"all","saveManualExecutions":true,"executionTimeout":45}}]
