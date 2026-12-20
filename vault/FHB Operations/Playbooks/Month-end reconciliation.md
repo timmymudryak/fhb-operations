@@ -1,6 +1,11 @@
 ---
 owner_role: "Bookkeeping and owners"
 outcome: "A period whose totals trace to bank and settlement evidence"
+kind: "playbook"
+area: "Finance"
+status: "reference"
+tags: ["fhb/playbook", "area/finance"]
+aliases: ["What did we actually earn", "Reconcile owner draws"]
 ---
 
 # Month-end reconciliation
@@ -18,3 +23,5 @@ Open [[Finance and closing controls]] for the saved financial basis, quarterly f
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#month-end-reconciliation) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/finance.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Month-end%20reconciliation.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

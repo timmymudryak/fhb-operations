@@ -1,6 +1,11 @@
 ---
 owner_role: "Record owner"
 outcome: "Definitions, source and timing for each record"
+kind: "reference"
+area: "Systems"
+status: "reference"
+tags: ["fhb/reference", "area/systems"]
+aliases: ["What does this field mean"]
 ---
 
 # FHB data dictionary

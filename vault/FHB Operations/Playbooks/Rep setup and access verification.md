@@ -1,6 +1,11 @@
 ---
 owner_role: "Assigned onboarding manager"
 outcome: "Rep can use the assigned tools and the manager has checked the evidence"
+kind: "playbook"
+area: "Team"
+status: "reference"
+tags: ["fhb/playbook", "area/team"]
+aliases: ["Get a rep started", "Onboarding permissions"]
 ---
 
 # Rep setup and access verification
@@ -18,3 +23,5 @@ The assigned manager owns access setup. The rep owns the access test in Nucleus.
 The original “New Rep Management Setup” document was deleted in Nucleus on October 6. This is the current setup procedure for the replacement. The source training assignment keeps its original document ID and recorded completion.
 
 [Open Nucleus training](http://127.0.0.1:5797/onboarding) · [[Leo is the operating record]] · [[Tasks and handoffs]]
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

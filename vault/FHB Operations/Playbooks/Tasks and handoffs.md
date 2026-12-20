@@ -1,6 +1,11 @@
 ---
 owner_role: "Assigned task owner"
 outcome: "One action with an owner and deadline"
+kind: "playbook"
+area: "Operations"
+status: "reference"
+tags: ["fhb/playbook", "area/operations"]
+aliases: ["Which reminders are actually overdue", "Already done or still open"]
 ---
 
 # Tasks and handoffs
@@ -23,3 +28,5 @@ A usable task tells one person **what to obtain or do, for which file, by when, 
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#tasks-and-handoffs) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/tasks.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Tasks%20and%20handoffs.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

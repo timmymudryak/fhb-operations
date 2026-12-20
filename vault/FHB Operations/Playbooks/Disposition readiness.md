@@ -1,9 +1,16 @@
 ---
 owner_role: "Cris Santos"
 outcome: "A property that can be marketed with documented authority and access"
+kind: "playbook"
+area: "Dispositions"
+status: "reference"
+tags: ["fhb/playbook", "area/dispositions"]
+aliases: ["Cris welcome call and intake", "Photos CMA showings and listing"]
 ---
 
 # Disposition readiness
+
+For a change to the seller purchase price, use [Reduction calls](Reduction%20calls.md). [Showings and milestone proof](../Reference/Evidence/Events%20and%20deadlines.md) covers visits and reschedules.
 
 Start with the right property and the seller agreement, including any amendment that changes price, access or the exit. Cris Santos owns all dispositions and seller welcome calls. Record the native TC separately and keep the next action with its actual actor. An unanswered access request or unconfirmed visit leaves the relevant access restriction in force.
 
@@ -21,3 +28,5 @@ Buyer-facing disposition marketing omits ARV, repair costs and asking price. Ask
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#disposition-readiness) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Disposition%20readiness.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

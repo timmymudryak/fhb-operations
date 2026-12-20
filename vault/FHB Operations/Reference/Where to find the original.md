@@ -1,9 +1,16 @@
 ---
 owner_role: "Record owner"
 outcome: "Original evidence and date located"
+kind: "reference"
+area: "Evidence"
+status: "reference"
+tags: ["fhb/reference", "area/evidence"]
+aliases: ["Which source supports this"]
 ---
 
 # Where to find the original
+
+[Search the raw evidence by type](Raw%20files.md). Leo holds current operations. Exclude retired workspaces and their exports unless the owner explicitly requests a historical review.
 
 | Question | First place to look | What to capture |
 | --- | --- | --- |

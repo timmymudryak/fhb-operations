@@ -1,6 +1,11 @@
 ---
 owner_role: "Cris Santos for dispositions; Tim when he elects to intervene"
 outcome: "A decision with a source and next action"
+kind: "playbook"
+area: "Operations"
+status: "reference"
+tags: ["fhb/playbook", "area/operations"]
+aliases: ["Does this need Tim or Cris", "Escalate a blocker"]
 ---
 
 # Owner decisions
@@ -36,3 +41,5 @@ If a reviewed task changes owner, wording or due time, reopen the Leo file befor
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#owner-decisions) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Owner%20decisions.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

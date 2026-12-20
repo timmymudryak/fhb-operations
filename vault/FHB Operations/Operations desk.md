@@ -2,7 +2,9 @@
 
 [Open the company records in Google Drive](https://docs.google.com/document/d/1e-IdOAAjUnfalZujSHjspABvrNAgCJJsoWuUxQPg7sc/edit). Find a property, recording, operating decision, original instruction or recovery file from any device.
 
-[Refresh operations](../../outputs/FHB%20Operations%20Studio/Refresh%20operations.command) · [New internal handoff](../../outputs/FHB%20Operations%20Studio/New%20handoff.command) · [Refresh handoffs](../../outputs/FHB%20Operations%20Studio/Refresh%20handoffs.command) · [Draft from playbooks](../../outputs/FHB%20Operations%20Studio/Draft%20from%20playbooks.command)
+[Home](../FHB%20Home.md) · [Jobs by role](Reference/Job%20directory.md) · [Raw files](Reference/Raw%20files.md) · [Active rules](Reference/How%20rules%20change.md)
+
+Read the capture date on each report. Private report links below open in the full vault. From GitHub, use the [hosted operations desk](https://github.com/timmymudryak/fhb-operations/blob/main/docs/desk.md), [cloud recovery history](https://github.com/timmymudryak/fhb-operations/actions/workflows/recovery.yml) or the company records above. A successful backup verifies recovery, not a CRM save.
 
 ## What needs attention?
 
@@ -23,15 +25,21 @@
 | Where are the complete SOPs, edited versions and scripts? | [[Nucleus knowledge library]] |
 | Did the Base44 records, fields and training resources transfer? | [[Nucleus source reconciliation]] |
 
+## Desktop archive
+
+The original local commands, editor addresses and instructions below are retained for recovery. For hosted work start with the [Oracle guide](https://github.com/timmymudryak/fhb-operations/blob/main/deployment/oracle/cloud-editors.md).
+
+[Refresh operations](../../outputs/FHB%20Operations%20Studio/Refresh%20operations.command) · [New internal handoff](../../outputs/FHB%20Operations%20Studio/New%20handoff.command) · [Refresh handoffs](../../outputs/FHB%20Operations%20Studio/Refresh%20handoffs.command) · [Draft from playbooks](../../outputs/FHB%20Operations%20Studio/Draft%20from%20playbooks.command)
+
 **Refresh operations** reads the live Leo open-task queue and transaction desk through the Mac’s existing authorized connection, reads the local finance and marketing foundation, and publishes six reports. A failed Leo read uses the last complete capture if available. Check its time and read mode in the source report. A new run does not update a bank reconciliation or re-evaluate a previously reviewed owner decision.
 
-## Work with the playbook
+### Legacy drafting and handoffs
 
 Edit [[AI work request]], run **Draft from playbooks**, and open [[Local AI draft]]. Use [[Using the local AI desk]] for examples. The local model receives only the question and selected excerpts.
 
 For an internal handoff, choose **New internal handoff**, fill in the Obsidian properties, then refresh handoffs. Review the original notes in [[Governance and intake.base#Handoffs]]. The register separates examples and closed work.
 
-## In n8n
+### Local n8n editor links
 
 | Workflow | Open the editor |
 | --- | --- |
@@ -51,6 +59,6 @@ The editor runs on this Mac. The vault actions also work when the editor is clos
 
 [[Morning operations review]] · [[Operations maintenance]] · [[FHB Home]]
 
-## GitHub
+### Desktop change history
 
 [Source library](https://github.com/timmymudryak/fhb-operations/tree/main/sources) · [Change history](https://github.com/timmymudryak/fhb-operations/commits/main) · [Encrypted checkpoints](https://github.com/timmymudryak/fhb-operations/releases) · [Save changes to GitHub](../../outputs/FHB%20Operations%20Studio/Save%20changes%20to%20GitHub.command)

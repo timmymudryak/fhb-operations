@@ -1,6 +1,11 @@
 ---
 owner_role: "Transaction coordinator"
 outcome: "A documented title condition with one owner and a checkpoint"
+kind: "playbook"
+area: "Transactions"
+status: "reference"
+tags: ["fhb/playbook", "area/transactions"]
+aliases: ["Find a current payoff", "Verify signatures and authority"]
 ---
 
 # Title conditions and signature checks
@@ -20,3 +25,5 @@ Notify the appropriate decision-maker when written terms change net proceeds or 
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#title-conditions-and-signature-checks) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Title%20conditions%20and%20signature%20checks.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

@@ -1,6 +1,11 @@
 ---
 owner_role: "Tim and Cris"
 outcome: "Role and current assignment identified"
+kind: "reference"
+area: "Team"
+status: "reference"
+tags: ["fhb/reference", "area/team"]
+aliases: ["Who handles the welcome call"]
 ---
 
 # Who owns what

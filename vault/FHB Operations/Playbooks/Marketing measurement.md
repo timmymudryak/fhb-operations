@@ -1,6 +1,11 @@
 ---
 owner_role: "Marketing and bookkeeping"
 outcome: "Comparable acquisition costs and attribution windows"
+kind: "playbook"
+area: "Marketing"
+status: "reference"
+tags: ["fhb/playbook", "area/marketing"]
+aliases: ["Which lead sources paid us", "Cost per funded deal"]
 ---
 
 # Marketing measurement
@@ -21,3 +26,5 @@ Review the exception on its evidence. An uncertain identity or protected contrac
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#marketing-measurement) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/marketing.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Marketing%20measurement.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

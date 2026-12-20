@@ -1,6 +1,11 @@
 ---
 owner_role: "Owner of the source record"
 outcome: "A correction with a before-state, evidence and verified result"
+kind: "playbook"
+area: "Team"
+status: "reference"
+tags: ["fhb/playbook", "area/team"]
+aliases: ["Resolve conflicting values", "Fix bad CRM data"]
 ---
 
 # Data corrections and source changes
@@ -22,3 +27,5 @@ After an authorized change, re-read the source, record the outcome, and refresh 
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#data-corrections-and-source-changes) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/health.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Data%20corrections%20and%20source%20changes.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

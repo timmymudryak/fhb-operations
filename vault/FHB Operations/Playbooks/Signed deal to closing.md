@@ -1,6 +1,11 @@
 ---
 owner_role: "Acquisitions, dispositions and TC"
 outcome: "A documented handoff through closing"
+kind: "playbook"
+area: "Transactions"
+status: "reference"
+tags: ["fhb/playbook", "area/transactions"]
+aliases: ["What is holding up closing", "TC milestones and contract dates"]
 ---
 
 # Signed deal to closing
@@ -33,3 +38,5 @@ The refresh compares the property, assignments, open and completed tasks, notes,
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#signed-deal-to-closing) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/deals.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Signed%20deal%20to%20closing.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

@@ -1,0 +1,76 @@
+filters:
+  and:
+    - 'file.ext == "md"'
+    - 'file.inFolder("FHB Operations")'
+properties:
+  file.name:
+    displayName: Open page
+  area:
+    displayName: Business area
+  owner_role:
+    displayName: Who handles it
+  outcome:
+    displayName: What you get
+  source_fields:
+    displayName: Evidence to check
+  basis:
+    displayName: Original direction
+views:
+  - type: table
+    name: By job
+    filters:
+      and:
+        - 'kind == "playbook" && status != "legacy"'
+    order:
+      - file.name
+      - area
+      - owner_role
+      - outcome
+  - type: table
+    name: Raw evidence
+    filters:
+      and:
+        - 'kind == "evidence"'
+    order:
+      - file.name
+      - outcome
+      - source_fields
+  - type: table
+    name: Owner decisions
+    filters:
+      and:
+        - 'kind == "decision" && status == "confirmed"'
+    order:
+      - file.name
+      - area
+      - basis
+      - rule_id
+  - type: table
+    name: How to start
+    filters:
+      and:
+        - 'kind == "guide" || kind == "index"'
+    order:
+      - file.name
+      - area
+      - outcome
+  - type: table
+    name: Check before using
+    filters:
+      and:
+        - 'status == "pending" || status == "draft" || status == "superseded" || status == "legacy"'
+    order:
+      - file.name
+      - area
+      - status
+      - basis
+  - type: table
+    name: Worked examples
+    filters:
+      and:
+        - 'status == "example"'
+    order:
+      - file.name
+      - area
+      - basis
+      - outcome

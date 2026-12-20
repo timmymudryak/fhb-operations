@@ -1,9 +1,16 @@
 ---
 owner_role: "Author of the request"
 outcome: "A draft with source quotations that can be checked"
+kind: "playbook"
+area: "Team"
+status: "legacy"
+tags: ["fhb/playbook", "area/team"]
+aliases: ["Legacy drafting setup", "Desktop AI prototype"]
 ---
 
 # Using the local AI desk
+
+**Historical desktop instructions.** This is a preserved example, outside the cloud workflow. [Current cloud editing and recovery](https://github.com/timmymudryak/fhb-operations/blob/main/deployment/oracle/cloud-editors.md).
 
 Open [[AI work request]]. Set **source_one** and optionally **source_two** to exact note titles from Playbooks or Reference. Write the question below the request marker. Choose **Draft from playbooks** in [[Operations desk]], then open [[Local AI draft]].
 
@@ -18,3 +25,5 @@ For a durable decision, copy the verified result into the right playbook or a [[
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#using-the-local-ai-desk) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/ai.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Using%20the%20local%20AI%20desk.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

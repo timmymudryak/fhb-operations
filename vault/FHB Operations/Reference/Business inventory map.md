@@ -1,6 +1,11 @@
 ---
 owner_role: "Tim and Cris"
 outcome: "Trace each business handoff to its source, owner, date and evidence"
+kind: "reference"
+area: "Operations"
+status: "reference"
+tags: ["fhb/reference", "area/operations"]
+aliases: ["How a lead becomes cash"]
 ---
 
 # Business inventory map

@@ -1,9 +1,16 @@
 ---
 owner_role: "Tim and Cris"
 outcome: "A short list of decisions and dated next actions"
+kind: "playbook"
+area: "Operations"
+status: "reference"
+tags: ["fhb/playbook", "area/operations"]
+aliases: ["What changed since yesterday", "Daily briefing"]
 ---
 
 # Morning operations review
+
+**Start with the dated cloud report.** Confirm the last successful capture before treating any snapshot as current. A manual desktop refresh is optional.
 
 1. Open [[Operations desk]] and refresh. Read [[Source coverage and freshness]] first if the timestamps look old. The finance and marketing windows have their own cutoffs.
 2. Read [[Internal handoff register]] for items explicitly assigned to an owner for decision. Use the source in the original handoff to check whether the decision is still needed.
@@ -16,3 +23,5 @@ outcome: "A short list of decisions and dated next actions"
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#morning-operations-review) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/health.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Morning%20operations%20review.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

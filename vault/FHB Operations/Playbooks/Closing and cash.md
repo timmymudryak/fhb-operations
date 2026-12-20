@@ -1,6 +1,11 @@
 ---
 owner_role: "Transaction coordination and bookkeeping"
 outcome: "Settlement and cash matched to the correct deal"
+kind: "playbook"
+area: "Finance"
+status: "reference"
+tags: ["fhb/playbook", "area/finance"]
+aliases: ["Did this deal fund", "Match the wire to settlement"]
 ---
 
 # Closing and cash
@@ -24,3 +29,5 @@ Owner distributions appear below profit, split by actual recipient. Use the sour
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#closing-and-cash) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/finance.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Closing%20and%20cash.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

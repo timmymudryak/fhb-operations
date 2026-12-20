@@ -1,9 +1,16 @@
 ---
 owner_role: "Operations"
 outcome: "Repeatable local runs with source timestamps and recoverable edits"
+kind: "reference"
+area: "Systems"
+status: "legacy"
+tags: ["fhb/reference", "area/systems"]
+aliases: ["Original desktop maintenance"]
 ---
 
 # Operations maintenance
+
+**Desktop archive.** [Cloud editing and recovery](https://github.com/timmymudryak/fhb-operations/blob/main/deployment/oracle/cloud-editors.md) describes the separate hosted path.
 
 | Routine | What actually happens |
 | --- | --- |

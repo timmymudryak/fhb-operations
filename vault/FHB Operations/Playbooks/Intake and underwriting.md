@@ -1,6 +1,11 @@
 ---
 owner_role: "Acquisitions and underwriting"
 outcome: "Traceable offer, follow-up or pass"
+kind: "playbook"
+area: "Acquisitions"
+status: "reference"
+tags: ["fhb/playbook", "area/acquisitions"]
+aliases: ["What should we offer", "Qualify an inquiry"]
 ---
 
 # Intake and underwriting
@@ -18,3 +23,5 @@ outcome: "Traceable offer, follow-up or pass"
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#intake-and-underwriting) · [Internal handoff workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/handoffs.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Intake%20and%20underwriting.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)

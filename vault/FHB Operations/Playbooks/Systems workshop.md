@@ -1,9 +1,16 @@
 ---
 owner_role: "Process owner"
 outcome: "A tested change with a measurable result"
+kind: "playbook"
+area: "Team"
+status: "legacy"
+tags: ["fhb/playbook", "area/team"]
+aliases: ["Test a workflow change", "Legacy desktop examples"]
 ---
 
 # Systems workshop
+
+**Historical desktop instructions.** This is a preserved example, outside the cloud workflow. [Current cloud editing and recovery](https://github.com/timmymudryak/fhb-operations/blob/main/deployment/oracle/cloud-editors.md).
 
 | Tool | Job in this trial | Open it |
 | --- | --- | --- |
@@ -34,3 +41,5 @@ Save the practice workflow in n8n, then use **Save changes to GitHub** on the op
 ## Sources and change history
 
 [Supporting SOPs, knowledge base and chats](https://github.com/timmymudryak/fhb-operations/blob/main/sources/playbook-evidence.md#systems-workshop) · [Workflow](https://github.com/timmymudryak/fhb-operations/blob/main/n8n/onboarding.json) · [Playbook revisions](https://github.com/timmymudryak/fhb-operations/commits/main/vault/FHB%20Operations/Playbooks/Systems%20workshop.md)
+
+[Choose a job](../Reference/Job%20directory.md) · [Home](../../FHB%20Home.md)
