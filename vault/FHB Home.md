@@ -14,6 +14,8 @@
 
 ## Raw files
 
+**[Search by property](https://docs.google.com/spreadsheets/d/1TJqc28kJIxrdsglkDtr5DX0FRmaxcs3yWy-ISVhmycI/edit)** · Private, dated evidence index. Check live changes in Leo.
+
 [Calls](FHB%20Operations/Reference/Evidence/Calls%20and%20transcripts.md) · [Texts](FHB%20Operations/Reference/Evidence/Texts%20and%20threads.md) · [Files](FHB%20Operations/Reference/Evidence/Files%20and%20signatures.md) · [Phone numbers](FHB%20Operations/Reference/Evidence/Numbers%20and%20identities.md) · [Amounts](FHB%20Operations/Reference/Evidence/Prices%20and%20payments.md) · [Timeline](FHB%20Operations/Reference/Evidence/Events%20and%20deadlines.md)
 
 [Leo](https://leo.sm3marketing.com) and the private company records hold individual evidence. Check the source date before relying on any report. This vault holds reusable methods and links.

@@ -93,7 +93,7 @@ jobs:
           # host files, inbound port, or evidence archive, only a Unix socket.
           name="verify-read-$GITHUB_RUN_ID"
           mkdir -m 0700 "$tempdir/pg"
-          trap 'docker rm -fv "$name" >/dev/null 2>&1 || true; rm -rf -- "$tempdir"' EXIT
+          trap 'docker rm -fv "$name" >/dev/null 2>&1 || true; sudo chown "$(id -u):$(id -g)" "$tempdir/pg" 2>/dev/null || true; rm -rf -- "$tempdir"' EXIT
           sudo chown 999:999 "$tempdir/pg"
           sudo chmod 0755 "$tempdir/pg"
           password="$(openssl rand -hex 24)"
@@ -113,4 +113,6 @@ jobs:
           PY
           "$RUNNER_TEMP/drill/bin/python" -B brain/check_release.py test-restored-copy --root "$tempdir/restored" 2>"$tempdir/diagnostics" || { echo "Isolated retrieval drill failed"; exit 1; }
           docker rm -fv "$name"
-          sudo rmdir "$tempdir/pg" || true
+          sudo chown "$(id -u):$(id -g)" "$tempdir/pg"
+          sudo chmod 0700 "$tempdir/pg"
+          rm -rf -- "$tempdir/pg"
