@@ -12,7 +12,7 @@ def validate(path,data):
   return
  if any(bad.search(x) for x in (*p.parts[:-1],p.stem)):raise ValueError('Private title')
  if path=='README.md':
-  clean=re.sub(rb'\]\(((?:(?:Team|Reference|Playbooks|Decisions|Templates)/){0,2}(?:[a-zA-Z0-9_-]|%20)+\.md)\)',rb']',data)
+  clean=re.sub(rb'\]\(((?:(?:Team|Reference(?:/Evidence)?|Playbooks|Decisions|Templates)/)?(?:[a-zA-Z0-9_-]|%20)+\.md)\)',rb']',data)
   data=clean
  if len(p.parts)>5 or len(path)>155 or not(path in ('README.md','FHB Brain.md') or p.parts[0] in roots and len(p.parts)>1) or not path.endswith('.md') or any(not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ,()&_-]{0,74}',s) for s in (*p.parts[:-1],p.stem)):
   raise ValueError('Unapproved destination')
