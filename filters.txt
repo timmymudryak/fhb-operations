@@ -1,0 +1,14 @@
+# Only Markdown in the working sections and the two start pages can be added.
+*
+!*/
+!/.gitignore
+!/README.md
+!/FHB Brain.md
+!/Playbooks/**/*.md
+!/Decisions/**/*.md
+!/Reference/**/*.md
+!/Team/**/*.md
+!/Templates/**/*.md
+**/.*/**
+**/.*
+!/.gitignore
