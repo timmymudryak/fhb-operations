@@ -21,11 +21,11 @@ def read(root):
   spec,path=e.split(b'\t',1);name=path.decode()
   mode,kind,oid=spec.split()
   need(mode==b'100644' and kind==b'blob')
-  if name=='.gitignore':continue
   need(0<int(git(root,'cat-file','-s',oid.decode()))<=60000)
   data=git(root,'cat-file','blob',oid.decode())
   validate(name,data);size+=len(data)
   need(size<=4_000_000 and len(docs)<500)
+  if name=='.gitignore':continue
   text=data.decode().replace('\r\n','\n')
   if text.startswith('---\n'):
    _,sep,text=text[4:].partition('\n---\n');need(bool(sep))
@@ -33,13 +33,17 @@ def read(root):
   titles.add(namekey)
   need(text.strip() and not re.search(r'(?i)(file:|[?&](?:sig|token|key)=|[A-Za-z]+://|\bBearer\s+\S+|<\s*%|[\x00-\x08\x0b\x0c\x0e-\x1f])',text))
   docs[name]=text.strip()
- need({'FHB Brain.md','Reference/Job directory.md','Team/Using the team vault.md','Playbooks/Reduction calls.md'}<=set(docs))
+ need({'.gitignore'} <= set(git(root, 'ls-tree','--name-only',sha).decode().splitlines()))
+ need({'README.md','FHB Brain.md','Reference/Job directory.md','Team/Using the team vault.md','Playbooks/Reduction calls.md'}<=set(docs))
  return sha,docs
 def relay(team,ops):
  need(not git(ops,'status','--porcelain'))
  sha,docs=read(team)
  results={}
  for name,t in docs.items():
+  if name=='README.md':
+   for dest in re.findall(r'\]\(([^)]*)\)',t):need(dest.replace('%20',' ') in docs)
+   t=re.sub(r'\[([^\]\n]+)\]\(([^)]*)\)',r'\1',t)
   dst=folder+name
   text=re.sub(r'\[\[([^\[\]\n]+)\]\]',lambda m:m[1].split('|')[-1],t)
   body='---\nstatus: "reference"\narea: "Shared team notes"\n---\n\nBusiness reference only. Confirm process changes against the approved operating procedure.\n\n'+text+'\n'
