@@ -1,0 +1,65 @@
+name: Import shared FHB notes
+on:
+  push:
+    branches: [team-brain-relay]
+    paths: [revision.txt]
+permissions: {}
+concurrency:
+  group: team-brain-reference
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.repository == 'timmymudryak/fhb-operations' && github.ref == 'refs/heads/team-brain-relay'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: relay
+          persist-credentials: false
+      - name: Read shared main as objects only
+        shell: bash
+        env:
+          TEAM_READER: ${{ secrets.FHB_TEAM_READONLY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$TEAM_READER" > "$key"
+          unset TEAM_READER
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known"
+          export GIT_SSH_COMMAND="ssh -i $key -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known"
+          git clone -q --single-branch --depth=1 --branch main --no-checkout git@github.com:timmymudryak/fhb-brain.git "$RUNNER_TEMP/team"
+          test "$(git -C "$RUNNER_TEMP/team" rev-parse HEAD)" = "$(cat relay/revision.txt)"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: operations
+          ref: main
+          persist-credentials: false
+      - name: Validate the team snapshot and verify the resulting vault
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B relay/relay.py "$RUNNER_TEMP/team" operations
+          python3 -B operations/scripts/verify.py
+      - name: Publish only the reference and its receipt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd operations
+          git diff --cached --quiet && { echo 'Revision already present'; exit 0; }
+          python3 -I - <<'PY'
+          import subprocess
+          for item in subprocess.check_output(['git','diff','--cached','--no-renames','--name-status']).decode().splitlines():
+              action,name=item.split('\t')
+              if action not in ('A','M') or not (name == 'vault/FHB Operations/Playbooks/FHB team vault sync.md' or (name.startswith('vault/FHB Operations/Reference/Shared team notes/') and name.endswith('.md'))):
+                  raise SystemExit('Unexpected change. Publish blocked.')
+          PY
+          git -c user.name='FHB Operations' -c user.email='timmymudryak@users.noreply.github.com' commit -qm "Refresh team notes from $(cat ../relay/revision.txt)"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
+          echo "Published $(git rev-parse HEAD)"
